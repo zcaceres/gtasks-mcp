@@ -1,4 +1,11 @@
-node_modules
-dist
+node_modules/
+dist/
+coverage/
+.env*
+!.env.example
 .gtasks-server-credentials.json
 gcp-oauth.keys.json
+github-archive/
+.DS_Store
+.claude/
+.delta/

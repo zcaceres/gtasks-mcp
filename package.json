@@ -1,30 +1,51 @@
 {
-  "name": "@modelcontextprotocol/server-gtasks",
-  "version": "0.0.1",
-  "description": "MCP server for interacting with Google Tasks",
+  "name": "gtasks-mcp",
+  "version": "2.0.0",
+  "description": "MCP server and CLI for managing Google Tasks lists, tasks, and subtasks",
+  "type": "module",
   "license": "MIT",
   "author": "zcaceres (@zachcaceres zach.dev)",
-  "homepage": "https://modelcontextprotocol.io",
-  "bugs": "https://github.com/modelcontextprotocol/servers/issues",
-  "type": "module",
-  "bin": {
-    "mcp-server-gtasks": "dist/index.js"
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/zcaceres/gtasks-mcp.git"
+  },
+  "homepage": "https://gtasks.zach.dev",
+  "bugs": {
+    "url": "https://github.com/zcaceres/gtasks-mcp/issues"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "bin": {
+    "gtasks-mcp": "dist/index.js",
+    "gtasks": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "mcp",
+    "google-tasks",
+    "gtasks",
+    "tasks",
+    "todo",
+    "cli"
   ],
   "scripts": {
-    "build": "bun build ./src/index.ts --outdir ./dist --target bun",
-    "dev": "bun --watch src/index.ts",
-    "start": "bun run src/index.ts",
-    "test": "bun test"
+    "harness": "bun run cli/main.ts",
+    "test": "bun test src cli",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome ci .",
+    "lint:fix": "biome check --write ."
   },
   "dependencies": {
-    "@google-cloud/local-auth": "^3.0.1",
-    "@modelcontextprotocol/sdk": "1.0.1",
-    "googleapis": "^144.0.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "bun-types": "^1.2.5"
+    "@biomejs/biome": "^2.6.9",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
   }
 }
