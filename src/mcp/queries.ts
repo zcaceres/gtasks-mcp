@@ -1,0 +1,382 @@
+import type { TaskId, TaskListId } from '../shared/types.ts';
+import {
+  MCP_RESOURCE_TEMPLATE_URI,
+  MCP_RESOURCE_URI_PREFIX,
+  type McpResourceTemplate,
+  type McpToolDefinition,
+  type ResourceCursor,
+} from './nouns.ts';
+
+const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
+  {
+    name: 'tasklists_list',
+    description: 'List Google Task Lists with bounded pagination (default maxResults=20).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        maxResults: {
+          type: 'integer',
+          description: 'Maximum number of task lists to return (1-100, default 20).',
+          minimum: 1,
+          maximum: 100,
+        },
+        pageToken: {
+          type: 'string',
+          description: 'Opaque page token returned by a previous tasklists_list call.',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasklists_get',
+    description: 'Get details for a single Google Task List by ID (supports @default).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (or "@default").',
+        },
+      },
+      required: ['taskListId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasklists_create',
+    description: 'Create a new Google Task List.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: {
+          type: 'string',
+          description: 'Title of the new task list (1-1024 characters).',
+        },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  {
+    name: 'tasklists_update',
+    description: 'Rename an existing Google Task List.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (or "@default").',
+        },
+        title: {
+          type: 'string',
+          description: 'New title for the task list (1-1024 characters).',
+        },
+      },
+      required: ['taskListId', 'title'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasklists_delete',
+    description: 'Delete a Google Task List (the @default task list cannot be deleted).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'ID of the task list to delete (cannot be "@default").',
+        },
+      },
+      required: ['taskListId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_list',
+    description:
+      'List Google Tasks in @default (or a specific list, or allLists=true). Hides completed tasks by default (maxResults=20).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default"). Cannot be combined with allLists=true.',
+        },
+        allLists: {
+          type: 'boolean',
+          description: 'Set true to list tasks across all task lists. Cannot combine with taskListId or pageToken.',
+        },
+        includeCompleted: {
+          type: 'boolean',
+          description: 'Include completed and hidden completed tasks (default false).',
+        },
+        showDeleted: {
+          type: 'boolean',
+          description: 'Include deleted tasks (default false).',
+        },
+        showAssigned: {
+          type: 'boolean',
+          description: 'Include externally assigned Workspace Docs/Chat tasks (default false).',
+        },
+        maxResults: {
+          type: 'integer',
+          description: 'Maximum number of tasks to return (1-100, default 20).',
+          minimum: 1,
+          maximum: 100,
+        },
+        pageToken: {
+          type: 'string',
+          description: 'Opaque page token from a previous tasks_list call.',
+        },
+        dueMin: {
+          type: 'string',
+          description: 'Lower bound for due date (YYYY-MM-DD or RFC 3339 timestamp).',
+        },
+        dueMax: {
+          type: 'string',
+          description: 'Upper bound for due date (YYYY-MM-DD or RFC 3339 timestamp).',
+        },
+        completedMin: {
+          type: 'string',
+          description: 'Lower bound for completion timestamp (YYYY-MM-DD or RFC 3339 timestamp).',
+        },
+        completedMax: {
+          type: 'string',
+          description: 'Upper bound for completion timestamp (YYYY-MM-DD or RFC 3339 timestamp).',
+        },
+        updatedMin: {
+          type: 'string',
+          description: 'Lower bound for last updated timestamp (YYYY-MM-DD or RFC 3339 timestamp).',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_get',
+    description: 'Get details for a single Google Task including webViewLink and assignmentInfo.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID.',
+        },
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default").',
+        },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_search',
+    description:
+      'Search Google Tasks case-insensitively across title and notes (defaults to @default, hides completed tasks).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Non-blank search query matched against task title and notes.',
+        },
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default"). Cannot combine with allLists=true.',
+        },
+        allLists: {
+          type: 'boolean',
+          description: 'Set true to search across all task lists.',
+        },
+        includeCompleted: {
+          type: 'boolean',
+          description: 'Include completed tasks in search results (default false).',
+        },
+        maxResults: {
+          type: 'integer',
+          description: 'Maximum number of matching tasks to return (1-100, default 20).',
+          minimum: 1,
+          maximum: 100,
+        },
+      },
+      required: ['query'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_create',
+    description: 'Create a new Google Task or 1-level subtask with optional calendar due date and positioning.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        title: {
+          type: 'string',
+          description: 'Task title (1-1024 characters).',
+        },
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default").',
+        },
+        notes: {
+          type: 'string',
+          description: 'Optional task notes (at most 8192 characters).',
+        },
+        due: {
+          type: 'string',
+          description: 'Optional calendar due date (YYYY-MM-DD or ISO 8601 date).',
+        },
+        parent: {
+          type: 'string',
+          description: 'Optional parent task ID to create a subtask.',
+        },
+        previous: {
+          type: 'string',
+          description: 'Optional previous sibling task ID to position after.',
+        },
+      },
+      required: ['title'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  {
+    name: 'tasks_update',
+    description:
+      'Partially update a Google Task via PATCH. Omitted fields remain unchanged; pass empty string "" for notes or due to clear.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID to update.',
+        },
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default").',
+        },
+        title: {
+          type: 'string',
+          description: 'Updated task title (1-1024 characters).',
+        },
+        notes: {
+          type: 'string',
+          description: 'Updated task notes (at most 8192 characters). Pass empty string "" to clear.',
+        },
+        due: {
+          type: 'string',
+          description: 'Updated calendar due date (YYYY-MM-DD or ISO 8601). Pass empty string "" to clear.',
+        },
+        status: {
+          type: 'string',
+          description: 'Task status ("needsAction" clears completed timestamp, or "completed").',
+          enum: ['needsAction', 'completed'],
+        },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_move',
+    description:
+      'Move, reorder, nest, un-nest, or transfer a Google Task to another list. Omitting targets moves to top-level first.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID to move.',
+        },
+        taskListId: {
+          type: 'string',
+          description: 'Source task list ID (defaults to "@default").',
+        },
+        destinationTasklist: {
+          type: 'string',
+          description: 'Optional destination task list ID to transfer the task into.',
+        },
+        parent: {
+          type: 'string',
+          description: 'Optional new parent task ID (omit to make top-level).',
+        },
+        previous: {
+          type: 'string',
+          description: 'Optional previous sibling task ID to position after.',
+        },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_delete',
+    description: 'Delete a Google Task from a task list.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID to delete.',
+        },
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default").',
+        },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_clear',
+    description: 'Clear (hide) all completed tasks from a Google Task List (defaults to "@default").',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default").',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+  },
+];
+
+const MCP_RESOURCE_TEMPLATE: McpResourceTemplate = {
+  uriTemplate: MCP_RESOURCE_TEMPLATE_URI,
+  name: 'Google Task',
+  description: 'Read a Google Task directly by taskListId and taskId',
+  mimeType: 'text/plain',
+};
+
+/** Returns all 13 canonical MCP tool definitions with flat schemas and 2025-11-25 annotations (D8, D12, D24). */
+export const listMcpTools = (): readonly McpToolDefinition[] => MCP_TOOL_CATALOG;
+
+/** Returns the Task Resource Template (D9). */
+export const getMcpResourceTemplate = (): McpResourceTemplate => MCP_RESOURCE_TEMPLATE;
+
+/** Formats a Task Resource URI gtasks:///lists/<taskListId>/tasks/<taskId> (D9). */
+export const formatTaskResourceUri = (taskListId: TaskListId, taskId: TaskId): string =>
+  `${MCP_RESOURCE_URI_PREFIX}${encodeURIComponent(taskListId)}/tasks/${encodeURIComponent(taskId)}`;
+
+/** Encodes a composite resources/list cursor as opaque base64url JSON (D25). */
+export const encodeResourceCursor = (cursor: ResourceCursor): string => {
+  const payload = cursor.t !== undefined ? { l: cursor.l, t: cursor.t } : { l: cursor.l };
+  return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+};

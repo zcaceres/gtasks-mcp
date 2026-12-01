@@ -1,0 +1,69 @@
+# Slice 01: MCP Tools & Resources Core (Tracer Bullet)
+
+Part of the [MCP Interface plan](../../plan.md). Decisions referenced as D# / U# / I# are in
+[`REQUIREMENTS.md`](../../../../../REQUIREMENTS.md).
+
+Covers [acceptance criteria](../../acceptance-criteria.md) MC-1 (catalog/template), MC-2, MC-3, MC-4, MC-5.
+
+## Goal
+
+Build the pure `src/mcp/` protocol bounded context (13 Terminology-aligned tool definitions with flat
+`additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations, strict argument parsing, Task Resource URI
+formatting/parsing, and composite cursor encode/decode), wire the app-level `src/app/mcp-service.ts` dispatcher linking
+`src/mcp/`, `src/tasklists/`, and `src/tasks/`, and expose harness commands (`mcp-list-tools`, `mcp-call-tool`,
+`mcp-list-resources`, `mcp-read-resource`) verified by unit tests and Slice 01 scenario.
+
+**Done when:** the tests below pass, and `scenarios/mcp-interface/01-mcp-tools-and-resources-core.txt` replays cleanly
+(`bun run harness run scenarios/mcp-interface/01-mcp-tools-and-resources-core.txt`).
+
+## Scope
+
+**In:** `src/mcp/{nouns,queries,verbs,ports}.ts`, `src/app/mcp-service.ts`, `cli/commands/mcp.ts`, unit tests in
+`src/mcp/mcp.test.ts`, and Slice 01 scenario.
+
+**Out:** `@modelcontextprotocol/sdk` transport & `stdio` entrypoint (Slice 02); cross-vendor conformance suite
+(Slice 03); Streamable HTTP transport (`streamable-http` journey).
+
+## Vocabulary
+
+- **Agent**, **Task List**, **Task**, **Task Status**, **Due Date**, **Assignment Info**, **Task Resource**, **Page**
+- **list/get/create/update/delete task list**, **list/get/search/create/update/move/delete/clear tasks**
+
+## Verbs (`src/mcp/verbs.ts`)
+
+| Function | Rule | Error |
+|---|---|---|
+| `parseTaskResourceUri(uri)` | Parses `gtasks:///lists/<taskListId>/tasks/<taskId>` (URL-decoding segments, rejecting empty segments, extra path segments, query/hash, or wrong scheme) (D9) | `Invalid Task Resource URI "<uri>": expected gtasks:///lists/<taskListId>/tasks/<taskId>` |
+| `decodeResourceCursor(raw)` | Decodes base64url JSON `{ l: nonNegativeInt, t?: nonEmptyString }` (D9, D25) | `Invalid resource cursor` |
+| `parseMcpToolCall(name, rawArgs)` | Validates tool name is one of the 13 canonical tools (`D8`) and parses `rawArgs` strictly (rejecting unknown keys per `additionalProperties: false`; accepting `""` or `null` for `tasks_update` `notes`/`due` per `D24`) | `Unknown tool: <name>` / `Invalid arguments for <name>: <detail>` |
+
+## Queries (`src/mcp/queries.ts`)
+
+| Function | Definition |
+|---|---|
+| `listMcpTools()` | Returns all 13 `McpToolDefinition` objects with flat `additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations (`D8`, `D12`, `D24`) |
+| `getMcpResourceTemplate()` | Returns the MCP Resource Template for `gtasks:///lists/{taskListId}/tasks/{taskId}` (`D9`) |
+| `formatTaskResourceUri(taskListId, taskId)` | Formats `gtasks:///lists/<encodedTaskListId>/tasks/<encodedTaskId>` (`D9`) |
+| `encodeResourceCursor(cursor)` | Encodes `{ l, t? }` as opaque base64url JSON (`D25`) |
+
+## Harness
+
+| Command | Kind | What it does |
+|---|---|---|
+| `mcp-list-tools` | domain | Prints all 13 MCP tool names with their annotations (`ro`, `dest`, `idem`, `open`) |
+| `mcp-call-tool <name> [jsonArgs]` | domain | Parses & dispatches an MCP tool call against the world's `gtasks` mock, printing `[ok]` or `[isError]` followed by clean text |
+| `mcp-list-resources [--cursor <c>] [--page-size <n>]` | domain | Calls `listTaskResources` across lists with composite cursor pagination, printing URIs and optional `nextCursor:` |
+| `mcp-read-resource <uri>` | domain | Parses `gtasks:///lists/<taskListId>/tasks/<taskId>` and reads that single task in O(1), printing `uri:` + clean detail |
+
+## Placeholders
+
+*(None.)*
+
+## Tests
+
+- **Example tests** (`src/mcp/mcp.test.ts`): all 13 tool definitions, flat `additionalProperties: false` schemas,
+  `tasks_update` flat `string` schema accepting both `""` and `null` at runtime, unknown tool & extra-key rejection,
+  `parseTaskResourceUri` / `formatTaskResourceUri` round-trip & malformed URIs, `encodeResourceCursor` /
+  `decodeResourceCursor` round-trip & malformed cursors, and `createMcpService` dispatch including `resources/list`
+  composite pagination across lists omitting final `nextCursor`.
+- **Scenario:** `scenarios/mcp-interface/01-mcp-tools-and-resources-core.txt`.

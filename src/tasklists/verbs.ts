@@ -92,6 +92,11 @@ export const validateDeleteTaskListRequest = (input: {
 
 export const mapTaskListApiError = (error: GTasksApiError, taskListId?: string): TaskListError => {
   switch (error.kind) {
+    case 'auth':
+      return {
+        code: 'unauthorized',
+        message: redactSecrets(error.message),
+      };
     case 'timeout':
       return {
         code: 'timeout',

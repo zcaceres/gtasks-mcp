@@ -504,6 +504,11 @@ export const mapTaskApiError = (
   resourceKind: 'task' | 'task-list' = 'task',
 ): TaskError => {
   switch (error.kind) {
+    case 'auth':
+      return {
+        code: 'unauthorized',
+        message: redactSecrets(error.message),
+      };
     case 'timeout':
       return {
         code: 'timeout',

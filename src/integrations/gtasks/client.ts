@@ -221,7 +221,7 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
   ): Promise<Result<string, GTasksApiError>> => {
     const tokenResult = await options.getAccessToken();
     if (!tokenResult.ok) {
-      return err({ kind: 'http', status: 401, message: redactSecrets(tokenResult.error) });
+      return err({ kind: 'auth', message: redactSecrets(tokenResult.error) });
     }
     const accessToken = tokenResult.value;
 

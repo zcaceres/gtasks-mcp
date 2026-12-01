@@ -1,0 +1,92 @@
+# MCP Interface Slice 01: MCP Tools & Resources Core (MC-1..MC-5)
+
+# Discover all 13 Terminology-aligned tools with MCP 2025-11-25 annotations (MC-1, D8, D12)
+> mcp-list-tools
+tasklists_list [ro=true dest=false idem=true open=true]
+tasklists_get [ro=true dest=false idem=true open=true]
+tasklists_create [ro=false dest=false idem=false open=true]
+tasklists_update [ro=false dest=false idem=true open=true]
+tasklists_delete [ro=false dest=true idem=true open=true]
+tasks_list [ro=true dest=false idem=true open=true]
+tasks_get [ro=true dest=false idem=true open=true]
+tasks_search [ro=true dest=false idem=true open=true]
+tasks_create [ro=false dest=false idem=false open=true]
+tasks_update [ro=false dest=false idem=true open=true]
+tasks_move [ro=false dest=false idem=true open=true]
+tasks_delete [ro=false dest=true idem=true open=true]
+tasks_clear [ro=false dest=true idem=true open=true]
+
+# Invoke tasklists_* tools and enforce @default delete guard & strict arguments (MC-2, D8, D10, D12, I4)
+> mcp-call-tool tasklists_list
+[ok]
+Found 3 task lists:
+- My Tasks (id: list_default)
+- Work (id: list_work)
+- Groceries (id: list_groceries)
+
+> mcp-call-tool tasklists_delete {"taskListId":"@default"}
+[isError]
+Cannot delete the @default task list
+
+> mcp-call-tool tasklists_list {"unknownFlag":true}
+[isError]
+Invalid arguments for tasklists_list: unrecognized key(s) in object: unknownFlag
+
+# Invoke tasks_* tools with safe defaults, flat-schema "" field clearing, and secret redaction (MC-3, D7, D10, D21, D24, I6)
+> mcp-call-tool tasks_list
+[ok]
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+> mcp-call-tool tasks_update {"taskId":"task_1","notes":"","due":""}
+[ok]
+updated Buy milk (id: task_1)
+
+> mcp-call-tool tasks_get {"taskId":"task_1"}
+[ok]
+title: Buy milk
+id: task_1
+taskListId: list_default
+status: needsAction
+webViewLink: https://tasks.google.com/task/task_1
+updated: 2026-01-05T09:00:00.000Z
+
+> mcp-call-tool unknown_tool {}
+[isError]
+Unknown tool: unknown_tool
+
+> gtasks fail-next 500 upstream Bearer ya29.mcp-secret-tok
+next gtasks call will fail: 500
+
+> mcp-call-tool tasks_list
+[isError]
+Google Tasks API error: upstream Bearer [REDACTED]
+
+# Paginate Task Resources across lists with opaque composite cursor, omitting final nextCursor (MC-4, D9, D25)
+> mcp-list-resources --page-size 2
+gtasks:///lists/list_default/tasks/task_1 | Buy milk
+gtasks:///lists/list_default/tasks/task_3 | Check pantry
+nextCursor: eyJsIjoxfQ
+
+> mcp-list-resources --page-size 2 --cursor eyJsIjoxfQ
+gtasks:///lists/list_work/tasks/task_w1 | Ship v2 release
+gtasks:///lists/list_groceries/tasks/task_g1 | Oat milk
+
+> mcp-list-resources --cursor not-valid-cursor
+error: Invalid resource cursor
+
+# Read Task Resource in O(1) and reject malformed URIs (MC-5, D9, D10, D19)
+> mcp-read-resource gtasks:///lists/list_work/tasks/task_w1
+uri: gtasks:///lists/list_work/tasks/task_w1
+title: Ship v2 release
+id: task_w1
+taskListId: list_work
+status: needsAction
+due: 2026-01-15
+notes: Coordinate milk-run smoke check
+webViewLink: https://tasks.google.com/task/task_w1
+updated: 2026-01-05T08:20:00.000Z
+
+> mcp-read-resource gtasks:///legacy_id_only
+error: Invalid Task Resource URI "gtasks:///legacy_id_only": expected gtasks:///lists/<taskListId>/tasks/<taskId>

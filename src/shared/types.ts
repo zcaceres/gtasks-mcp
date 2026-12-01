@@ -18,6 +18,7 @@ export const TaskId = (id: string): TaskId => id as TaskId;
 
 /** Upstream Google Tasks REST transport failure returned by integration ports (D19). */
 export type GTasksApiError =
+  | { readonly kind: 'auth'; readonly message: string }
   | { readonly kind: 'http'; readonly status: number; readonly message: string }
   | { readonly kind: 'timeout'; readonly message: string }
   | { readonly kind: 'network'; readonly message: string }

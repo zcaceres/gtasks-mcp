@@ -10,6 +10,7 @@ import { clock } from './clock.ts';
 import { env } from './env.ts';
 import { fs } from './fs.ts';
 import { gtasks } from './gtasks.ts';
+import { mcpCallToolCommand, mcpListResourcesCommand, mcpListToolsCommand, mcpReadResourceCommand } from './mcp.ts';
 import { oauth } from './oauth.ts';
 import {
   createTaskListCommand,
@@ -52,6 +53,10 @@ export const commands: Readonly<Record<string, Command>> = {
   'update-task': updateTaskCommand,
   'move-task': moveTaskCommand,
   'delete-task': deleteTaskCommand,
+  'mcp-list-tools': mcpListToolsCommand,
+  'mcp-call-tool': mcpCallToolCommand,
+  'mcp-list-resources': mcpListResourcesCommand,
+  'mcp-read-resource': mcpReadResourceCommand,
   clock,
   env,
   fs,

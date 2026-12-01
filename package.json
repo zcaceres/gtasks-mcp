@@ -41,6 +41,7 @@
     "lint:fix": "biome check --write ."
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "google-auth-library": "^11.3.4",
     "zod": "^4.6.7"
   },

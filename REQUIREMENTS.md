@@ -11,6 +11,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 - **Authentication:** an Operator configures OAuth Client Config, a CLI User logs in via loopback OAuth, checks Auth Status, and logs out, and headless CLI/MCP runs load and refresh OAuth Credentials ([acceptance criteria](docs/journeys/authentication/acceptance-criteria.md)).
 - **Task Lists:** an Agent or CLI User lists, retrieves, creates, updates, and deletes Google Task Lists while guarding `@default` ([acceptance criteria](docs/journeys/task-lists/acceptance-criteria.md)).
 - **Tasks:** an Agent or CLI User lists, retrieves, searches, creates, updates, moves, deletes, and clears Google Tasks with safe defaults, calendar due dates, and 1-level subtasks ([acceptance criteria](docs/journeys/tasks/acceptance-criteria.md)).
+- **MCP Interface:** an Agent connects over MCP `stdio` (`2025-11-25`), discovers and invokes all 13 tools and Task Resources with lazy auth and cross-vendor schema conformance ([acceptance criteria](docs/journeys/mcp-interface/acceptance-criteria.md)).
 
 ## Sources
 
@@ -213,6 +214,18 @@ for an undecided rule and will change with it.
 ### D22. `move task` and `allLists` combination rules
 
 - **Decided (2026-12-01):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` or `pageToken` is refused locally.
+
+### D23. Lazy MCP credential resolution on tool and resource calls
+
+- **Decided (2026-12-01):** `gtasks-mcp` initializes and serves metadata requests (`initialize`, `tools/list`, `resources/templates/list`) even when OAuth Client Config or OAuth Credentials are missing or expired, never launching an interactive browser flow (`I3`). Credentials are resolved and proactively refreshed (`D15`) lazily on each `tools/call`, `resources/list`, and `resources/read` request, returning actionable redacted errors (`isError: true` on tool calls; MCP error on resource calls; `I6`) instructing the user to run `gtasks auth login`.
+
+### D24. Flat cross-vendor JSON Schema for `tasks_update` field clearing
+
+- **Decided (2026-12-01):** To preserve flat, union-free JSON Schema compatibility across Anthropic (Claude), Google (Gemini), and OpenAI (`D12`), `tasks_update` declares optional `notes` and `due` as `type: "string"` (documenting `""` to clear), while its runtime parser accepts both `""` and `null` and maps either to `null` in Google Tasks `PATCH` (`D21`).
+
+### D25. MCP `resources/list` filtering and opaque composite cursor
+
+- **Decided (2026-12-01):** `resources/list` enumerates active tasks (`showCompleted: false`, `showHidden: false`) across all task lists with a default page size of `20`, using an opaque base64url-encoded JSON cursor (`{ l: listIndex, t?: pageToken }`) to step cleanly across pages and lists (`D7`, `D9`). It omits `nextCursor` on the final page (never returning `nextCursor: null`) and rejects malformed cursors cleanly.
 
 ## Undecided Questions
 
