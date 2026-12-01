@@ -1,0 +1,38 @@
+# Task Lists Slice 02: Create, Update & Delete Task Lists (TL-3, TL-4, TL-5, TL-6)
+
+# Create a new task list and confirm it appears in list-task-lists (TL-3, D18)
+> create-task-list Reading List
+created Reading List (id: list_4)
+
+> get-task-list list_4
+title: Reading List
+id: list_4
+updated: 2026-01-05T09:00:00.000Z
+
+# Update (rename) the task list via PATCH and verify (TL-4, D18)
+> update-task-list list_4 Books to Read
+updated Books to Read (id: list_4)
+
+> get-task-list list_4
+title: Books to Read
+id: list_4
+updated: 2026-01-05T09:00:00.000Z
+
+# Updating a missing task list returns typed not_found (TL-4, D19)
+> update-task-list list_missing New Title
+error: Task list not found: list_missing
+
+# Deleting @default is refused locally before touching Google Tasks API (TL-5, I4)
+> delete-task-list @default
+error: Cannot delete the @default task list
+
+# Delete the created task list and verify subsequent get fails with not_found (TL-5, D18)
+> delete-task-list list_4
+deleted list_4
+
+> get-task-list list_4
+error: Task list not found: list_4
+
+# Deleting a missing task list returns typed not_found (TL-5, D19)
+> delete-task-list list_4
+error: Task list not found: list_4

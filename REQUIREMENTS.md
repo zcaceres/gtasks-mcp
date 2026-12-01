@@ -9,6 +9,7 @@ and a withdrawn decision keeps its heading as one line.
 What each journey's users can do and see is in its acceptance criteria, which cite these rules:
 
 - **Authentication:** an Operator configures OAuth Client Config, a CLI User logs in via loopback OAuth, checks Auth Status, and logs out, and headless CLI/MCP runs load and refresh OAuth Credentials ([acceptance criteria](docs/journeys/authentication/acceptance-criteria.md)).
+- **Task Lists:** an Agent or CLI User lists, retrieves, creates, updates, and deletes Google Task Lists while guarding `@default` ([acceptance criteria](docs/journeys/task-lists/acceptance-criteria.md)).
 
 ## Sources
 
@@ -191,6 +192,14 @@ for an undecided rule and will change with it.
 ### D17. Defer read-only mode to a dedicated final journey
 
 - **Decided (2026-12-01):** Read-only OAuth mode (`https://www.googleapis.com/auth/tasks.readonly`, `GTASKS_READ_ONLY`, `--read-only`, and Access Mode enforcement) is deferred to a dedicated `read-only-mode` journey at the very end of the roadmap, after core task-list, task, MCP `stdio`, Streamable HTTP, and CLI journeys ship. Until then, `gtasks-mcp` requests and operates with the standard `https://www.googleapis.com/auth/tasks` scope. Updates D2, D5, D13, D16, and defers I1.
+
+### D18. Task list pagination and validation rules
+
+- **Decided (2026-12-01):** `list task lists` defaults to `maxResults: 20`, validates integer bounds `1`–`100` and non-blank `pageToken`, and omits `nextPageToken` when no further page exists. `create task list` and `update task list` trim leading/trailing whitespace on `title`, rejecting blank titles and titles exceeding `1,024` characters locally before calling Google Tasks API. `get task list`, `update task list`, and `delete task list` reject blank `taskListId`, and `delete task list` refuses literal `@default` locally before calling the API (I4).
+
+### D19. Single-attempt Google Tasks REST client contract
+
+- **Decided (2026-12-01):** The shared Google Tasks API v1 REST client (`D11`) uses single-attempt native `fetch` calls with a `30s` timeout (no automatic retries), parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
 
 ## Undecided Questions
 

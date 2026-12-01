@@ -1,0 +1,145 @@
+import { redactSecrets } from '../shared/redact.ts';
+import { err, type GTasksApiError, ok, type Result, TaskListId } from '../shared/types.ts';
+import {
+  type CreateTaskListRequest,
+  DEFAULT_MAX_RESULTS,
+  DEFAULT_TASK_LIST_ID,
+  type DeleteTaskListRequest,
+  type GetTaskListRequest,
+  type ListTaskListsRequest,
+  MAX_TASK_LIST_RESULTS,
+  MAX_TASK_LIST_TITLE_LENGTH,
+  type TaskListError,
+  type UpdateTaskListRequest,
+} from './nouns.ts';
+
+export const validateListTaskListsRequest = (input: {
+  readonly maxResults?: number;
+  readonly pageToken?: string;
+}): Result<ListTaskListsRequest, TaskListError> => {
+  const maxResults = input.maxResults ?? DEFAULT_MAX_RESULTS;
+  if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > MAX_TASK_LIST_RESULTS) {
+    return err({
+      code: 'invalid_request',
+      message: `maxResults must be an integer between 1 and ${MAX_TASK_LIST_RESULTS}`,
+    });
+  }
+
+  if (input.pageToken !== undefined) {
+    const trimmed = input.pageToken.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'pageToken must not be blank' });
+    }
+    return ok({ maxResults, pageToken: trimmed });
+  }
+
+  return ok({ maxResults });
+};
+
+export const validateGetTaskListRequest = (input: {
+  readonly taskListId: string;
+}): Result<GetTaskListRequest, TaskListError> => {
+  const trimmed = input.taskListId.trim();
+  if (trimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+  return ok({ taskListId: TaskListId(trimmed) });
+};
+
+const validateTaskListTitle = (raw: string): Result<string, TaskListError> => {
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'Task list title must not be empty' });
+  }
+  if (trimmed.length > MAX_TASK_LIST_TITLE_LENGTH) {
+    return err({
+      code: 'invalid_request',
+      message: `Task list title must be at most ${MAX_TASK_LIST_TITLE_LENGTH} characters`,
+    });
+  }
+  return ok(trimmed);
+};
+
+export const validateCreateTaskListRequest = (input: {
+  readonly title: string;
+}): Result<CreateTaskListRequest, TaskListError> => {
+  const title = validateTaskListTitle(input.title);
+  if (!title.ok) return title;
+  return ok({ title: title.value });
+};
+
+export const validateUpdateTaskListRequest = (input: {
+  readonly taskListId: string;
+  readonly title: string;
+}): Result<UpdateTaskListRequest, TaskListError> => {
+  const id = validateGetTaskListRequest({ taskListId: input.taskListId });
+  if (!id.ok) return id;
+  const title = validateTaskListTitle(input.title);
+  if (!title.ok) return title;
+  return ok({ taskListId: id.value.taskListId, title: title.value });
+};
+
+export const validateDeleteTaskListRequest = (input: {
+  readonly taskListId: string;
+}): Result<DeleteTaskListRequest, TaskListError> => {
+  const id = validateGetTaskListRequest({ taskListId: input.taskListId });
+  if (!id.ok) return id;
+  if (id.value.taskListId === DEFAULT_TASK_LIST_ID) {
+    return err({ code: 'invalid_request', message: 'Cannot delete the @default task list' });
+  }
+  return ok({ taskListId: id.value.taskListId });
+};
+
+export const mapTaskListApiError = (error: GTasksApiError, taskListId?: string): TaskListError => {
+  switch (error.kind) {
+    case 'timeout':
+      return {
+        code: 'timeout',
+        message: 'Google Tasks API request timed out after 30s',
+      };
+    case 'network':
+    case 'parse':
+      return {
+        code: 'upstream_error',
+        message: `Google Tasks API error: ${redactSecrets(error.message)}`,
+      };
+    case 'http': {
+      if (error.status === 404) {
+        return {
+          code: 'not_found',
+          message: taskListId ? `Task list not found: ${taskListId}` : 'Task list not found',
+        };
+      }
+      if (error.status === 401) {
+        return {
+          code: 'unauthorized',
+          message: 'Unauthorized: Google Tasks API rejected credentials. Run `gtasks auth login` to re-authenticate.',
+        };
+      }
+      if (error.status === 403) {
+        return {
+          code: 'forbidden',
+          message: 'Forbidden: insufficient Google Tasks API permissions',
+        };
+      }
+      if (error.status === 429) {
+        return {
+          code: 'rate_limited',
+          message: 'Rate limited by Google Tasks API: try again later',
+        };
+      }
+      if (error.status === 400) {
+        return {
+          code: 'invalid_request',
+          message: `Google Tasks API rejected request: ${redactSecrets(error.message)}`,
+        };
+      }
+      return {
+        code: 'upstream_error',
+        message: `Google Tasks API error: ${redactSecrets(error.message)}`,
+      };
+    }
+    default:
+      return error satisfies never;
+  }
+};

@@ -1,0 +1,73 @@
+# Task Lists Slice 01: List & Get Task Lists (TL-1, TL-2, TL-6)
+
+# List default fixtures cleanly with default maxResults=20 (TL-1, D10, D18)
+> list-task-lists
+Found 3 task lists:
+- My Tasks (id: list_default)
+- Work (id: list_work)
+- Groceries (id: list_groceries)
+
+# Paginate task lists with --max-results 2 and follow nextPageToken; final page omits nextPageToken (TL-1, D18)
+> list-task-lists --max-results 2
+Found 2 task lists:
+- My Tasks (id: list_default)
+- Work (id: list_work)
+nextPageToken: page_2
+
+> list-task-lists --max-results 2 --page-token page_2
+Found 1 task list:
+- Groceries (id: list_groceries)
+
+# Refuse invalid maxResults locally (TL-1, D18)
+> list-task-lists --max-results 0
+error: maxResults must be an integer between 1 and 100
+
+> list-task-lists --max-results 101
+error: maxResults must be an integer between 1 and 100
+
+# Get task list by @default alias and by explicit ID (TL-2, D10)
+> get-task-list @default
+title: My Tasks
+id: list_default
+updated: 2026-01-05T08:00:00.000Z
+
+> get-task-list list_work
+title: Work
+id: list_work
+updated: 2026-01-05T08:15:00.000Z
+
+# Missing task list returns typed not_found error (TL-2, D19)
+> get-task-list list_missing
+error: Task list not found: list_missing
+
+# Upstream HTTP failures and timeouts map cleanly and redact secrets (TL-6, D19, I6)
+> gtasks fail-next 401
+next gtasks call will fail: 401
+
+> list-task-lists
+error: Unauthorized: Google Tasks API rejected credentials. Run `gtasks auth login` to re-authenticate.
+
+> gtasks fail-next 429
+next gtasks call will fail: 429
+
+> list-task-lists
+error: Rate limited by Google Tasks API: try again later
+
+> gtasks fail-next timeout
+next gtasks call will fail: timeout
+
+> list-task-lists
+error: Google Tasks API request timed out after 30s
+
+> gtasks fail-next 500 upstream failed with Bearer ya29.leaked-token-xyz
+next gtasks call will fail: 500
+
+> list-task-lists
+error: Google Tasks API error: upstream failed with Bearer [REDACTED]
+
+# Empty account returns clean empty message (TL-1, D10)
+> gtasks clear-lists
+cleared all task lists
+
+> list-task-lists
+No task lists found.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { redactSecrets } from '../shared/redact.ts';
 import { err, ok, type Result } from '../shared/types.ts';
 import {
   type AuthError,
@@ -11,6 +12,8 @@ import {
   type OAuthCredentials,
   TASKS_RW_SCOPE,
 } from './nouns.ts';
+
+export { redactSecrets };
 
 const CONFIG_DIR_NAME = 'gtasks-mcp';
 const DEFAULT_KEYS_FILENAME = 'gcp-oauth.keys.json';
@@ -64,25 +67,6 @@ export const defaultConfigDir = (env: EnvSnapshot): string => {
     return joinPath(env.platform, xdg, CONFIG_DIR_NAME);
   }
   return joinPath(env.platform, env.homeDir, '.config', CONFIG_DIR_NAME);
-};
-
-const escapeRegex = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Redacts known secret values and common OAuth token / Bearer patterns (I6). */
-export const redactSecrets = (text: string, secrets: readonly (string | undefined)[] = []): string => {
-  let result = text;
-  const uniqueSecrets = [...new Set(secrets.filter((s): s is string => typeof s === 'string' && s.length > 0))].sort(
-    (a, b) => b.length - a.length,
-  );
-  for (const secret of uniqueSecrets) {
-    result = result.replace(new RegExp(escapeRegex(secret), 'g'), '[REDACTED]');
-  }
-  result = result.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
-  result = result.replace(/\bya29\.[A-Za-z0-9\-._~+/]+/g, '[REDACTED]');
-  result = result.replace(/\b1\/\/[A-Za-z0-9\-._~+/]+/g, '[REDACTED]');
-  result = result.replace(/\bGOCSPX-[A-Za-z0-9\-._~+/]+/g, '[REDACTED]');
-  result = result.replace(/(client_secret|access_token|refresh_token)=([^&\s"']+)/gi, '$1=[REDACTED]');
-  return result;
 };
 
 /** Plans where to load OAuth Client Config using strict precedence (D14). */
