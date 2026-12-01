@@ -1,0 +1,37 @@
+# Tasks Slice 02: Search & Clear Completed Tasks (TK-3, TK-7)
+
+# Default search-tasks scopes to @default, hides completed tasks, and reports exact matched count (TK-3, D8, D20)
+> search-tasks milk
+Found 1 matching task for "milk":
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+
+# Case-insensitive search across all lists matches title and notes with accurate count (TK-3, D20)
+> search-tasks MILK --all-lists
+Found 3 matching tasks for "MILK":
+- [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
+- [ ] Ship v2 release (id: task_w1, list: list_work, due: 2026-01-15)
+- [ ] Oat milk (id: task_g1, list: list_groceries)
+
+# Completed tasks are excluded by default and included with --include-completed (TK-3, D20)
+> search-tasks rent
+No tasks matching "rent".
+
+> search-tasks rent --include-completed
+Found 1 matching task for "rent":
+- [x] Pay rent (id: task_2)
+
+# Refuse conflicting allLists + taskListId locally (TK-3, D20)
+> search-tasks milk --all-lists --list list_work
+error: Cannot combine allLists with taskListId
+
+# Clear completed tasks hides/clears completed items while preserving active tasks (TK-7, D2, D8)
+> clear-completed-tasks
+cleared completed tasks from @default
+
+> list-tasks
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+> clear-completed-tasks --list list_missing
+error: Task list not found: list_missing

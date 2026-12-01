@@ -18,6 +18,16 @@ import {
   listTaskListsCommand,
   updateTaskListCommand,
 } from './tasklists.ts';
+import {
+  clearCompletedTasksCommand,
+  createTaskCommand,
+  deleteTaskCommand,
+  getTaskCommand,
+  listTasksCommand,
+  moveTaskCommand,
+  searchTasksCommand,
+  updateTaskCommand,
+} from './tasks.ts';
 
 /**
  * Every harness command, by the name you type. Each context's domain commands live in `./<context>.ts`, and each
@@ -34,6 +44,14 @@ export const commands: Readonly<Record<string, Command>> = {
   'create-task-list': createTaskListCommand,
   'update-task-list': updateTaskListCommand,
   'delete-task-list': deleteTaskListCommand,
+  'list-tasks': listTasksCommand,
+  'get-task': getTaskCommand,
+  'search-tasks': searchTasksCommand,
+  'clear-completed-tasks': clearCompletedTasksCommand,
+  'create-task': createTaskCommand,
+  'update-task': updateTaskCommand,
+  'move-task': moveTaskCommand,
+  'delete-task': deleteTaskCommand,
   clock,
   env,
   fs,

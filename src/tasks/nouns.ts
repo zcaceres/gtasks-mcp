@@ -1,0 +1,153 @@
+import type { TaskId, TaskListId } from '../shared/types.ts';
+
+export const DEFAULT_TASKS_LIST_ID = '@default' as const;
+export const DEFAULT_TASKS_MAX_RESULTS = 20;
+export const MAX_TASKS_RESULTS = 100;
+export const MAX_TASK_TITLE_LENGTH = 1024;
+export const MAX_TASK_NOTES_LENGTH = 8192;
+
+export type TaskStatus = 'needsAction' | 'completed';
+
+export type AssignmentInfo = {
+  readonly surfaceType?: string;
+  readonly linkToTask?: string;
+  readonly driveResourceInfo?: {
+    readonly driveFileId?: string;
+    readonly resourceKey?: string;
+  };
+  readonly spaceInfo?: {
+    readonly space?: string;
+  };
+};
+
+export type TaskLink = {
+  readonly type?: string;
+  readonly description?: string;
+  readonly link?: string;
+};
+
+export type Task = {
+  readonly id: TaskId;
+  readonly taskListId: TaskListId;
+  readonly title: string;
+  readonly notes?: string;
+  readonly status: TaskStatus;
+  readonly due?: string;
+  readonly completed?: string;
+  readonly parent?: TaskId;
+  readonly position?: string;
+  readonly hidden?: boolean;
+  readonly deleted?: boolean;
+  readonly links?: readonly TaskLink[];
+  readonly webViewLink?: string;
+  readonly assignmentInfo?: AssignmentInfo;
+  readonly updated?: string;
+  readonly etag?: string;
+};
+
+export type TaskPage = {
+  readonly items: readonly Task[];
+  readonly nextPageToken?: string;
+};
+
+export type TaskListFilterOptions = {
+  readonly maxResults: number;
+  readonly showCompleted: boolean;
+  readonly showHidden: boolean;
+  readonly showDeleted: boolean;
+  readonly showAssigned: boolean;
+  readonly dueMin?: string;
+  readonly dueMax?: string;
+  readonly completedMin?: string;
+  readonly completedMax?: string;
+  readonly updatedMin?: string;
+};
+
+export type ListTasksRequest =
+  | (TaskListFilterOptions & {
+      readonly kind: 'single-list';
+      readonly taskListId: TaskListId;
+      readonly pageToken?: string;
+    })
+  | (TaskListFilterOptions & {
+      readonly kind: 'all-lists';
+    });
+
+export type GetTaskRequest = {
+  readonly taskListId: TaskListId;
+  readonly taskId: TaskId;
+};
+
+export type SearchTasksRequest =
+  | {
+      readonly kind: 'single-list';
+      readonly taskListId: TaskListId;
+      readonly query: string;
+      readonly includeCompleted: boolean;
+      readonly maxResults: number;
+    }
+  | {
+      readonly kind: 'all-lists';
+      readonly query: string;
+      readonly includeCompleted: boolean;
+      readonly maxResults: number;
+    };
+
+export type TaskSearchResult = {
+  readonly query: string;
+  readonly items: readonly Task[];
+};
+
+export type ClearTasksRequest = {
+  readonly taskListId: TaskListId;
+};
+
+export type CreateTaskRequest = {
+  readonly taskListId: TaskListId;
+  readonly title: string;
+  readonly notes?: string;
+  readonly due?: string;
+  readonly parent?: TaskId;
+  readonly previous?: TaskId;
+};
+
+export type UpdateTaskPatch = {
+  readonly title?: string;
+  readonly notes?: string | null;
+  readonly due?: string | null;
+  readonly status?: TaskStatus;
+  readonly completed?: null;
+};
+
+export type UpdateTaskRequest = {
+  readonly taskListId: TaskListId;
+  readonly taskId: TaskId;
+  readonly patch: UpdateTaskPatch;
+};
+
+export type MoveTaskRequest = {
+  readonly taskListId: TaskListId;
+  readonly taskId: TaskId;
+  readonly destinationTasklist?: TaskListId;
+  readonly parent?: TaskId;
+  readonly previous?: TaskId;
+};
+
+export type DeleteTaskRequest = {
+  readonly taskListId: TaskListId;
+  readonly taskId: TaskId;
+};
+
+export type TaskErrorCode =
+  | 'invalid_request'
+  | 'not_found'
+  | 'unauthorized'
+  | 'forbidden'
+  | 'rate_limited'
+  | 'timeout'
+  | 'upstream_error';
+
+export type TaskError = {
+  readonly code: TaskErrorCode;
+  readonly message: string;
+};

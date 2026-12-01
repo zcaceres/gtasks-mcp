@@ -1,0 +1,87 @@
+# Tasks Slice 01: List & Get Tasks + Calendar Due Date (TK-1, TK-2, TK-8)
+
+# Default list-tasks scopes to @default, hides completed+hidden and unassigned-by-default assigned tasks (TK-1, D7)
+> list-tasks
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+# --include-completed sets both showCompleted and showHidden so completed tasks appear (TK-1, D7)
+> list-tasks --include-completed
+Found 3 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [x] Pay rent (id: task_2)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+# --show-assigned includes externally assigned Google Docs / Chat tasks (TK-1, D2)
+> list-tasks --show-assigned
+Found 3 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+- [ ] Review Q1 doc (id: task_4)
+
+# Server-side due date filtering and pagination (TK-1, D2, D7)
+> list-tasks --due-min 2026-01-10 --due-max 2026-01-10
+Found 1 task:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+
+> list-tasks --max-results 1
+Found 1 task:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+nextPageToken: page_1
+
+> list-tasks --max-results 1 --page-token page_1
+Found 1 task:
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+# Explicit taskListId and opt-in --all-lists (TK-1, D7, D22)
+> list-tasks --list list_work
+Found 1 task:
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+
+> list-tasks --all-lists
+Found 4 tasks:
+- [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, list: list_default, parent: task_1)
+- [ ] Ship v2 release (id: task_w1, list: list_work, due: 2026-01-15)
+- [ ] Oat milk (id: task_g1, list: list_groceries)
+
+# Refuse conflicting allLists combinations locally (TK-1, D22)
+> list-tasks --all-lists --list list_work
+error: Cannot combine allLists with taskListId
+
+> list-tasks --all-lists --page-token page_1
+error: Cannot combine allLists with pageToken
+
+# Get task surfaces webViewLink and Assignment Info cleanly without undefined or [object Object] (TK-2, D8, D10)
+> get-task task_1
+title: Buy milk
+id: task_1
+taskListId: list_default
+status: needsAction
+due: 2026-01-10
+notes: Whole milk
+webViewLink: https://tasks.google.com/task/task_1
+updated: 2026-01-05T08:05:00.000Z
+
+> get-task task_4
+title: Review Q1 doc
+id: task_4
+taskListId: list_default
+status: needsAction
+webViewLink: https://docs.google.com/document/d/doc_1
+assignmentInfo: surface=DOCUMENT driveFileId=doc_1 link=https://docs.google.com/document/d/doc_1
+updated: 2026-01-05T08:07:00.000Z
+
+# Missing task/list and upstream failure redaction (TK-2, TK-8, D19, I6)
+> get-task task_missing
+error: Task not found: task_missing
+
+> list-tasks --list list_missing
+error: Task list not found: list_missing
+
+> gtasks fail-next 500 boom Bearer ya29.secret-task-tok
+next gtasks call will fail: 500
+
+> list-tasks
+error: Google Tasks API error: boom Bearer [REDACTED]

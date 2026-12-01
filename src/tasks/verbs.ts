@@ -1,0 +1,562 @@
+import { redactSecrets } from '../shared/redact.ts';
+import { err, type GTasksApiError, ok, type Result, TaskId, TaskListId } from '../shared/types.ts';
+import {
+  type ClearTasksRequest,
+  type CreateTaskRequest,
+  DEFAULT_TASKS_LIST_ID,
+  DEFAULT_TASKS_MAX_RESULTS,
+  type DeleteTaskRequest,
+  type GetTaskRequest,
+  type ListTasksRequest,
+  MAX_TASK_NOTES_LENGTH,
+  MAX_TASK_TITLE_LENGTH,
+  MAX_TASKS_RESULTS,
+  type MoveTaskRequest,
+  type SearchTasksRequest,
+  type TaskError,
+  type TaskStatus,
+  type UpdateTaskPatch,
+  type UpdateTaskRequest,
+} from './nouns.ts';
+
+const ISO_DATE_PREFIX_RE =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
+const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+
+const isValidCalendarDate = (year: number, month: number, day: number): boolean => {
+  if (month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const check = new Date(Date.UTC(year, month - 1, day));
+  return check.getUTCFullYear() === year && check.getUTCMonth() + 1 === month && check.getUTCDate() === day;
+};
+
+const isValidTime = (hour: number, minute: number, second: number): boolean =>
+  hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59;
+
+/** Parses calendar Due Date (YYYY-MM-DD or ISO 8601 prefix) without local-timezone drift (D10). */
+export const parseDueDate = (raw: string): Result<string, TaskError> => {
+  const trimmed = raw.trim();
+  const match = ISO_DATE_PREFIX_RE.exec(trimmed);
+  if (!match) {
+    return err({
+      code: 'invalid_request',
+      message: `Invalid due date "${raw}": expected YYYY-MM-DD or ISO 8601 date`,
+    });
+  }
+  const yearStr = match[1];
+  const monthStr = match[2];
+  const dayStr = match[3];
+  if (!yearStr || !monthStr || !dayStr) {
+    return err({
+      code: 'invalid_request',
+      message: `Invalid due date "${raw}": expected YYYY-MM-DD or ISO 8601 date`,
+    });
+  }
+
+  const year = Number.parseInt(yearStr, 10);
+  const month = Number.parseInt(monthStr, 10);
+  const day = Number.parseInt(dayStr, 10);
+  if (!isValidCalendarDate(year, month, day)) {
+    return err({
+      code: 'invalid_request',
+      message: `Invalid due date "${raw}": expected YYYY-MM-DD or ISO 8601 date`,
+    });
+  }
+
+  if (match[4] !== undefined && match[5] !== undefined) {
+    const hour = Number.parseInt(match[4], 10);
+    const minute = Number.parseInt(match[5], 10);
+    const second = match[6] !== undefined ? Number.parseInt(match[6], 10) : 0;
+    if (!isValidTime(hour, minute, second)) {
+      return err({
+        code: 'invalid_request',
+        message: `Invalid due date "${raw}": expected YYYY-MM-DD or ISO 8601 date`,
+      });
+    }
+  }
+
+  return ok(`${yearStr}-${monthStr}-${dayStr}T00:00:00.000Z`);
+};
+
+const parseFilterTimestamp = (
+  raw: string,
+  field: string,
+  dateOnlyBoundary: 'start' | 'end',
+): Result<string, TaskError> => {
+  const trimmed = raw.trim();
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (dateOnly?.[1] && dateOnly[2] && dateOnly[3]) {
+    const year = Number.parseInt(dateOnly[1], 10);
+    const month = Number.parseInt(dateOnly[2], 10);
+    const day = Number.parseInt(dateOnly[3], 10);
+    if (!isValidCalendarDate(year, month, day)) {
+      return err({
+        code: 'invalid_request',
+        message: `Invalid ${field} timestamp "${raw}": expected YYYY-MM-DD or RFC 3339 timestamp`,
+      });
+    }
+    const suffix = dateOnlyBoundary === 'start' ? 'T00:00:00.000Z' : 'T23:59:59.999Z';
+    return ok(`${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}${suffix}`);
+  }
+
+  const rfc = RFC3339_RE.exec(trimmed);
+  if (rfc?.[1] && rfc[2] && rfc[3] && rfc[4] && rfc[5] && rfc[6]) {
+    const year = Number.parseInt(rfc[1], 10);
+    const month = Number.parseInt(rfc[2], 10);
+    const day = Number.parseInt(rfc[3], 10);
+    const hour = Number.parseInt(rfc[4], 10);
+    const minute = Number.parseInt(rfc[5], 10);
+    const second = Number.parseInt(rfc[6], 10);
+    if (isValidCalendarDate(year, month, day) && isValidTime(hour, minute, second)) {
+      return ok(trimmed);
+    }
+  }
+
+  return err({
+    code: 'invalid_request',
+    message: `Invalid ${field} timestamp "${raw}": expected YYYY-MM-DD or RFC 3339 timestamp`,
+  });
+};
+
+export const validateListTasksRequest = (input: {
+  readonly taskListId?: string;
+  readonly allLists?: boolean;
+  readonly includeCompleted?: boolean;
+  readonly showDeleted?: boolean;
+  readonly showAssigned?: boolean;
+  readonly maxResults?: number;
+  readonly pageToken?: string;
+  readonly dueMin?: string;
+  readonly dueMax?: string;
+  readonly completedMin?: string;
+  readonly completedMax?: string;
+  readonly updatedMin?: string;
+}): Result<ListTasksRequest, TaskError> => {
+  const allLists = input.allLists ?? false;
+  if (allLists && input.taskListId !== undefined) {
+    return err({ code: 'invalid_request', message: 'Cannot combine allLists with taskListId' });
+  }
+  if (allLists && input.pageToken !== undefined) {
+    return err({ code: 'invalid_request', message: 'Cannot combine allLists with pageToken' });
+  }
+
+  const maxResults = input.maxResults ?? DEFAULT_TASKS_MAX_RESULTS;
+  if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > MAX_TASKS_RESULTS) {
+    return err({
+      code: 'invalid_request',
+      message: `maxResults must be an integer between 1 and ${MAX_TASKS_RESULTS}`,
+    });
+  }
+
+  let taskListId: TaskListId = TaskListId(DEFAULT_TASKS_LIST_ID);
+  if (input.taskListId !== undefined) {
+    const trimmed = input.taskListId.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+    }
+    taskListId = TaskListId(trimmed);
+  }
+
+  let pageToken: string | undefined;
+  if (input.pageToken !== undefined) {
+    const trimmed = input.pageToken.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'pageToken must not be blank' });
+    }
+    pageToken = trimmed;
+  }
+
+  const dueMin = input.dueMin !== undefined ? parseFilterTimestamp(input.dueMin, 'dueMin', 'start') : undefined;
+  if (dueMin && !dueMin.ok) return dueMin;
+
+  const dueMax = input.dueMax !== undefined ? parseFilterTimestamp(input.dueMax, 'dueMax', 'end') : undefined;
+  if (dueMax && !dueMax.ok) return dueMax;
+
+  const completedMin =
+    input.completedMin !== undefined ? parseFilterTimestamp(input.completedMin, 'completedMin', 'start') : undefined;
+  if (completedMin && !completedMin.ok) return completedMin;
+
+  const completedMax =
+    input.completedMax !== undefined ? parseFilterTimestamp(input.completedMax, 'completedMax', 'end') : undefined;
+  if (completedMax && !completedMax.ok) return completedMax;
+
+  const updatedMin =
+    input.updatedMin !== undefined ? parseFilterTimestamp(input.updatedMin, 'updatedMin', 'start') : undefined;
+  if (updatedMin && !updatedMin.ok) return updatedMin;
+
+  const includeCompleted = input.includeCompleted ?? false;
+  const filters = {
+    maxResults,
+    showCompleted: includeCompleted,
+    showHidden: includeCompleted,
+    showDeleted: input.showDeleted ?? false,
+    showAssigned: input.showAssigned ?? false,
+    ...(dueMin?.ok ? { dueMin: dueMin.value } : {}),
+    ...(dueMax?.ok ? { dueMax: dueMax.value } : {}),
+    ...(completedMin?.ok ? { completedMin: completedMin.value } : {}),
+    ...(completedMax?.ok ? { completedMax: completedMax.value } : {}),
+    ...(updatedMin?.ok ? { updatedMin: updatedMin.value } : {}),
+  };
+
+  if (allLists) {
+    return ok({ kind: 'all-lists', ...filters });
+  }
+
+  return ok({
+    kind: 'single-list',
+    taskListId,
+    ...filters,
+    ...(pageToken !== undefined ? { pageToken } : {}),
+  });
+};
+
+export const validateGetTaskRequest = (input: {
+  readonly taskListId?: string;
+  readonly taskId: string;
+}): Result<GetTaskRequest, TaskError> => {
+  const listRaw = input.taskListId ?? DEFAULT_TASKS_LIST_ID;
+  const listTrimmed = listRaw.trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+  const taskTrimmed = input.taskId.trim();
+  if (taskTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
+  }
+  return ok({ taskListId: TaskListId(listTrimmed), taskId: TaskId(taskTrimmed) });
+};
+
+export const validateSearchTasksRequest = (input: {
+  readonly query: string;
+  readonly taskListId?: string;
+  readonly allLists?: boolean;
+  readonly includeCompleted?: boolean;
+  readonly maxResults?: number;
+}): Result<SearchTasksRequest, TaskError> => {
+  const query = input.query.trim();
+  if (query.length === 0) {
+    return err({ code: 'invalid_request', message: 'Search query must not be blank' });
+  }
+
+  const allLists = input.allLists ?? false;
+  if (allLists && input.taskListId !== undefined) {
+    return err({ code: 'invalid_request', message: 'Cannot combine allLists with taskListId' });
+  }
+
+  const maxResults = input.maxResults ?? DEFAULT_TASKS_MAX_RESULTS;
+  if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > MAX_TASKS_RESULTS) {
+    return err({
+      code: 'invalid_request',
+      message: `maxResults must be an integer between 1 and ${MAX_TASKS_RESULTS}`,
+    });
+  }
+
+  const includeCompleted = input.includeCompleted ?? false;
+  if (allLists) {
+    return ok({ kind: 'all-lists', query, includeCompleted, maxResults });
+  }
+
+  const listRaw = input.taskListId ?? DEFAULT_TASKS_LIST_ID;
+  const listTrimmed = listRaw.trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+
+  return ok({
+    kind: 'single-list',
+    taskListId: TaskListId(listTrimmed),
+    query,
+    includeCompleted,
+    maxResults,
+  });
+};
+
+export const validateClearTasksRequest = (input: {
+  readonly taskListId?: string;
+}): Result<ClearTasksRequest, TaskError> => {
+  const listRaw = input.taskListId ?? DEFAULT_TASKS_LIST_ID;
+  const listTrimmed = listRaw.trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+  return ok({ taskListId: TaskListId(listTrimmed) });
+};
+
+export const validateCreateTaskRequest = (input: {
+  readonly taskListId?: string;
+  readonly title: string;
+  readonly notes?: string;
+  readonly due?: string;
+  readonly parent?: string;
+  readonly previous?: string;
+}): Result<CreateTaskRequest, TaskError> => {
+  const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+
+  const title = input.title.trim();
+  if (title.length === 0) {
+    return err({ code: 'invalid_request', message: 'Task title must not be empty' });
+  }
+  if (title.length > MAX_TASK_TITLE_LENGTH) {
+    return err({
+      code: 'invalid_request',
+      message: `Task title must be at most ${MAX_TASK_TITLE_LENGTH} characters`,
+    });
+  }
+
+  if (input.notes !== undefined && input.notes.length > MAX_TASK_NOTES_LENGTH) {
+    return err({
+      code: 'invalid_request',
+      message: `Task notes must be at most ${MAX_TASK_NOTES_LENGTH} characters`,
+    });
+  }
+
+  let due: string | undefined;
+  if (input.due !== undefined) {
+    const parsedDue = parseDueDate(input.due);
+    if (!parsedDue.ok) return parsedDue;
+    due = parsedDue.value;
+  }
+
+  let parent: TaskId | undefined;
+  if (input.parent !== undefined) {
+    const trimmed = input.parent.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'parent must not be blank' });
+    }
+    parent = TaskId(trimmed);
+  }
+
+  let previous: TaskId | undefined;
+  if (input.previous !== undefined) {
+    const trimmed = input.previous.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'previous must not be blank' });
+    }
+    previous = TaskId(trimmed);
+  }
+
+  return ok({
+    taskListId: TaskListId(listTrimmed),
+    title,
+    ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    ...(due !== undefined ? { due } : {}),
+    ...(parent !== undefined ? { parent } : {}),
+    ...(previous !== undefined ? { previous } : {}),
+  });
+};
+
+export const validateUpdateTaskRequest = (input: {
+  readonly taskListId?: string;
+  readonly taskId: string;
+  readonly title?: string;
+  readonly notes?: string | null;
+  readonly due?: string | null;
+  readonly status?: TaskStatus;
+}): Result<UpdateTaskRequest, TaskError> => {
+  const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+
+  const taskTrimmed = input.taskId.trim();
+  if (taskTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
+  }
+
+  if (input.title === undefined && input.notes === undefined && input.due === undefined && input.status === undefined) {
+    return err({
+      code: 'invalid_request',
+      message: 'At least one field (title, notes, due, or status) must be provided to update a task',
+    });
+  }
+
+  let title: string | undefined;
+  if (input.title !== undefined) {
+    const trimmed = input.title.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'Task title must not be empty' });
+    }
+    if (trimmed.length > MAX_TASK_TITLE_LENGTH) {
+      return err({
+        code: 'invalid_request',
+        message: `Task title must be at most ${MAX_TASK_TITLE_LENGTH} characters`,
+      });
+    }
+    title = trimmed;
+  }
+
+  let notes: string | null | undefined;
+  if (input.notes !== undefined) {
+    if (input.notes === null || input.notes === '') {
+      notes = null;
+    } else if (input.notes.length > MAX_TASK_NOTES_LENGTH) {
+      return err({
+        code: 'invalid_request',
+        message: `Task notes must be at most ${MAX_TASK_NOTES_LENGTH} characters`,
+      });
+    } else {
+      notes = input.notes;
+    }
+  }
+
+  let due: string | null | undefined;
+  if (input.due !== undefined) {
+    if (input.due === null || input.due === '') {
+      due = null;
+    } else {
+      const parsedDue = parseDueDate(input.due);
+      if (!parsedDue.ok) return parsedDue;
+      due = parsedDue.value;
+    }
+  }
+
+  const patch: UpdateTaskPatch = {
+    ...(title !== undefined ? { title } : {}),
+    ...(notes !== undefined ? { notes } : {}),
+    ...(due !== undefined ? { due } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.status === 'needsAction' ? { completed: null } : {}),
+  };
+
+  return ok({
+    taskListId: TaskListId(listTrimmed),
+    taskId: TaskId(taskTrimmed),
+    patch,
+  });
+};
+
+export const validateMoveTaskRequest = (input: {
+  readonly taskListId?: string;
+  readonly taskId: string;
+  readonly destinationTasklist?: string;
+  readonly parent?: string;
+  readonly previous?: string;
+}): Result<MoveTaskRequest, TaskError> => {
+  const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+
+  const taskTrimmed = input.taskId.trim();
+  if (taskTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
+  }
+
+  let destinationTasklist: TaskListId | undefined;
+  if (input.destinationTasklist !== undefined) {
+    const trimmed = input.destinationTasklist.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'destinationTasklist must not be blank' });
+    }
+    destinationTasklist = TaskListId(trimmed);
+  }
+
+  let parent: TaskId | undefined;
+  if (input.parent !== undefined) {
+    const trimmed = input.parent.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'parent must not be blank' });
+    }
+    if (trimmed === taskTrimmed) {
+      return err({ code: 'invalid_request', message: 'Cannot move a task under itself as parent' });
+    }
+    parent = TaskId(trimmed);
+  }
+
+  let previous: TaskId | undefined;
+  if (input.previous !== undefined) {
+    const trimmed = input.previous.trim();
+    if (trimmed.length === 0) {
+      return err({ code: 'invalid_request', message: 'previous must not be blank' });
+    }
+    previous = TaskId(trimmed);
+  }
+
+  return ok({
+    taskListId: TaskListId(listTrimmed),
+    taskId: TaskId(taskTrimmed),
+    ...(destinationTasklist !== undefined ? { destinationTasklist } : {}),
+    ...(parent !== undefined ? { parent } : {}),
+    ...(previous !== undefined ? { previous } : {}),
+  });
+};
+
+export const validateDeleteTaskRequest = (input: {
+  readonly taskListId?: string;
+  readonly taskId: string;
+}): Result<DeleteTaskRequest, TaskError> => {
+  const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
+  if (listTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
+  }
+  const taskTrimmed = input.taskId.trim();
+  if (taskTrimmed.length === 0) {
+    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
+  }
+  return ok({ taskListId: TaskListId(listTrimmed), taskId: TaskId(taskTrimmed) });
+};
+
+export const mapTaskApiError = (
+  error: GTasksApiError,
+  resourceId?: string,
+  resourceKind: 'task' | 'task-list' = 'task',
+): TaskError => {
+  switch (error.kind) {
+    case 'timeout':
+      return {
+        code: 'timeout',
+        message: 'Google Tasks API request timed out after 30s',
+      };
+    case 'network':
+    case 'parse':
+      return {
+        code: 'upstream_error',
+        message: `Google Tasks API error: ${redactSecrets(error.message)}`,
+      };
+    case 'http': {
+      if (error.status === 404) {
+        const detail = redactSecrets(error.message).trim();
+        if (detail.length > 0 && !/^(not found|http 404)$/i.test(detail)) {
+          return { code: 'not_found', message: detail };
+        }
+        const label = resourceKind === 'task-list' ? 'Task list' : 'Task';
+        return {
+          code: 'not_found',
+          message: resourceId ? `${label} not found: ${resourceId}` : `${label} not found`,
+        };
+      }
+      if (error.status === 401) {
+        return {
+          code: 'unauthorized',
+          message: 'Unauthorized: Google Tasks API rejected credentials. Run `gtasks auth login` to re-authenticate.',
+        };
+      }
+      if (error.status === 403) {
+        return {
+          code: 'forbidden',
+          message: 'Forbidden: insufficient Google Tasks API permissions',
+        };
+      }
+      if (error.status === 429) {
+        return {
+          code: 'rate_limited',
+          message: 'Rate limited by Google Tasks API: try again later',
+        };
+      }
+      if (error.status === 400) {
+        return {
+          code: 'invalid_request',
+          message: `Google Tasks API rejected request: ${redactSecrets(error.message)}`,
+        };
+      }
+      return {
+        code: 'upstream_error',
+        message: `Google Tasks API error: ${redactSecrets(error.message)}`,
+      };
+    }
+    default:
+      return error satisfies never;
+  }
+};

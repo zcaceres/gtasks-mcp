@@ -10,6 +10,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 
 - **Authentication:** an Operator configures OAuth Client Config, a CLI User logs in via loopback OAuth, checks Auth Status, and logs out, and headless CLI/MCP runs load and refresh OAuth Credentials ([acceptance criteria](docs/journeys/authentication/acceptance-criteria.md)).
 - **Task Lists:** an Agent or CLI User lists, retrieves, creates, updates, and deletes Google Task Lists while guarding `@default` ([acceptance criteria](docs/journeys/task-lists/acceptance-criteria.md)).
+- **Tasks:** an Agent or CLI User lists, retrieves, searches, creates, updates, moves, deletes, and clears Google Tasks with safe defaults, calendar due dates, and 1-level subtasks ([acceptance criteria](docs/journeys/tasks/acceptance-criteria.md)).
 
 ## Sources
 
@@ -81,7 +82,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 
 ### Task Lists & Tasks
 - An Agent or CLI User can `list task lists`, `get task list`, `create task list`, `update task list`, and `delete task list`, with `@default` protected against deletion and title limits enforced consistently with Google Tasks API v1 (D2, D8, I4).
-- An Agent or CLI User can `list tasks`, `get task`, `search tasks`, `create task`, `update task`, `move task`, `delete task`, and `clear completed tasks`, including 1-level subtask nesting (`parent`), sibling ordering (`previous`), cross-list moves (`destinationTasklist`), and server-side list filters (`dueMin`, `dueMax`, `showCompleted`, `showHidden`, `showAssigned`) (D2, D7, D8, U1).
+- An Agent or CLI User can `list tasks`, `get task`, `search tasks`, `create task`, `update task`, `move task`, `delete task`, and `clear completed tasks`, including 1-level subtask nesting (`parent`), sibling ordering (`previous`), cross-list moves (`destinationTasklist`), and server-side list filters (`dueMin`, `dueMax`, `showCompleted`, `showHidden`, `showAssigned`) (D2, D7, D8, D20, D21, D22).
 - `list tasks` defaults to the `@default` Task List, hides completed tasks by default (`includeCompleted: false`; setting both `showCompleted` and `showHidden` accurately when `true`), and defaults to `maxResults: 20` (max `100`) (D7).
 - `update task` uses partial patch semantics without requiring a legacy `uri` parameter, allows explicit clearing of optional fields (`notes`, `due`), and normalizes **Due Date** as a calendar date (`YYYY-MM-DD` → `YYYY-MM-DDT00:00:00.000Z`) without local-timezone drift (D8, D10).
 - `search tasks` reports the accurate matched task count, and task outputs surface `webViewLink` and `assignmentInfo` cleanly without `undefined` or `[object Object]` artifacts (D2, D8, D10).
@@ -201,11 +202,22 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-01):** The shared Google Tasks API v1 REST client (`D11`) uses single-attempt native `fetch` calls with a `30s` timeout (no automatic retries), parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
 
+### D20. Scoped `search tasks` defaults and matching rules
+
+- **Decided (2026-12-01):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, and reports the exact matched count (`#33`). Resolves U1.
+
+### D21. Task field validation, explicit clearing, and status transitions
+
+- **Decided (2026-12-01):** `create task` and `update task` enforce trimmed `title` (`1`–`1,024` chars; required on `create`, optional on `update`), `notes` (`≤ 8,192` chars), and calendar-date **Due Date** (`D10`). On `update task`, passing `null` or `""` for `notes` or `due` clears the field (sending `null` in Google Tasks `PATCH`), omitting a field leaves it unchanged, setting `status: "needsAction"` also clears `completed` (`completed: null`), and updates with no fields to change are refused locally.
+
+### D22. `move task` and `allLists` combination rules
+
+- **Decided (2026-12-01):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` or `pageToken` is refused locally.
+
 ## Undecided Questions
 
 | # | Question | Meanwhile |
 |---|---|---|
-| U1 | (`tasks` journey) When `tasks_search` runs without a `taskListId`, should it search only `@default` or scan all task lists up to a bounded cap? | Default to `@default` with an opt-in `allLists: true` flag, consistent with D7. |
 | U3 | (`cli-and-verification` / release) Should we ship an updated `Dockerfile` for container/Glama users (`#6`, `#8`) or drop Docker/Smithery configs entirely in favor of `npx` / global npm install? | Drop broken legacy `Dockerfile`/`smithery.yaml` unless explicitly requested. |
 
 ### Resolved questions
@@ -214,4 +226,5 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 
 | # | Resolved by |
 |---|---|
+| U1 | D20 |
 | U2 | D13 |

@@ -1,0 +1,90 @@
+# Tasks Slice 03: Create, Update, Move & Delete Tasks (TK-4, TK-5, TK-6, TK-7)
+
+# Create task with calendar Due Date (no local-timezone drift) and notes (TK-4, D10, D21)
+> create-task Prepare-demo --notes Bring-adapter --due 2026-03-19T23:45:00
+created Prepare-demo (id: task_5)
+
+> get-task task_5
+title: Prepare-demo
+id: task_5
+taskListId: list_default
+status: needsAction
+due: 2026-03-19
+notes: Bring-adapter
+webViewLink: https://tasks.google.com/task/task_5
+updated: 2026-01-05T09:00:00.000Z
+
+# Create subtask under task_5 (TK-4, D2)
+> create-task Test-projector --parent task_5
+created Test-projector (id: task_6)
+
+# Reject invalid calendar due date locally (TK-4, D10)
+> create-task Bad-date --due 2026-02-30
+error: Invalid due date "2026-02-30": expected YYYY-MM-DD or ISO 8601 date
+
+# Partial update preserves unmodified fields without legacy uri; clearing notes/due removes them (TK-5, D8, D21)
+> update-task task_5 --title Final-demo
+updated Final-demo (id: task_5)
+
+> get-task task_5
+title: Final-demo
+id: task_5
+taskListId: list_default
+status: needsAction
+due: 2026-03-19
+notes: Bring-adapter
+webViewLink: https://tasks.google.com/task/task_5
+updated: 2026-01-05T09:00:00.000Z
+
+> update-task task_5 --clear-notes --clear-due --status completed
+updated Final-demo (id: task_5)
+
+> get-task task_5
+title: Final-demo
+id: task_5
+taskListId: list_default
+status: completed
+completed: 2026-01-05T09:00:00.000Z
+webViewLink: https://tasks.google.com/task/task_5
+updated: 2026-01-05T09:00:00.000Z
+
+# Toggling status back to needsAction clears completed timestamp (TK-5, D21)
+> update-task task_5 --status needsAction
+updated Final-demo (id: task_5)
+
+> get-task task_5
+title: Final-demo
+id: task_5
+taskListId: list_default
+status: needsAction
+webViewLink: https://tasks.google.com/task/task_5
+updated: 2026-01-05T09:00:00.000Z
+
+# Empty update is refused locally (TK-5, D21)
+> update-task task_5
+error: At least one field (title, notes, due, or status) must be provided to update a task
+
+# Move task: refuse self-parent locally, un-nest subtask to top-level, and move across lists (TK-6, D22)
+> move-task task_5 --parent task_5
+error: Cannot move a task under itself as parent
+
+> move-task task_6
+moved task_6 list=list_default parent=none
+
+> move-task task_6 --destination-list list_work
+moved task_6 list=list_work parent=none
+
+> get-task task_6 --list list_work
+title: Test-projector
+id: task_6
+taskListId: list_work
+status: needsAction
+webViewLink: https://tasks.google.com/task/task_6
+updated: 2026-01-05T09:00:00.000Z
+
+# Delete task and verify subsequent get returns not_found (TK-7, D2)
+> delete-task task_6 --list list_work
+deleted task_6
+
+> get-task task_6 --list list_work
+error: Task not found: task_6

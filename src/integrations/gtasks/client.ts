@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { redactSecrets } from '../../shared/redact.ts';
-import { err, type GTasksApiError, ok, type Result, TaskListId } from '../../shared/types.ts';
+import { err, type GTasksApiError, ok, type Result, TaskId, TaskListId } from '../../shared/types.ts';
 import type {
   CreateTaskListRequest,
   ListTaskListsRequest,
@@ -15,6 +15,25 @@ import type {
   ListTaskListsPort,
   UpdateTaskListPort,
 } from '../../tasklists/ports.ts';
+import type {
+  AssignmentInfo,
+  CreateTaskRequest,
+  MoveTaskRequest,
+  Task,
+  TaskLink,
+  TaskPage,
+  UpdateTaskRequest,
+} from '../../tasks/nouns.ts';
+import type {
+  ClearTasksPort,
+  CreateTaskPort,
+  DeleteTaskPort,
+  GetTaskPort,
+  ListTasksPort,
+  ListTasksQuery,
+  MoveTaskPort,
+  UpdateTaskPort,
+} from '../../tasks/ports.ts';
 
 export const GOOGLE_TASKS_BASE_URL = 'https://tasks.googleapis.com/tasks/v1';
 export const GOOGLE_TASKS_TIMEOUT_MS = 30_000;
@@ -32,6 +51,51 @@ const taskListsPageWireSchema = z.object({
   nextPageToken: z.string().optional(),
 });
 
+const taskLinkWireSchema = z.object({
+  type: z.string().optional(),
+  description: z.string().optional(),
+  link: z.string().optional(),
+});
+
+const assignmentInfoWireSchema = z.object({
+  surfaceType: z.string().optional(),
+  linkToTask: z.string().optional(),
+  driveResourceInfo: z
+    .object({
+      driveFileId: z.string().optional(),
+      resourceKey: z.string().optional(),
+    })
+    .optional(),
+  spaceInfo: z
+    .object({
+      space: z.string().optional(),
+    })
+    .optional(),
+});
+
+const taskWireSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().optional(),
+  notes: z.string().optional(),
+  status: z.enum(['needsAction', 'completed']).optional(),
+  due: z.string().optional(),
+  completed: z.string().optional(),
+  parent: z.string().min(1).optional(),
+  position: z.string().optional(),
+  hidden: z.boolean().optional(),
+  deleted: z.boolean().optional(),
+  links: z.array(taskLinkWireSchema).optional(),
+  webViewLink: z.string().optional(),
+  assignmentInfo: assignmentInfoWireSchema.optional(),
+  updated: z.string().optional(),
+  etag: z.string().optional(),
+});
+
+const tasksPageWireSchema = z.object({
+  items: z.array(taskWireSchema).optional(),
+  nextPageToken: z.string().optional(),
+});
+
 const googleErrorBodySchema = z.object({
   error: z
     .object({
@@ -46,6 +110,55 @@ const toTaskList = (raw: z.infer<typeof taskListWireSchema>): TaskList => ({
   title: raw.title,
   ...(raw.updated !== undefined ? { updated: raw.updated } : {}),
   ...(raw.selfLink !== undefined ? { selfLink: raw.selfLink } : {}),
+  ...(raw.etag !== undefined ? { etag: raw.etag } : {}),
+});
+
+const toTaskLink = (raw: z.infer<typeof taskLinkWireSchema>): TaskLink => ({
+  ...(raw.type !== undefined ? { type: raw.type } : {}),
+  ...(raw.description !== undefined ? { description: raw.description } : {}),
+  ...(raw.link !== undefined ? { link: raw.link } : {}),
+});
+
+const toAssignmentInfo = (raw: z.infer<typeof assignmentInfoWireSchema>): AssignmentInfo => ({
+  ...(raw.surfaceType !== undefined ? { surfaceType: raw.surfaceType } : {}),
+  ...(raw.linkToTask !== undefined ? { linkToTask: raw.linkToTask } : {}),
+  ...(raw.driveResourceInfo !== undefined
+    ? {
+        driveResourceInfo: {
+          ...(raw.driveResourceInfo.driveFileId !== undefined
+            ? { driveFileId: raw.driveResourceInfo.driveFileId }
+            : {}),
+          ...(raw.driveResourceInfo.resourceKey !== undefined
+            ? { resourceKey: raw.driveResourceInfo.resourceKey }
+            : {}),
+        },
+      }
+    : {}),
+  ...(raw.spaceInfo !== undefined
+    ? {
+        spaceInfo: {
+          ...(raw.spaceInfo.space !== undefined ? { space: raw.spaceInfo.space } : {}),
+        },
+      }
+    : {}),
+});
+
+const toTask = (raw: z.infer<typeof taskWireSchema>, taskListId: TaskListId): Task => ({
+  id: TaskId(raw.id),
+  taskListId,
+  title: raw.title ?? '',
+  status: raw.status ?? 'needsAction',
+  ...(raw.notes !== undefined ? { notes: raw.notes } : {}),
+  ...(raw.due !== undefined ? { due: raw.due } : {}),
+  ...(raw.completed !== undefined ? { completed: raw.completed } : {}),
+  ...(raw.parent !== undefined ? { parent: TaskId(raw.parent) } : {}),
+  ...(raw.position !== undefined ? { position: raw.position } : {}),
+  ...(raw.hidden !== undefined ? { hidden: raw.hidden } : {}),
+  ...(raw.deleted !== undefined ? { deleted: raw.deleted } : {}),
+  ...(raw.links !== undefined ? { links: raw.links.map(toTaskLink) } : {}),
+  ...(raw.webViewLink !== undefined ? { webViewLink: raw.webViewLink } : {}),
+  ...(raw.assignmentInfo !== undefined ? { assignmentInfo: toAssignmentInfo(raw.assignmentInfo) } : {}),
+  ...(raw.updated !== undefined ? { updated: raw.updated } : {}),
   ...(raw.etag !== undefined ? { etag: raw.etag } : {}),
 });
 
@@ -67,6 +180,13 @@ export type GTasksRestClient = {
   readonly createTaskList: CreateTaskListPort;
   readonly updateTaskList: UpdateTaskListPort;
   readonly deleteTaskList: DeleteTaskListPort;
+  readonly listTasks: ListTasksPort;
+  readonly getTask: GetTaskPort;
+  readonly createTask: CreateTaskPort;
+  readonly updateTask: UpdateTaskPort;
+  readonly moveTask: MoveTaskPort;
+  readonly deleteTask: DeleteTaskPort;
+  readonly clearTasks: ClearTasksPort;
   readonly requestJson: <T>(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     path: string,
@@ -270,6 +390,95 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
 
     deleteTaskList: async (taskListId: TaskListId): Promise<Result<void, GTasksApiError>> => {
       return requestEmpty('DELETE', `/users/@me/lists/${encodeSegment(taskListId)}`);
+    },
+
+    listTasks: async (query: ListTasksQuery): Promise<Result<TaskPage, GTasksApiError>> => {
+      const res = await requestJson('GET', `/lists/${encodeSegment(query.taskListId)}/tasks`, tasksPageWireSchema, {
+        query: {
+          maxResults: String(query.maxResults),
+          showCompleted: String(query.showCompleted),
+          showHidden: String(query.showHidden),
+          showDeleted: String(query.showDeleted),
+          showAssigned: String(query.showAssigned),
+          pageToken: query.pageToken,
+          dueMin: query.dueMin,
+          dueMax: query.dueMax,
+          completedMin: query.completedMin,
+          completedMax: query.completedMax,
+          updatedMin: query.updatedMin,
+        },
+      });
+      if (!res.ok) return res;
+      return ok({
+        items: (res.value.items ?? []).map((item) => toTask(item, query.taskListId)),
+        ...(res.value.nextPageToken !== undefined && res.value.nextPageToken.length > 0
+          ? { nextPageToken: res.value.nextPageToken }
+          : {}),
+      });
+    },
+
+    getTask: async (taskListId: TaskListId, taskId: TaskId): Promise<Result<Task, GTasksApiError>> => {
+      const res = await requestJson(
+        'GET',
+        `/lists/${encodeSegment(taskListId)}/tasks/${encodeSegment(taskId)}`,
+        taskWireSchema,
+      );
+      if (!res.ok) return res;
+      return ok(toTask(res.value, taskListId));
+    },
+
+    createTask: async (request: CreateTaskRequest): Promise<Result<Task, GTasksApiError>> => {
+      const res = await requestJson('POST', `/lists/${encodeSegment(request.taskListId)}/tasks`, taskWireSchema, {
+        query: {
+          parent: request.parent,
+          previous: request.previous,
+        },
+        body: {
+          title: request.title,
+          ...(request.notes !== undefined ? { notes: request.notes } : {}),
+          ...(request.due !== undefined ? { due: request.due } : {}),
+        },
+      });
+      if (!res.ok) return res;
+      return ok(toTask(res.value, request.taskListId));
+    },
+
+    updateTask: async (request: UpdateTaskRequest): Promise<Result<Task, GTasksApiError>> => {
+      const res = await requestJson(
+        'PATCH',
+        `/lists/${encodeSegment(request.taskListId)}/tasks/${encodeSegment(request.taskId)}`,
+        taskWireSchema,
+        {
+          body: request.patch,
+        },
+      );
+      if (!res.ok) return res;
+      return ok(toTask(res.value, request.taskListId));
+    },
+
+    moveTask: async (request: MoveTaskRequest): Promise<Result<Task, GTasksApiError>> => {
+      const res = await requestJson(
+        'POST',
+        `/lists/${encodeSegment(request.taskListId)}/tasks/${encodeSegment(request.taskId)}/move`,
+        taskWireSchema,
+        {
+          query: {
+            destinationTasklist: request.destinationTasklist,
+            parent: request.parent,
+            previous: request.previous,
+          },
+        },
+      );
+      if (!res.ok) return res;
+      return ok(toTask(res.value, request.destinationTasklist ?? request.taskListId));
+    },
+
+    deleteTask: async (taskListId: TaskListId, taskId: TaskId): Promise<Result<void, GTasksApiError>> => {
+      return requestEmpty('DELETE', `/lists/${encodeSegment(taskListId)}/tasks/${encodeSegment(taskId)}`);
+    },
+
+    clearTasks: async (taskListId: TaskListId): Promise<Result<void, GTasksApiError>> => {
+      return requestEmpty('POST', `/lists/${encodeSegment(taskListId)}/clear`);
     },
   };
 };

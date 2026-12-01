@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { ok, TaskListId } from '../../shared/types.ts';
+import { ok, TaskId, TaskListId } from '../../shared/types.ts';
 import { createGTasksRestClient } from './client.ts';
 
 const servers: http.Server[] = [];
@@ -155,5 +155,207 @@ describe('createGTasksRestClient — tasklists (TL-1..TL-6, D11, D19, I6)', () =
     expect(slow.ok).toBe(false);
     if (!slow.ok) expect(slow.error.kind).toBe('timeout');
     expect(requestCount).toBe(3); // strictly single-attempt, no retries!
+  });
+});
+
+describe('createGTasksRestClient — tasks (TK-1..TK-8, D7, D8, D10, D11, D19, D21, D22)', () => {
+  it('executes all 7 tasks REST endpoints with filters, PATCH null clearing, move params, webViewLink & assignmentInfo', async () => {
+    const calls: { method: string; url: string; auth: string | undefined; body: string }[] = [];
+    const baseUrl = await startMockApi((req, body, res) => {
+      calls.push({
+        method: req.method ?? '',
+        url: req.url ?? '',
+        auth: req.headers.authorization,
+        body,
+      });
+
+      if (req.method === 'GET' && req.url?.startsWith('/tasks/v1/lists/@default/tasks?')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            items: [
+              {
+                id: 't_1',
+                title: 'Review doc',
+                status: 'needsAction',
+                due: '2026-03-19T00:00:00.000Z',
+                webViewLink: 'https://docs.google.com/document/d/doc_1',
+                assignmentInfo: {
+                  surfaceType: 'DOCUMENT',
+                  linkToTask: 'https://docs.google.com/document/d/doc_1',
+                  driveResourceInfo: { driveFileId: 'doc_1', resourceKey: 'rk_1' },
+                },
+                links: [{ type: 'email', description: 'Thread', link: 'https://mail.google.com/1' }],
+                updated: '2026-01-05T08:00:00.000Z',
+              },
+            ],
+            nextPageToken: 'next_t',
+          }),
+        );
+        return;
+      }
+
+      if (req.method === 'GET' && req.url === '/tasks/v1/lists/@default/tasks/t_1') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 't_1',
+            title: 'Review doc',
+            status: 'needsAction',
+            webViewLink: 'https://tasks.google.com/task/t_1',
+          }),
+        );
+        return;
+      }
+
+      if (req.method === 'POST' && req.url?.startsWith('/tasks/v1/lists/@default/tasks?')) {
+        const parsed = JSON.parse(body);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 't_new',
+            title: parsed.title,
+            notes: parsed.notes,
+            due: parsed.due,
+            parent: 't_1',
+            status: 'needsAction',
+            webViewLink: 'https://tasks.google.com/task/t_new',
+          }),
+        );
+        return;
+      }
+
+      if (req.method === 'PATCH' && req.url === '/tasks/v1/lists/@default/tasks/t_new') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 't_new',
+            title: 'Updated title',
+            status: 'needsAction',
+          }),
+        );
+        return;
+      }
+
+      if (req.method === 'POST' && req.url?.startsWith('/tasks/v1/lists/@default/tasks/t_new/move?')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            id: 't_new',
+            title: 'Updated title',
+            status: 'needsAction',
+            parent: 't_parent',
+          }),
+        );
+        return;
+      }
+
+      if (req.method === 'DELETE' && req.url === '/tasks/v1/lists/list_work/tasks/t_new') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      if (req.method === 'POST' && req.url === '/tasks/v1/lists/@default/clear') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { code: 404, message: 'Not Found' } }));
+    });
+
+    const client = createGTasksRestClient({
+      baseUrl,
+      getAccessToken: async () => ok('ya29.task-token'),
+    });
+
+    const listed = await client.listTasks({
+      taskListId: TaskListId('@default'),
+      maxResults: 20,
+      showCompleted: true,
+      showHidden: true,
+      showDeleted: false,
+      showAssigned: true,
+      dueMin: '2026-03-01T00:00:00.000Z',
+      dueMax: '2026-03-31T23:59:59.999Z',
+    });
+    expect(listed.ok).toBe(true);
+    if (listed.ok) {
+      expect(listed.value.nextPageToken).toBe('next_t');
+      expect(listed.value.items[0]).toEqual({
+        id: TaskId('t_1'),
+        taskListId: TaskListId('@default'),
+        title: 'Review doc',
+        status: 'needsAction',
+        due: '2026-03-19T00:00:00.000Z',
+        webViewLink: 'https://docs.google.com/document/d/doc_1',
+        assignmentInfo: {
+          surfaceType: 'DOCUMENT',
+          linkToTask: 'https://docs.google.com/document/d/doc_1',
+          driveResourceInfo: { driveFileId: 'doc_1', resourceKey: 'rk_1' },
+        },
+        links: [{ type: 'email', description: 'Thread', link: 'https://mail.google.com/1' }],
+        updated: '2026-01-05T08:00:00.000Z',
+      });
+    }
+
+    const got = await client.getTask(TaskListId('@default'), TaskId('t_1'));
+    expect(got.ok).toBe(true);
+    if (got.ok) expect(got.value.webViewLink).toBe('https://tasks.google.com/task/t_1');
+
+    const created = await client.createTask({
+      taskListId: TaskListId('@default'),
+      title: 'Subtask',
+      notes: 'Details',
+      due: '2026-03-20T00:00:00.000Z',
+      parent: TaskId('t_1'),
+      previous: TaskId('t_0'),
+    });
+    expect(created.ok).toBe(true);
+    if (created.ok) expect(created.value.id).toBe(TaskId('t_new'));
+
+    const updated = await client.updateTask({
+      taskListId: TaskListId('@default'),
+      taskId: TaskId('t_new'),
+      patch: { title: 'Updated title', notes: null, due: null, status: 'needsAction', completed: null },
+    });
+    expect(updated.ok).toBe(true);
+    expect(JSON.parse(calls[3]?.body ?? '{}')).toEqual({
+      title: 'Updated title',
+      notes: null,
+      due: null,
+      status: 'needsAction',
+      completed: null,
+    });
+
+    const moved = await client.moveTask({
+      taskListId: TaskListId('@default'),
+      taskId: TaskId('t_new'),
+      destinationTasklist: TaskListId('list_work'),
+      parent: TaskId('t_parent'),
+      previous: TaskId('t_prev'),
+    });
+    expect(moved.ok).toBe(true);
+    if (moved.ok) {
+      expect(moved.value.taskListId).toBe(TaskListId('list_work'));
+      expect(moved.value.parent).toBe(TaskId('t_parent'));
+    }
+
+    const deleted = await client.deleteTask(TaskListId('list_work'), TaskId('t_new'));
+    expect(deleted).toEqual({ ok: true, value: undefined });
+
+    const cleared = await client.clearTasks(TaskListId('@default'));
+    expect(cleared).toEqual({ ok: true, value: undefined });
+
+    expect(calls.every((c) => c.auth === 'Bearer ya29.task-token')).toBe(true);
+    expect(calls[0]?.url).toBe(
+      '/tasks/v1/lists/@default/tasks?maxResults=20&showCompleted=true&showHidden=true&showDeleted=false&showAssigned=true&dueMin=2026-03-01T00%3A00%3A00.000Z&dueMax=2026-03-31T23%3A59%3A59.999Z',
+    );
+    expect(calls[2]?.url).toBe('/tasks/v1/lists/@default/tasks?parent=t_1&previous=t_0');
+    expect(calls[4]?.url).toBe(
+      '/tasks/v1/lists/@default/tasks/t_new/move?destinationTasklist=list_work&parent=t_parent&previous=t_prev',
+    );
   });
 });
