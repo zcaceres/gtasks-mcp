@@ -1,0 +1,51 @@
+# Streamable HTTP Slice 01: Startup Flags & DNS-Rebinding Guard Core (SH-1, SH-2, SH-3)
+
+# Parse default stdio, --http defaults, explicit host/port, and fail-fast errors (SH-1, D12, D26)
+> parse-server-args
+mode=stdio
+
+> parse-server-args --http
+mode=http host=127.0.0.1 port=3000
+
+> parse-server-args --http --host 0.0.0.0 --port 8080
+mode=http host=0.0.0.0 port=8080
+warning: Binding Streamable HTTP to non-loopback host "0.0.0.0" without built-in authentication. Place gtasks-mcp behind an authenticating reverse proxy.
+
+> parse-server-args --port 3000
+error: --port requires --http
+
+> parse-server-args --http --port 99999
+error: Invalid --port "99999": must be an integer between 1 and 65535
+
+> parse-server-args --bogus
+error: Unknown flag: --bogus
+
+# Path and method guards: 404 on unknown paths including /sse, 405 Allow: POST on GET /mcp (SH-3, D12, D26, I5)
+> check-http-request GET /sse --host 127.0.0.1:3000
+404 Not Found
+
+> check-http-request GET /mcp --host 127.0.0.1:3000
+405 Method Not Allowed (Allow: POST)
+
+# Loopback Host & Origin DNS-rebinding guards (SH-2, D26, I5)
+> check-http-request POST /mcp --host 127.0.0.1:3000
+allow
+
+> check-http-request POST /mcp --host localhost:3000 --origin http://localhost:5173
+allow
+
+> check-http-request POST /mcp --host evil.example:3000
+403 Forbidden Host header: "evil.example:3000"
+
+> check-http-request POST /mcp --host 127.0.0.1:9999
+403 Forbidden Host header: "127.0.0.1:9999"
+
+> check-http-request POST /mcp --host 127.0.0.1:3000 --origin https://evil.example
+403 Forbidden Origin header: "https://evil.example"
+
+# Non-loopback binding enforces GTASKS_ALLOWED_HOSTS and fails closed on unlisted browser Origins (SH-2, D26, I5)
+> check-http-request POST /mcp --bound-host 0.0.0.0 --bound-port 3000 --host tasks.internal:3000 --origin https://evil.example
+403 Forbidden Origin header: "https://evil.example"
+
+> check-http-request POST /mcp --bound-host 0.0.0.0 --bound-port 3000 --host tasks.internal:3000 --origin https://app.internal --allowed-hosts tasks.internal --allowed-origins https://app.internal
+allow

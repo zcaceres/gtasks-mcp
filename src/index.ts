@@ -4,9 +4,12 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpService } from './app/mcp-service.ts';
+import { nonLoopbackWarning, parseAllowedList } from './http/queries.ts';
+import { parseServerArgs } from './http/verbs.ts';
 import { readNodeEnv } from './integrations/env/node.ts';
 import { createNodeFsStore } from './integrations/fs/store.ts';
 import { createGTasksRestClient } from './integrations/gtasks/client.ts';
+import { startStreamableHttpServer } from './integrations/mcp/http.ts';
 import { createGTasksMcpServer } from './integrations/mcp/server.ts';
 import { createGoogleOAuthAdapter } from './integrations/oauth/client.ts';
 import { createAuthRuntime } from './integrations/oauth/runtime.ts';
@@ -41,6 +44,46 @@ export const startStdioServer = async (): Promise<void> => {
   await server.connect(transport);
 };
 
+export const runServerMain = async (argv: readonly string[]): Promise<void> => {
+  const parsed = parseServerArgs(argv);
+  if (!parsed.ok) {
+    process.stderr.write(`${parsed.error}\n`);
+    process.exit(1);
+  }
+
+  const mode = parsed.value;
+  switch (mode.kind) {
+    case 'stdio':
+      await startStdioServer();
+      return;
+    case 'http': {
+      const warning = nonLoopbackWarning(mode.host);
+      if (warning !== undefined) {
+        process.stderr.write(`Warning: ${warning}\n`);
+      }
+      const allowedHosts = parseAllowedList(process.env.GTASKS_ALLOWED_HOSTS);
+      const allowedOrigins = parseAllowedList(process.env.GTASKS_ALLOWED_ORIGINS);
+      const service = createLiveMcpService();
+      const running = await startStreamableHttpServer({
+        service,
+        host: mode.host,
+        port: mode.port,
+        ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
+        ...(allowedOrigins.length > 0 ? { allowedOrigins } : {}),
+      });
+      process.stderr.write(`gtasks-mcp Streamable HTTP listening on ${running.url}\n`);
+      const shutdown = (): void => {
+        void running.close().finally(() => process.exit(0));
+      };
+      process.on('SIGINT', shutdown);
+      process.on('SIGTERM', shutdown);
+      return;
+    }
+    default:
+      return mode satisfies never;
+  }
+};
+
 const isDirectExecution = (): boolean => {
   const entry = process.argv[1];
   if (!entry) return false;
@@ -52,7 +95,7 @@ const isDirectExecution = (): boolean => {
 };
 
 if (isDirectExecution()) {
-  startStdioServer().catch((error: unknown) => {
+  runServerMain(process.argv.slice(2)).catch((error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     process.stderr.write(`gtasks-mcp fatal error: ${redactSecrets(message)}\n`);
     process.exit(1);

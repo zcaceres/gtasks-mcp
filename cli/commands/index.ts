@@ -10,6 +10,7 @@ import { clock } from './clock.ts';
 import { env } from './env.ts';
 import { fs } from './fs.ts';
 import { gtasks } from './gtasks.ts';
+import { checkHttpRequestCommand, parseServerArgsCommand } from './http.ts';
 import { mcpCallToolCommand, mcpListResourcesCommand, mcpListToolsCommand, mcpReadResourceCommand } from './mcp.ts';
 import { oauth } from './oauth.ts';
 import {
@@ -57,6 +58,8 @@ export const commands: Readonly<Record<string, Command>> = {
   'mcp-call-tool': mcpCallToolCommand,
   'mcp-list-resources': mcpListResourcesCommand,
   'mcp-read-resource': mcpReadResourceCommand,
+  'parse-server-args': parseServerArgsCommand,
+  'check-http-request': checkHttpRequestCommand,
   clock,
   env,
   fs,
