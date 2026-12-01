@@ -1,0 +1,108 @@
+# Authentication Slice 01: Config & Auth Status (AU-1, AU-3)
+
+# Unconfigured fresh environment reports missing default keys path and unauthenticated status (AU-1, AU-3, D14)
+> resolve-client-config
+error: OAuth client keys file not found at /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (set GTASKS_OAUTH_KEYS_PATH or GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET)
+
+> auth-status
+configured: false
+configError: OAuth client keys file not found at /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (set GTASKS_OAUTH_KEYS_PATH or GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET)
+authenticated: false
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+
+# Default OS user config directory resolves on Linux/macOS XDG and Windows APPDATA (AU-1, D14)
+> fs write /home/user/.config/gtasks-mcp/gcp-oauth.keys.json {"installed":{"client_id":"default-id","client_secret":"super-secret-1"}}
+wrote /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (mode 0600)
+
+> resolve-client-config
+source=default-config-dir clientId=default-id path=/home/user/.config/gtasks-mcp/gcp-oauth.keys.json
+
+> env platform win32
+platform=win32
+
+> env set APPDATA C:\Users\alice\AppData\Roaming
+env APPDATA set
+
+> fs write C:\Users\alice\AppData\Roaming\gtasks-mcp\gcp-oauth.keys.json {"web":{"client_id":"win-id","client_secret":"super-secret-win"}}
+wrote C:\Users\alice\AppData\Roaming\gtasks-mcp\gcp-oauth.keys.json (mode 0600)
+
+> resolve-client-config
+source=default-config-dir clientId=win-id path=C:\Users\alice\AppData\Roaming\gtasks-mcp\gcp-oauth.keys.json
+
+> reset
+the world is back to its fixtures
+
+# Explicit GTASKS_OAUTH_KEYS_PATH overrides default dir and refuses missing/malformed files without fallback (AU-1, D14)
+> fs write /home/user/.config/gtasks-mcp/gcp-oauth.keys.json {"installed":{"client_id":"default-id","client_secret":"super-secret-1"}}
+wrote /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (mode 0600)
+
+> env set GTASKS_OAUTH_KEYS_PATH /custom/missing.json
+env GTASKS_OAUTH_KEYS_PATH set
+
+> resolve-client-config
+error: OAuth client keys file not found at /custom/missing.json
+
+> fs write /custom/bad.json {"installed":{"client_id":"only-id"}}
+wrote /custom/bad.json (mode 0600)
+
+> env set GTASKS_OAUTH_KEYS_PATH /custom/bad.json
+env GTASKS_OAUTH_KEYS_PATH set
+
+> resolve-client-config
+error: Invalid OAuth client keys file at /custom/bad.json: expected installed or web client with non-empty client_id and client_secret
+
+> fs write /custom/keys.json {"installed":{"client_id":"explicit-id","client_secret":"super-secret-2"}}
+wrote /custom/keys.json (mode 0600)
+
+> env set GTASKS_OAUTH_KEYS_PATH /custom/keys.json
+env GTASKS_OAUTH_KEYS_PATH set
+
+> resolve-client-config
+source=env-path clientId=explicit-id path=/custom/keys.json
+
+# Inline GTASKS_CLIENT_ID + GTASKS_CLIENT_SECRET take top precedence; half-configured fails explicitly (AU-1, D14, I6)
+> env set GTASKS_CLIENT_ID inline-id
+env GTASKS_CLIENT_ID set
+
+> resolve-client-config
+error: Both GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET must be non-empty when using inline OAuth credentials
+
+> env set GTASKS_CLIENT_SECRET inline-secret-value
+env GTASKS_CLIENT_SECRET set
+
+> resolve-client-config
+source=env-inline clientId=inline-id path=inline
+
+# Malformed stored credentials report credentialsError cleanly without leaking file contents (AU-3, I6)
+> fs write /home/user/.config/gtasks-mcp/credentials.json {bad-json
+wrote /home/user/.config/gtasks-mcp/credentials.json (mode 0600)
+
+> auth-status
+configured: true
+configSource: env-inline
+authenticated: false
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+credentialsError: Invalid OAuth credentials file at /home/user/.config/gtasks-mcp/credentials.json: malformed JSON or schema
+
+# Valid stored credentials show authenticated & unexpired status, then expired after Clock advances (AU-3, D13, I6)
+> fs write /home/user/.config/gtasks-mcp/credentials.json {"access_token":"ya29.secret-tok","refresh_token":"1//secret-ref","expiry_date":1767607200000,"scope":"https://www.googleapis.com/auth/tasks"}
+wrote /home/user/.config/gtasks-mcp/credentials.json (mode 0600)
+
+> auth-status
+configured: true
+configSource: env-inline
+authenticated: true
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+expired: false
+expiresAt: 2026-01-05T10:00:00.000Z
+
+> clock advance 2h
+2026-01-05T11:00:00.000Z
+
+> auth-status
+configured: true
+configSource: env-inline
+authenticated: true
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+expired: true
+expiresAt: 2026-01-05T10:00:00.000Z

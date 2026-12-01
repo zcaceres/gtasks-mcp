@@ -8,9 +8,7 @@ and a withdrawn decision keeps its heading as one line.
 
 What each journey's users can do and see is in its acceptance criteria, which cite these rules:
 
-<!-- One line per journey, added by /dd-journey:
-- **<Journey>:** <who, from where to where> ([acceptance criteria](docs/journeys/<journey>/acceptance-criteria.md)).
--->
+- **Authentication:** an Operator configures OAuth Client Config, a CLI User logs in via loopback OAuth, checks Auth Status, and logs out, and headless CLI/MCP runs load and refresh OAuth Credentials ([acceptance criteria](docs/journeys/authentication/acceptance-criteria.md)).
 
 ## Sources
 
@@ -34,11 +32,10 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 
 - **Agent:** an untrusted MCP client or AI model invoking tools and reading resources over MCP (`stdio` or Streamable HTTP) (D1, D5).
 - **CLI User:** a local human or script invoking `gtasks` directly from the terminal (including interactive OAuth login and task/list commands) (D1, D5).
-- **Operator:** the person or runtime configuring OAuth key/credential paths, read-only mode, HTTP bind address, and defaults via environment variables or startup flags (D5, D6).
+- **Operator:** the person or runtime configuring OAuth key/credential paths, HTTP bind address, and defaults via environment variables or startup flags (D5, D6).
 
 ### Nouns
 
-- **Access Mode:** whether the process allows mutations (`read-write`) or restricts operations to reads (`read-only`), controlled by the Operator or `tasks.readonly` credentials (D2, D5).
 - **OAuth Client Config:** Google OAuth 2.0 client credentials (`clientId`, `clientSecret`, optional `redirectUri`) loaded from `GTASKS_OAUTH_KEYS_PATH`, inline `GTASKS_CLIENT_ID`/`GTASKS_CLIENT_SECRET`, or the OS user config directory (D6).
 - **OAuth Credentials:** persisted user OAuth tokens (`accessToken`, `refreshToken`, `expiryDate`, `scope`) stored with `0600` permissions in the OS user config directory or `GTASKS_CREDENTIALS_PATH` (D6).
 - **Task List:** a named collection of Google Tasks (`id`, `title`, `updated`, `selfLink`), including the user's non-deletable `@default` list (D2, D8).
@@ -49,12 +46,14 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Task Resource:** an MCP Resource addressing a Task via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Page:** a bounded slice of Task Lists, Tasks, or Task Resources paired with an optional opaque next-page cursor (D2, D7, D9).
 - **Form Factor:** one of the three supported interfaces (`cli`, `mcp-stdio`, `mcp-http`) (D1).
-- **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present, expired, and `read-write` or `read-only`; computed from config, credentials, Access Mode, and Clock, never stored (D5, D6, U2).
+- **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present and expired; computed from config, credentials, and Clock, never stored (D6, D13, D17).
 
 ### Verbs
 
-- **authenticate:** run a loopback OAuth 2.0 flow for a CLI User and persist OAuth Credentials with `0600` permissions (D5, D6).
-- **refresh credentials:** obtain a new access token when expired and persist merged OAuth Credentials without clobbering an existing `refreshToken` (D6).
+- **resolve client config:** load and validate OAuth Client Config from OS Environment or Local Filesystem using strict precedence (D6, D14).
+- **authenticate:** run a loopback OAuth 2.0 flow (`127.0.0.1:0`, CSRF `state`, PKCE `S256`) for a CLI User and persist OAuth Credentials with `0600` permissions (D6, D13, D16).
+- **refresh credentials:** obtain a new access token when expired (or within the 60s buffer) and persist merged OAuth Credentials without clobbering an existing `refreshToken` (D6, D15).
+- **logout:** best-effort revoke stored OAuth Credentials at Google OAuth 2.0 and always delete the local credentials file (D13).
 - **list task lists / get task list / create task list / update task list / delete task list:** manage Task Lists (guarding `@default` from deletion) (D2, D8).
 - **list tasks / get task / search tasks / create task / update task / move task / delete task / clear completed tasks:** manage Tasks within or across Task Lists (D2, D7, D8).
 
@@ -66,19 +65,18 @@ system computes a value for us, its rule for it is recorded here, as that system
 | System | What we need from it | Source |
 |---|---|---|
 | Google Tasks API v1 | Direct REST v1 calls over native `fetch` (`tasklists` `list`/`get`/`insert`/`patch`/`delete` and `tasks` `list`/`get`/`insert`/`patch`/`move`/`delete`/`clear`); enforces title ≤ 1,024 chars, notes ≤ 8,192 chars, 1-level subtask nesting, date-only `due`, non-deletable `@default`, and read-only restrictions on externally assigned tasks | D2, D7, D8, D11 |
-| Google OAuth 2.0 | Loopback authorization code exchange and token refresh via `google-auth-library` for `tasks` or `tasks.readonly` scopes | D2, D6, D11 |
+| Google OAuth 2.0 | Loopback authorization code exchange and token refresh via `google-auth-library` for `https://www.googleapis.com/auth/tasks` scope | D2, D6, D11, D17 |
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
-| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`) | D5, D6 |
+| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`) | D5, D6, D17 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
 | Clock | Token expiry checks and request timeouts | D6 |
 
 ## Functional Requirements
 
-### Authentication & Access Control
-- A CLI User can `authenticate` via a direct `OAuth2Client` localhost loopback flow (optionally in `read-only` scope) and persist OAuth Credentials with `0600` permissions in the OS user config directory or `GTASKS_CREDENTIALS_PATH`, while loading OAuth Client Config from `GTASKS_OAUTH_KEYS_PATH`, inline `GTASKS_CLIENT_ID`/`GTASKS_CLIENT_SECRET`, or the OS user config directory (D5, D6, I2, U2).
-- Expired access tokens are refreshed via `refresh credentials` and persisted by merging onto existing OAuth Credentials without clobbering `refreshToken` (D6, I2).
+### Authentication
+- A CLI User can `authenticate` via a direct `OAuth2Client` localhost loopback flow (`127.0.0.1:0`, CSRF `state`, PKCE `S256`, `120s` timeout, optional `--no-browser`), inspect **Auth Status**, and `logout` (best-effort Google revocation + always removing the local credentials file); OAuth Credentials are persisted with `0600` permissions in the OS user config directory or `GTASKS_CREDENTIALS_PATH`, while OAuth Client Config resolves with strict precedence across inline env vars, `GTASKS_OAUTH_KEYS_PATH`, and the OS user config directory (D6, D13, D14, D16, D17, I2).
+- Expired access tokens (within 60s of expiry or missing an access token while a refresh token is present) are refreshed via `refresh credentials` and persisted by merging onto existing OAuth Credentials without clobbering `refreshToken`, failing explicitly on `invalid_grant` (without deleting the file) or storage write errors (D6, D15, I2).
 - Headless MCP servers (`stdio` and Streamable HTTP) never auto-launch interactive browser OAuth flows and return explicit typed errors when credentials are missing or invalid (D1, D6, I3).
-- In `read-only` Access Mode (set via Operator `--read-only`, `GTASKS_READ_ONLY=true`, or `tasks.readonly` credentials), mutating MCP tools are omitted from `tools/list` and all mutating verbs are refused in the domain core (D5, I1).
 
 ### Task Lists & Tasks
 - An Agent or CLI User can `list task lists`, `get task list`, `create task list`, `update task list`, and `delete task list`, with `@default` protected against deletion and title limits enforced consistently with Google Tasks API v1 (D2, D8, I4).
@@ -90,11 +88,11 @@ system computes a value for us, its rule for it is recorded here, as that system
 ### Interfaces & MCP Resources
 - The MCP server (`gtasks-mcp`, over `stdio` or Streamable HTTP via `--http`) exposes 13 Terminology-aligned tools (`tasklists_{list,get,create,update,delete}` and `tasks_{list,get,search,create,update,move,delete,clear}`) and maps typed domain errors to `isError: true` text results (D1, D8, D10, D12).
 - The MCP server exposes **Task Resources** at `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`, supporting O(1) `resources/read` and composite-cursor `resources/list` that omits `nextCursor` when complete (D2, D9).
-- The local CLI (`gtasks`) exposes `auth`, `lists`, and `tasks` subcommands over the same domain core, outputting clean structured text by default, supporting `--json` for machine-readable output, and writing typed errors to `stderr` with exit code `1` (D1, D8, D10, U2).
+- The local CLI (`gtasks`) exposes `auth` (`login`, `status`, `logout`), `lists`, and `tasks` subcommands over the same domain core, outputting clean structured text by default, supporting `--json` for machine-readable output, and writing typed errors to `stderr` with exit code `1` (D1, D8, D10, D13).
 
 ## Non-Functional Requirements
 
-- **Security & Secret Hygiene:** OAuth Credentials are stored with `0600` permissions, secrets (`clientSecret`, `accessToken`, `refreshToken`, bearer tokens) are always redacted from errors/logs/outputs, `read-only` Access Mode is enforced by the Operator and domain core, and Streamable HTTP validates `Host` and `Origin` headers (`403` on mismatch) to prevent localhost DNS rebinding (D5, D6, D12, I1, I2, I5, I6).
+- **Security & Secret Hygiene:** OAuth Credentials are stored with `0600` permissions, secrets (`clientSecret`, `accessToken`, `refreshToken`, bearer tokens) are always redacted from errors/logs/outputs, and Streamable HTTP validates `Host` and `Origin` headers (`403` on mismatch) to prevent localhost DNS rebinding (D6, D12, I2, I5, I6).
 - **Dependency Minimalism & Vulnerability Posture:** Uses `google-auth-library` + a lightweight typed Google Tasks API v1 REST client over native `fetch` (replacing `googleapis` and `@google-cloud/local-auth`) and upgrades `@modelcontextprotocol/sdk` to latest stable, clearing open Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`) (D4, D11).
 - **Cross-Vendor MCP Conformance:** Conforms to MCP `2025-11-25` across Anthropic (Claude), Google (Gemini), and OpenAI clients with strict `additionalProperties: false` tool schemas, accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, stateless Streamable HTTP on `POST /mcp`, and clean `stdio` `stdout` JSON-RPC hygiene (D1, D12, I3, I5).
 - **Runtime, Toolchain & Distribution:** Built and tested with Bun (`bun test`, `bun build --target node`, committed `bun.lock`, `tsc --noEmit`, Biome, DD harness), emitting Node.js `>= 22` LTS and Bun compatible `dist/` bundles for `gtasks-mcp` v2.0.0, plus a static landing page and `llms.txt` in `site/` deployed to `gtasks.zach.dev` without adding runtime dependencies or assets to the npm package (D3, D4, U3).
@@ -110,7 +108,7 @@ for an undecided rule and will change with it.
 
 | # | Invariant | Source | Status |
 |---|---|---|---|
-| I1 | In `read-only` Access Mode (set via Operator `--read-only`, `GTASKS_READ_ONLY=true`, or `tasks.readonly` credentials), mutating MCP tools are omitted from `tools/list` and all mutating verbs are refused in the domain core before touching Google Tasks API. | D5 | Decided |
+| I1 | *(Deferred: see D17 — read-only mode moves to a dedicated final journey.)* | D17 | Deferred |
 | I2 | OAuth Credentials are always written with owner-only (`0600`) file permissions, and token refresh persistence never clobbers an existing `refreshToken` when Google omits it from a refresh response. | D6 | Decided |
 | I3 | Headless MCP server startup (`stdio` or Streamable HTTP) never auto-launches an interactive browser OAuth flow and never writes non-JSON-RPC output to `stdout` in `stdio` mode. | D1, D6 | Decided |
 | I4 | The `@default` Task List can never be deleted; attempting to delete it is refused before calling Google Tasks API. | D2, D8 | Decided |
@@ -119,6 +117,7 @@ for an undecided rule and will change with it.
 
 ## Not Yet in Scope
 
+- Read-only OAuth mode (`https://www.googleapis.com/auth/tasks.readonly`, `GTASKS_READ_ONLY`, `--read-only`, and Access Mode enforcement) — deferred to a dedicated final `read-only-mode` journey (D17).
 - Google Calendar integration and calendar OAuth scopes (D2; proposed in legacy PR `#19`, deferred to keep least-privilege Tasks scope).
 - Legacy HTTP+SSE MCP transport (replaced by MCP `2025-11-25` Streamable HTTP per D1, D2).
 - Multi-tenant hosted OAuth server / shared cloud deployment (D1, D2).
@@ -131,7 +130,7 @@ for an undecided rule and will change with it.
 
 ### D2. Core domain scope and explicit non-goals
 
-- **Decided (2026-11-30):** In scope are full Task List CRUD (guarding `@default`), full Task CRUD + search + clear (with Google Tasks API v1 server-side filters and `webViewLink`/`assignmentInfo`), Task Move & 1-level Subtasks (`destinationTasklist`/`parent`/`previous`), MCP Resources (D9), and optional read-only OAuth mode (`https://www.googleapis.com/auth/tasks.readonly`). Google Calendar integration (`#19`) and legacy HTTP+SSE transport are out of scope.
+- **Decided (2026-12-01):** In scope are full Task List CRUD (guarding `@default`), full Task CRUD + search + clear (with Google Tasks API v1 server-side filters and `webViewLink`/`assignmentInfo`), Task Move & 1-level Subtasks (`destinationTasklist`/`parent`/`previous`), and MCP Resources (D9). Read-only OAuth mode is deferred to a final journey (D17); Google Calendar integration (`#19`) and legacy HTTP+SSE transport are out of scope.
 
 ### D3. Breaking v2.0.0 release, package identity, and landing page
 
@@ -141,9 +140,9 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-11-30):** Keep Bun (`bun test`, `bun build --target node`, committed `bun.lock`) as the development, test, and build toolchain, adding `tsc --noEmit` typechecking, Biome linting, and a Bun-runnable DD harness + `scenarios/` runner. Published `dist/` bundles target Node.js `>= 22` LTS and Bun, with runtime dependencies upgraded to latest stable versions (clearing legacy `@modelcontextprotocol/sdk` Dependabot alerts).
 
-### D5. Canonical actors and Operator-controlled Read-Only Mode
+### D5. Canonical actors
 
-- **Decided (2026-11-30):** The system recognizes three actors: **Agent** (MCP client over `stdio` or Streamable HTTP), **CLI User** (local human or script invoking `gtasks`), and **Operator** (configures credential paths, Access Mode, HTTP bind address, and defaults via env vars or startup flags). Read-only mode is Operator-controlled (`--read-only`, `GTASKS_READ_ONLY=true`, or `tasks.readonly` credentials): mutating tools are omitted from `tools/list` and refused by the pure domain core (I1).
+- **Decided (2026-12-01):** The system recognizes three actors: **Agent** (MCP client over `stdio` or Streamable HTTP), **CLI User** (local human or script invoking `gtasks`), and **Operator** (configures credential paths, HTTP bind address, and defaults via env vars or startup flags). Read-only mode is deferred to a final journey (D17).
 
 ### D6. OAuth credential storage, loopback flow, and refresh persistence
 
@@ -173,12 +172,31 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-11-30):** Streamable HTTP (`gtasks-mcp --http [--host 127.0.0.1] [--port 3000]` on `POST /mcp`) runs statelessly per request with strict `Host`/`Origin` localhost DNS-rebinding validation (`403` on mismatch, `404` on unknown paths including `/sse`, `405` on unsupported methods; I5). All 13 MCP tool schemas conform to Anthropic (Claude), Google (Gemini), and OpenAI requirements (`additionalProperties: false`, flat JSON Schema, accurate MCP `2025-11-25` `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, clean `stdio` `stdout` hygiene; I3). OAuth tokens and client secrets are always redacted from all error messages, logs, and outputs (I6).
 
+### D13. CLI authentication lifecycle (`login`, `status`, `logout`)
+
+- **Decided (2026-12-01):** The `gtasks auth` CLI exposes `login [--no-browser]` (requesting `https://www.googleapis.com/auth/tasks`, `access_type=offline`, and `prompt=consent`, printing the consent URL and optionally skipping auto-opening the browser), `status` (reporting **Auth Status** *(derived)* without secrets), and `logout` (attempting best-effort Google OAuth token revocation and always deleting the local credentials file, succeeding idempotently if already logged out). Resolves U2; read-only login is deferred per D17.
+
+### D14. Strict OAuth Client Config precedence and OS config directory defaults
+
+- **Decided (2026-11-30):** **OAuth Client Config** resolves with strict precedence: (1) inline `GTASKS_CLIENT_ID` + `GTASKS_CLIENT_SECRET` (failing explicitly if only one is set or either is blank), (2) `GTASKS_OAUTH_KEYS_PATH` (failing explicitly if set to a blank, missing, or malformed file — never silently falling back), (3) default OS user config directory (`$XDG_CONFIG_HOME/gtasks-mcp` or `~/.config/gtasks-mcp` on macOS/Linux; `%APPDATA%\gtasks-mcp` on Windows) reading `gcp-oauth.keys.json` (accepting `{ installed }` or `{ web }` shapes). **OAuth Credentials** resolve from `GTASKS_CREDENTIALS_PATH` (failing if blank) or `<configDir>/credentials.json`.
+
+### D15. Proactive token refresh buffer, `invalid_grant`, and strict persistence
+
+- **Decided (2026-11-30):** `refresh credentials` triggers proactively when `expiryDate` is within `60s` of Clock (or when `accessToken` is absent while `refreshToken` is present). Refreshed tokens are merged onto existing **OAuth Credentials** without clobbering `refreshToken` (I2). On `invalid_grant`, the verb returns a typed error instructing the user to re-run `gtasks auth login` without deleting the local credentials file. If persisting refreshed tokens fails (e.g., read-only filesystem), the verb fails explicitly with a typed storage error rather than silently losing token rotation.
+
+### D16. Loopback OAuth security
+
+- **Decided (2026-12-01):** Interactive loopback `authenticate` binds `127.0.0.1:0` (ephemeral port), enforces CSRF `state` and PKCE (`S256`), and times out after `120s`. (Read-only env/Access Mode rules are deferred per D17.)
+
+### D17. Defer read-only mode to a dedicated final journey
+
+- **Decided (2026-12-01):** Read-only OAuth mode (`https://www.googleapis.com/auth/tasks.readonly`, `GTASKS_READ_ONLY`, `--read-only`, and Access Mode enforcement) is deferred to a dedicated `read-only-mode` journey at the very end of the roadmap, after core task-list, task, MCP `stdio`, Streamable HTTP, and CLI journeys ship. Until then, `gtasks-mcp` requests and operates with the standard `https://www.googleapis.com/auth/tasks` scope. Updates D2, D5, D13, D16, and defers I1.
+
 ## Undecided Questions
 
 | # | Question | Meanwhile |
 |---|---|---|
 | U1 | (`tasks` journey) When `tasks_search` runs without a `taskListId`, should it search only `@default` or scan all task lists up to a bounded cap? | Default to `@default` with an opt-in `allLists: true` flag, consistent with D7. |
-| U2 | (`authentication` journey) Which CLI auth lifecycle flags/subcommands should ship beyond login (e.g., `auth status`, `auth logout`, `--no-browser` copy-paste mode for remote/SSH)? | Support `gtasks auth login [--read-only] [--no-browser]`, `gtasks auth status`, and `gtasks auth logout`. |
 | U3 | (`cli-and-verification` / release) Should we ship an updated `Dockerfile` for container/Glama users (`#6`, `#8`) or drop Docker/Smithery configs entirely in favor of `npx` / global npm install? | Drop broken legacy `Dockerfile`/`smithery.yaml` unless explicitly requested. |
 
 ### Resolved questions
@@ -187,3 +205,4 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 
 | # | Resolved by |
 |---|---|
+| U2 | D13 |

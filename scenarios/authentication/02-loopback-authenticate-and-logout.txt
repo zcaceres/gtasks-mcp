@@ -1,0 +1,82 @@
+# Authentication Slice 02: Loopback Authenticate & Logout (AU-4, AU-5, AU-9)
+
+# Setup OAuth Client Config via inline env (D14)
+> env set GTASKS_CLIENT_ID cli-client-id
+env GTASKS_CLIENT_ID set
+
+> env set GTASKS_CLIENT_SECRET cli-super-secret
+env GTASKS_CLIENT_SECRET set
+
+# Standard loopback login grants tasks scope and persists 0600 credentials (AU-4, D13, D16, D17, I2)
+> authenticate
+authenticated scope=https://www.googleapis.com/auth/tasks browser=opened path=/home/user/.config/gtasks-mcp/credentials.json
+
+> fs stat /home/user/.config/gtasks-mcp/credentials.json
+mode=0600
+
+> auth-status
+configured: true
+configSource: env-inline
+authenticated: true
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+expired: false
+expiresAt: 2026-01-05T10:00:00.000Z
+
+# Login with --no-browser saves credentials without opening browser (AU-4, D13, D16)
+> authenticate --no-browser
+authenticated scope=https://www.googleapis.com/auth/tasks browser=skipped path=/home/user/.config/gtasks-mcp/credentials.json
+
+# Refusals on state mismatch, OAuth denial, timeout, and exchange error preserve existing credentials and redact secrets (AU-5, D16, I6)
+> oauth fail-callback state-mismatch
+next oauth callback will fail: state-mismatch
+
+> authenticate
+error: OAuth callback state mismatch: possible CSRF attempt
+
+> oauth fail-callback access_denied
+next oauth callback will fail: access_denied
+
+> authenticate
+error: OAuth authorization failed: access_denied
+
+> oauth fail-callback timeout
+next oauth callback will fail: timeout
+
+> authenticate
+error: OAuth login timed out after 120s without receiving a callback
+
+> oauth fail-exchange invalid_client: bad client_secret=cli-super-secret
+next oauth exchange will fail
+
+> authenticate
+error: OAuth token exchange failed: invalid_client: bad client_secret=[REDACTED]
+
+# Existing credentials were not overwritten by any failed login attempt (AU-5)
+> auth-status
+configured: true
+configSource: env-inline
+authenticated: true
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+expired: false
+expiresAt: 2026-01-05T10:00:00.000Z
+
+# Logout revokes best-effort and removes local credentials even if remote revocation fails (AU-9, D13)
+> oauth fail-revoke-next
+next oauth revoke will fail
+
+> logout
+logged-out revoked=false removed=true path=/home/user/.config/gtasks-mcp/credentials.json
+
+> fs stat /home/user/.config/gtasks-mcp/credentials.json
+missing /home/user/.config/gtasks-mcp/credentials.json
+
+# Logout is idempotent when already logged out (AU-9, D13)
+> logout
+logged-out revoked=skipped removed=false path=/home/user/.config/gtasks-mcp/credentials.json
+
+# Successful login + successful remote revocation on logout (AU-4, AU-9)
+> authenticate
+authenticated scope=https://www.googleapis.com/auth/tasks browser=opened path=/home/user/.config/gtasks-mcp/credentials.json
+
+> logout
+logged-out revoked=true removed=true path=/home/user/.config/gtasks-mcp/credentials.json

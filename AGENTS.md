@@ -1,7 +1,7 @@
 # Google Tasks MCP
 
 An agent-friendly Google Tasks MCP server (`gtasks-mcp`, supporting `stdio` and `2025-11-25` Streamable HTTP) and local
-CLI (`gtasks`) for managing task lists, tasks, and subtasks with Operator-controlled read-only mode.
+CLI (`gtasks`) for managing task lists, tasks, and subtasks.
 
 What the system must do lives in `REQUIREMENTS.md` and the journeys' acceptance criteria, not here. Don't change
 either unilaterally: propose and ask. This file is how we work.
