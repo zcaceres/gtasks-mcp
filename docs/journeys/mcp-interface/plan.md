@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D7–D12, D17–D25, I3, I4, I6.
+- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D7–D12, D18–D25, D30, I1, I3, I4, I6.
 - Legacy `index.ts` (preserved in git history) & `github-archive/` PRs/issues (`#23` `nextCursor: null`, `#25`, `#33`, `#36`): legacy 7 tools, `gtasks:///<id>` resource scan, startup `process.exit(1)`.
 - Sibling `~/fetch-mcp`: `@modelcontextprotocol/sdk@^1.32.2` server structure and cross-vendor MCP `2025-11-25` conformance patterns.
 
@@ -53,6 +53,4 @@ _All planned slices for `mcp-interface` are complete._
 
 ## Deferred
 
-- Streamable HTTP (`--http`, `POST /mcp`, DNS-rebinding `Host`/`Origin` guards): next journey `streamable-http` (`D12`, `I5`).
-- Read-only mode tool/mutation refusal: final journey `read-only-mode` (`D17`, `I1`).
 - MCP Prompts / Sampling / Subscriptions: not requested (`D2`).

@@ -83,7 +83,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 ## Functional Requirements
 
 ### Authentication
-- A CLI User can `authenticate` via a direct `OAuth2Client` localhost loopback flow (`127.0.0.1:0`, CSRF `state`, PKCE `S256`, `120s` timeout, optional `--no-browser`), inspect **Auth Status**, and `logout` (best-effort Google revocation + always removing the local credentials file); OAuth Credentials are persisted with `0600` permissions in the OS user config directory or `GTASKS_CREDENTIALS_PATH`, while OAuth Client Config resolves with strict precedence across inline env vars, `GTASKS_OAUTH_KEYS_PATH`, and the OS user config directory (D6, D13, D14, D16, D17, I2).
+- A CLI User can `authenticate` via a direct `OAuth2Client` localhost loopback flow (`127.0.0.1:0`, CSRF `state`, PKCE `S256`, `120s` timeout, optional `--no-browser` and `--read-only`), inspect **Auth Status**, and `logout` (best-effort Google revocation + always removing the local credentials file); OAuth Credentials are persisted with `0600` permissions in the OS user config directory or `GTASKS_CREDENTIALS_PATH`, while OAuth Client Config resolves with strict precedence across inline env vars, `GTASKS_OAUTH_KEYS_PATH`, and the OS user config directory (D6, D13, D14, D16, D30, I2).
 - Expired access tokens (within 60s of expiry or missing an access token while a refresh token is present) are refreshed via `refresh credentials` and persisted by merging onto existing OAuth Credentials without clobbering `refreshToken`, failing explicitly on `invalid_grant` (without deleting the file) or storage write errors (D6, D15, I2).
 - Headless MCP servers (`stdio` and Streamable HTTP) never auto-launch interactive browser OAuth flows and return explicit typed errors when credentials are missing or invalid (D1, D6, I3).
 
@@ -138,7 +138,7 @@ for an undecided rule and will change with it.
 
 ### D2. Core domain scope and explicit non-goals
 
-- **Decided (2026-12-01):** In scope are full Task List CRUD (guarding `@default`), full Task CRUD + search + clear (with Google Tasks API v1 server-side filters and `webViewLink`/`assignmentInfo`), Task Move & 1-level Subtasks (`destinationTasklist`/`parent`/`previous`), and MCP Resources (D9). Read-only OAuth mode is deferred to a final journey (D17); Google Calendar integration (`#19`) and legacy HTTP+SSE transport are out of scope.
+- **Decided (2026-12-01):** In scope are full Task List CRUD (guarding `@default`), full Task CRUD + search + clear (with Google Tasks API v1 server-side filters and `webViewLink`/`assignmentInfo`), Task Move & 1-level Subtasks (`destinationTasklist`/`parent`/`previous`), MCP Resources (D9), and defense-in-depth read-only mode (D30, I1). Google Calendar integration (`#19`) and legacy HTTP+SSE transport are out of scope.
 
 ### D3. Breaking v2.0.0 release, package identity, and landing page
 
@@ -150,7 +150,7 @@ for an undecided rule and will change with it.
 
 ### D5. Canonical actors
 
-- **Decided (2026-12-01):** The system recognizes three actors: **Agent** (MCP client over `stdio` or Streamable HTTP), **CLI User** (local human or script invoking `gtasks`), and **Operator** (configures credential paths, HTTP bind address, and defaults via env vars or startup flags). Read-only mode is deferred to a final journey (D17).
+- **Decided (2026-12-01):** The system recognizes three actors: **Agent** (MCP client over `stdio` or Streamable HTTP), **CLI User** (local human or script invoking `gtasks`), and **Operator** (configures credential paths, HTTP bind address, read-only Access Mode, and defaults via env vars or startup flags; D30).
 
 ### D6. OAuth credential storage, loopback flow, and refresh persistence
 
@@ -182,7 +182,7 @@ for an undecided rule and will change with it.
 
 ### D13. CLI authentication lifecycle (`login`, `status`, `logout`)
 
-- **Decided (2026-12-01):** The `gtasks auth` CLI exposes `login [--no-browser]` (requesting `https://www.googleapis.com/auth/tasks`, `access_type=offline`, and `prompt=consent`, printing the consent URL and optionally skipping auto-opening the browser), `status` (reporting **Auth Status** *(derived)* without secrets), and `logout` (attempting best-effort Google OAuth token revocation and always deleting the local credentials file, succeeding idempotently if already logged out). Resolves U2; read-only login is deferred per D17.
+- **Decided (2026-12-01):** The `gtasks auth` CLI exposes `login [--no-browser] [--read-only]` (requesting `https://www.googleapis.com/auth/tasks` or `https://www.googleapis.com/auth/tasks.readonly` per D30, with `access_type=offline` and `prompt=consent`, printing the consent URL and optionally skipping auto-opening the browser), `status [--read-only]` (reporting **Auth Status** *(derived)* without secrets), and `logout` (attempting best-effort Google OAuth token revocation and always deleting the local credentials file, succeeding idempotently if already logged out). Resolves U2.
 
 ### D14. Strict OAuth Client Config precedence and OS config directory defaults
 
@@ -194,11 +194,9 @@ for an undecided rule and will change with it.
 
 ### D16. Loopback OAuth security
 
-- **Decided (2026-12-01):** Interactive loopback `authenticate` binds `127.0.0.1:0` (ephemeral port), enforces CSRF `state` and PKCE (`S256`), and times out after `120s`. (Read-only env/Access Mode rules are deferred per D17.)
+- **Decided (2026-12-01):** Interactive loopback `authenticate` binds `127.0.0.1:0` (ephemeral port), enforces CSRF `state` and PKCE (`S256`), and times out after `120s`.
 
-### D17. Defer read-only mode to a dedicated final journey
-
-- **Decided (2026-12-01):** Read-only OAuth mode (`https://www.googleapis.com/auth/tasks.readonly`, `GTASKS_READ_ONLY`, `--read-only`, and Access Mode enforcement) is deferred to a dedicated `read-only-mode` journey at the very end of the roadmap, after core task-list, task, MCP `stdio`, Streamable HTTP, and CLI journeys ship. Until then, `gtasks-mcp` requests and operates with the standard `https://www.googleapis.com/auth/tasks` scope. Updates D2, D5, D13, D16, and defers I1.
+### D17. Withdrawn: see D30
 
 ### D18. Task list pagination and validation rules
 
@@ -250,7 +248,7 @@ for an undecided rule and will change with it.
 
 ### D30. Read-only Access Mode, `tasks.readonly` scope, and defense-in-depth mutation guards
 
-- **Decided (2026-12-01):** **Access Mode** (`"read-only"` | `"read-write"`) is resolved from `--read-only`, `GTASKS_READ_ONLY` (strict boolean: `true`/`1`/`false`/`0`, case-insensitive; any other non-empty value fails fast with a typed error), and stored OAuth Credentials scope (`https://www.googleapis.com/auth/tasks.readonly` without `https://www.googleapis.com/auth/tasks` automatically sets `read-only`). `gtasks auth login --read-only` (or `GTASKS_READ_ONLY=true`) requests `https://www.googleapis.com/auth/tasks.readonly`. When `gtasks-mcp` (`stdio` or `--http`) is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`). At execution time across all three Form Factors, any of the 8 mutating operations (`tasklists_{create,update,delete}`, `tasks_{create,update,move,delete,clear}`) is refused locally before calling Google Tasks API whenever effective Access Mode is `read-only` (I1; completes D17).
+- **Decided (2026-12-01):** **Access Mode** (`"read-only"` | `"read-write"`) is resolved from `--read-only`, `GTASKS_READ_ONLY` (strict boolean: `true`/`1`/`false`/`0`, case-insensitive; any other non-empty value fails fast with a typed error), and stored OAuth Credentials scope (`https://www.googleapis.com/auth/tasks.readonly` without `https://www.googleapis.com/auth/tasks` automatically sets `read-only`). `gtasks auth login --read-only` (or `GTASKS_READ_ONLY=true`) requests `https://www.googleapis.com/auth/tasks.readonly`. When `gtasks-mcp` (`stdio` or `--http`) is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`). At execution time across all three Form Factors, any of the 8 mutating operations (`tasklists_{create,update,delete}`, `tasks_{create,update,move,delete,clear}`) is refused locally before calling Google Tasks API whenever effective Access Mode is `read-only` (I1; supersedes D17).
 
 ## Undecided Questions
 

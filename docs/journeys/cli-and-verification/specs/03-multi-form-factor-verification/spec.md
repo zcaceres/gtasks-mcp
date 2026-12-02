@@ -20,4 +20,4 @@ passes, and `bun run lint`, `bun run typecheck`, `bun test`, and `bun run harnes
 
 **In:** `src/integrations/verify/runner.ts`, `src/integrations/verify/runner.test.ts`.
 
-**Out:** Read-only mode (`read-only-mode` journey, `D17`); static landing page & CI workflows (final release prep).
+**Out:** Read-only mode (covered by `read-only-mode`, `D30`); static landing page & CI workflows (release prep).

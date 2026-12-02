@@ -57,5 +57,4 @@ a scenario that runs it.
 
 ## Deferred
 
-- Read-only mode mutation refusal (`tasks.readonly`, `GTASKS_READ_ONLY`, `--read-only`): deferred to the final `read-only-mode` journey (D17).
 - Full-replacement `PUT /users/@me/lists/{tasklist}`: partial `PATCH` satisfies all rename use cases safely (D2, D8).

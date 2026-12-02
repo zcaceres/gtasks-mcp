@@ -3,7 +3,7 @@
 Part of the [Authentication plan](../../plan.md). Decisions referenced as D# / U# / I# are in
 [`REQUIREMENTS.md`](../../../../../REQUIREMENTS.md). Builds on [slice 03](../03-load-and-refresh-credentials/spec.md).
 
-Covers real runtime adapters for [acceptance criteria](../../acceptance-criteria.md) AU-1, AU-3 through AU-9 (D6, D11, D13–D17, I2, I3, I6).
+Covers real runtime adapters for [acceptance criteria](../../acceptance-criteria.md) AU-1, AU-3 through AU-9 (D6, D11, D13–D16, D30, I2, I3, I6).
 
 ## Goal
 

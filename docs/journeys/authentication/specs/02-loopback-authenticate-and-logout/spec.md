@@ -19,7 +19,7 @@ cleanly (`bun run harness run scenarios/authentication/02-loopback-authenticate-
 **In:** Pure loopback URL/callback/credential serialization & logout verbs in `src/auth/`, `src/integrations/oauth/mock.ts`,
 `cli/commands/oauth.ts`, `authenticate` and `logout` commands in `cli/commands/auth.ts`, unit tests, and Slice 02 scenario.
 
-**Out:** Read-only login scope (deferred to `read-only-mode` per `D17`), proactive token refresh & non-clobbering merge
+**Out:** Read-only login scope (covered by `read-only-mode` per `D30`), proactive token refresh & non-clobbering merge
 (Slice 03), real `google-auth-library` HTTP server & OS filesystem store (Slice 04).
 
 ## Vocabulary
@@ -39,7 +39,7 @@ cleanly (`bun run harness run scenarios/authentication/02-loopback-authenticate-
 
 | Function | Rule | Error |
 |---|---|---|
-| `buildAuthorizationRequest(config, params)` | Validates `127.0.0.1` loopback `redirectUri`, non-empty `state` and `codeChallenge`, builds Google OAuth 2.0 URL with `S256`, `access_type=offline`, `prompt=consent`, and `https://www.googleapis.com/auth/tasks` scope (D13, D16, D17) | `Loopback redirect URI must use http://127.0.0.1:<port>` / `OAuth state and PKCE code challenge must be non-empty` |
+| `buildAuthorizationRequest(config, params)` | Validates `127.0.0.1` loopback `redirectUri`, non-empty `state` and `codeChallenge`, builds Google OAuth 2.0 URL with `S256`, `access_type=offline`, `prompt=consent`, and `tasks` (or `tasks.readonly` when `readOnly: true`) scope (D13, D16, D30) | `Loopback redirect URI must use http://127.0.0.1:<port>` / `OAuth state and PKCE code challenge must be non-empty` |
 | `validateLoopbackCallback(expectedState, callback, secrets?)` | Validates callback CSRF `state`, authorization denial, or `120s` timeout, redacting secrets (D16, I6) | `OAuth login timed out after 120s without receiving a callback` / `OAuth callback state mismatch: possible CSRF attempt` / `OAuth authorization failed: <redacted>` / `OAuth callback missing authorization code` |
 | `finalizeAuthenticatedCredentials(exchanged, requestedScope)` | Ensures non-empty `accessToken`, attaches `requestedScope` when omitted (D6, D13) | `OAuth token exchange returned no access token` |
 | `serializeCredentialsFile(creds)` | Formats `OAuthCredentials` as clean snake_case JSON for `0600` persistence (D6, I2) | *(pure serializer)* |

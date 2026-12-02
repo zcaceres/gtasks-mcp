@@ -27,7 +27,7 @@ bun run harness run scenarios/authentication
 
 ## By hand
 
-### 1. Real Google Cloud Loopback Login (after `cli-and-verification` wires `gtasks`)
+### 1. Real Google Cloud Loopback Login
 
 1. Place your real Google Cloud Desktop OAuth client JSON at `~/.config/gtasks-mcp/gcp-oauth.keys.json` (or set `GTASKS_OAUTH_KEYS_PATH`).
 2. Run `gtasks auth login` and complete consent in your browser.

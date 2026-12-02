@@ -52,5 +52,5 @@ _All planned slices for `cli-and-verification` are complete._
 
 ## Deferred
 
-- CLI `--read-only` flag for `gtasks auth login` and server startup: final journey `read-only-mode` (`D17`).
+*(None — read-only mode shipped in `read-only-mode` per `D30`.)*
 - Static landing page (`site/`) and GitHub Actions CI/Pages workflows: release wrap-up after `read-only-mode`.

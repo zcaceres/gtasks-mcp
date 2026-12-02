@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D17, D30, I1, I6.
+- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D30, I1, I6.
 - Google Tasks API v1 OAuth scopes (`https://www.googleapis.com/auth/tasks.readonly` vs `https://www.googleapis.com/auth/tasks`).
 
 ## Shape

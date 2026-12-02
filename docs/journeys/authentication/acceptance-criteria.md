@@ -9,8 +9,8 @@ are in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md). These criteria say what th
 and see; they cite rules rather than restate them. Each slice's [spec](specs/) names the criteria it covers.
 
 Each criterion is one or more Gherkin scenarios tagged with its id (`@AU-1`) and the decisions, questions and
-invariants it cites. Scenarios that share an id make up one criterion. (`AU-2` was deferred to the final `read-only-mode`
-journey per `D17`.)
+invariants it cites. Scenarios that share an id make up one criterion. (Read-only mode criteria live in
+[`docs/journeys/read-only-mode/acceptance-criteria.md`](../read-only-mode/acceptance-criteria.md) per `D30`.)
 
 ## Steps
 
@@ -65,11 +65,11 @@ Scenario: Inspect Auth Status across unconfigured, configured, authenticated, ma
 ## 3. Authenticate via Loopback
 
 ```gherkin
-@AU-4 @D6 @D13 @D16 @D17 @I2
+@AU-4 @D6 @D13 @D16 @D30 @I2
 Scenario: Complete loopback OAuth login
   Given valid OAuth Client Config
-  When a CLI User runs authenticate (with optional --no-browser)
-  Then the consent URL uses 127.0.0.1 loopback redirect, CSRF state, PKCE S256, offline access, consent prompt, and full tasks scope (D13, D16, D17)
+  When a CLI User runs authenticate (with optional --no-browser or --read-only)
+  Then the consent URL uses 127.0.0.1 loopback redirect, CSRF state, PKCE S256, offline access, consent prompt, and the selected tasks or tasks.readonly scope (D13, D16, D30)
   And upon valid callback code exchange, OAuth Credentials are persisted with 0600 permissions (I2)
 
 @AU-5 @D6 @D13 @D16 @I6

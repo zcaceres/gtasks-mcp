@@ -7,7 +7,7 @@ env GTASKS_CLIENT_ID set
 > env set GTASKS_CLIENT_SECRET cli-super-secret
 env GTASKS_CLIENT_SECRET set
 
-# Standard loopback login grants tasks scope and persists 0600 credentials (AU-4, D13, D16, D17, I2)
+# Standard loopback login grants tasks scope and persists 0600 credentials (AU-4, D13, D16, I2)
 > authenticate
 authenticated scope=https://www.googleapis.com/auth/tasks browser=opened path=/home/user/.config/gtasks-mcp/credentials.json
 

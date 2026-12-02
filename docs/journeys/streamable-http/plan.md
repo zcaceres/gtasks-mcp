@@ -48,4 +48,3 @@ _All planned slices for `streamable-http` are complete._
 
 - Built-in HTTP bearer auth / multi-tenant OAuth: out of scope; operators place non-loopback HTTP behind an authenticating reverse proxy (`D2`, `D26`).
 - Legacy HTTP+SSE (`/sse`): intentionally returns `404` (`D2`, `I5`).
-- Read-only `--read-only` startup flag: final journey `read-only-mode` (`D17`).

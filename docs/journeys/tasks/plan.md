@@ -51,5 +51,4 @@ _All planned slices for `tasks` are complete._
 
 ## Deferred
 
-- Read-only mode mutation refusal: deferred to the final `read-only-mode` journey (D17).
 - Full-replacement `PUT` task update: partial `PATCH` preserves unmodified fields safely (D8).

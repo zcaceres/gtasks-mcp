@@ -19,7 +19,7 @@ and the DD harness.
 **In:** `src/auth/{nouns,verbs,queries,ports}.ts`, `src/integrations/env/mock.ts`, `src/integrations/fs/mock.ts`,
 `cli/commands/{auth,env,fs}.ts`, unit tests, and Slice 01 scenario.
 
-**Out:** Read-only mode (deferred to the final `read-only-mode` journey per `D17`), loopback OAuth login & logout
+**Out:** Read-only mode (covered by `read-only-mode` per `D30`), loopback OAuth login & logout
 (Slice 02), token refresh & non-clobbering persistence (Slice 03), real `google-auth-library` / OS filesystem adapters
 (Slice 04).
 
