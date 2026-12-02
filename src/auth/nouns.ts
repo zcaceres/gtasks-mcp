@@ -1,4 +1,7 @@
 export const TASKS_RW_SCOPE = 'https://www.googleapis.com/auth/tasks' as const;
+export const TASKS_READONLY_SCOPE = 'https://www.googleapis.com/auth/tasks.readonly' as const;
+
+export type AccessMode = 'read-only' | 'read-write';
 
 export type Platform = 'darwin' | 'linux' | 'win32';
 
@@ -45,6 +48,7 @@ export type AuthStatus = {
   readonly authenticated: boolean;
   readonly credentialsPath: string;
   readonly credentialsError?: string;
+  readonly accessMode: AccessMode;
   readonly expired?: boolean;
   readonly expiresAt?: string;
 };

@@ -28,13 +28,24 @@ import {
 import type { GTasksClientPorts } from './mcp-service.ts';
 
 export type CliRunnerDeps = {
-  readonly auth: Pick<AuthRuntime, 'getStatus' | 'login' | 'logout'>;
+  readonly auth: Pick<AuthRuntime, 'getStatus' | 'getAccessMode' | 'login' | 'logout'>;
   readonly gtasks: GTasksClientPorts;
   readonly onAuthUrl?: (authUrl: string) => void;
 };
 
 const okOut = (stdout: string): CliRunResult => ({ exitCode: 0, stdout, stderr: '' });
 const errOut = (stderr: string): CliRunResult => ({ exitCode: 1, stdout: '', stderr });
+
+const CLI_MUTATING_OPS: Readonly<Partial<Record<string, string>>> = {
+  'lists-create': 'tasklists_create',
+  'lists-update': 'tasklists_update',
+  'lists-delete': 'tasklists_delete',
+  'tasks-create': 'tasks_create',
+  'tasks-update': 'tasks_update',
+  'tasks-move': 'tasks_move',
+  'tasks-delete': 'tasks_delete',
+  'tasks-clear': 'tasks_clear',
+};
 
 /**
  * App-level `gtasks` CLI executor linking `src/cli/`, `src/auth/`, `src/tasklists/`, and `src/tasks/`.
@@ -45,6 +56,18 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
   if (!parsed.ok) return errOut(parsed.error);
 
   const cmd = parsed.value;
+  const flagReadOnly = 'readOnly' in cmd && cmd.readOnly === true;
+  const mutatingOp = CLI_MUTATING_OPS[cmd.kind];
+  if (mutatingOp !== undefined) {
+    const accessModeRes = await deps.auth.getAccessMode(flagReadOnly);
+    if (!accessModeRes.ok) return errOut(accessModeRes.error.message);
+    if (accessModeRes.value === 'read-only') {
+      return errOut(`Read-only mode is active: mutating operation "${mutatingOp}" is refused.`);
+    }
+  } else if (cmd.kind.startsWith('lists-') || cmd.kind.startsWith('tasks-')) {
+    const accessModeRes = await deps.auth.getAccessMode(flagReadOnly);
+    if (!accessModeRes.ok) return errOut(accessModeRes.error.message);
+  }
   const listAllTaskLists = async (): Promise<Result<readonly { readonly id: TaskListId }[], string>> => {
     const all: { readonly id: TaskListId }[] = [];
     let pageToken: string | undefined;
@@ -68,7 +91,9 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
       return okOut(`gtasks ${CLI_VERSION}`);
 
     case 'auth-status': {
-      const status = await deps.auth.getStatus();
+      const statusRes = await deps.auth.getStatus(cmd.readOnly === true);
+      if (!statusRes.ok) return errOut(statusRes.error.message);
+      const status = statusRes.value;
       if (cmd.json) return okOut(formatJsonOutput(status));
       const lines = [
         `configured: ${status.configured}`,
@@ -77,6 +102,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         `authenticated: ${status.authenticated}`,
         `credentialsPath: ${status.credentialsPath}`,
         ...(status.credentialsError !== undefined ? [`credentialsError: ${status.credentialsError}`] : []),
+        `accessMode: ${status.accessMode}`,
         ...(status.expired !== undefined ? [`expired: ${status.expired}`] : []),
         ...(status.expiresAt !== undefined ? [`expiresAt: ${status.expiresAt}`] : []),
       ];
@@ -86,6 +112,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
     case 'auth-login': {
       const loggedIn = await deps.auth.login({
         noBrowser: cmd.noBrowser,
+        ...(cmd.readOnly === true ? { readOnly: true } : {}),
         ...(deps.onAuthUrl !== undefined ? { onAuthUrl: deps.onAuthUrl } : {}),
       });
       if (!loggedIn.ok) return errOut(loggedIn.error.message);

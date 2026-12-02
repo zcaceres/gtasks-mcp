@@ -30,21 +30,25 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
     if (sub === '--help' || sub === '-h' || sub === undefined) return ok({ kind: 'help' });
     if (sub === 'login') {
       let noBrowser = false;
+      let readOnly = false;
       let json = false;
       for (const arg of rest) {
         if (arg === '--no-browser') noBrowser = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--json') json = true;
         else return err(`Unknown flag: ${arg}`);
       }
-      return ok({ kind: 'auth-login', noBrowser, json });
+      return ok({ kind: 'auth-login', noBrowser, ...(readOnly ? { readOnly: true } : {}), json });
     }
     if (sub === 'status') {
+      let readOnly = false;
       let json = false;
       for (const arg of rest) {
-        if (arg === '--json') json = true;
+        if (arg === '--read-only') readOnly = true;
+        else if (arg === '--json') json = true;
         else return err(`Unknown flag: ${arg}`);
       }
-      return ok({ kind: 'auth-status', json });
+      return ok({ kind: 'auth-status', ...(readOnly ? { readOnly: true } : {}), json });
     }
     if (sub === 'logout') {
       let json = false;
@@ -62,11 +66,14 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
     if (sub === 'list') {
       let maxResults: number | undefined;
       let pageToken: string | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') {
           json = true;
+        } else if (arg === '--read-only') {
+          readOnly = true;
         } else if (arg === '--max-results') {
           const v = parseIntFlag('--max-results', rest[++i]);
           if (!v.ok) return v;
@@ -81,6 +88,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       }
       return ok({
         kind: 'lists-list',
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(maxResults !== undefined ? { maxResults } : {}),
         ...(pageToken !== undefined ? { pageToken } : {}),
@@ -88,34 +96,45 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
     }
     if (sub === 'get' || sub === 'delete') {
       let taskListId: string | undefined;
+      let readOnly = false;
       let json = false;
       for (const arg of rest) {
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg.startsWith('-')) return err(`Unknown flag: ${arg}`);
         else if (taskListId === undefined) taskListId = arg;
         else return err(`Unexpected argument: ${arg}`);
       }
       if (taskListId === undefined) return err('Missing required argument: taskListId');
-      return ok({ kind: sub === 'get' ? 'lists-get' : 'lists-delete', taskListId, json });
+      return ok({
+        kind: sub === 'get' ? 'lists-get' : 'lists-delete',
+        taskListId,
+        ...(readOnly ? { readOnly: true } : {}),
+        json,
+      });
     }
     if (sub === 'create') {
       let title: string | undefined;
+      let readOnly = false;
       let json = false;
       for (const arg of rest) {
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg.startsWith('-')) return err(`Unknown flag: ${arg}`);
         else if (title === undefined) title = arg;
         else return err(`Unexpected argument: ${arg}`);
       }
       if (title === undefined) return err('Missing required argument: title');
-      return ok({ kind: 'lists-create', title, json });
+      return ok({ kind: 'lists-create', title, ...(readOnly ? { readOnly: true } : {}), json });
     }
     if (sub === 'update') {
       let taskListId: string | undefined;
       let title: string | undefined;
+      let readOnly = false;
       let json = false;
       for (const arg of rest) {
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg.startsWith('-')) return err(`Unknown flag: ${arg}`);
         else if (taskListId === undefined) taskListId = arg;
         else if (title === undefined) title = arg;
@@ -123,7 +142,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       }
       if (taskListId === undefined) return err('Missing required argument: taskListId');
       if (title === undefined) return err('Missing required argument: title');
-      return ok({ kind: 'lists-update', taskListId, title, json });
+      return ok({ kind: 'lists-update', taskListId, title, ...(readOnly ? { readOnly: true } : {}), json });
     }
     return err(`Unknown command: lists ${sub}`);
   }
@@ -143,11 +162,13 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let completedMin: string | undefined;
       let completedMax: string | undefined;
       let updatedMin: string | undefined;
+      let readOnly = false;
       let json = false;
 
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--all-lists') allLists = true;
         else if (arg === '--include-completed') includeCompleted = true;
         else if (arg === '--show-deleted') showDeleted = true;
@@ -195,6 +216,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
         includeCompleted,
         showDeleted,
         showAssigned,
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
         ...(maxResults !== undefined ? { maxResults } : {}),
@@ -210,10 +232,12 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
     if (sub === 'get' || sub === 'delete') {
       let taskId: string | undefined;
       let taskListId: string | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--list') {
           const v = requireValue('--list', rest[++i]);
           if (!v.ok) return v;
@@ -230,6 +254,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       return ok({
         kind: sub === 'get' ? 'tasks-get' : 'tasks-delete',
         taskId,
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
       });
@@ -241,10 +266,12 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let allLists = false;
       let includeCompleted = false;
       let maxResults: number | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--all-lists') allLists = true;
         else if (arg === '--include-completed') includeCompleted = true;
         else if (arg === '--list') {
@@ -269,6 +296,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
         query,
         allLists,
         includeCompleted,
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
         ...(maxResults !== undefined ? { maxResults } : {}),
@@ -282,10 +310,12 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let due: string | undefined;
       let parent: string | undefined;
       let previous: string | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--list') {
           const v = requireValue('--list', rest[++i]);
           if (!v.ok) return v;
@@ -318,6 +348,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       return ok({
         kind: 'tasks-create',
         title,
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
         ...(notes !== undefined ? { notes } : {}),
@@ -334,10 +365,12 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let notes: string | null | undefined;
       let due: string | null | undefined;
       let status: 'needsAction' | 'completed' | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--clear-notes') notes = null;
         else if (arg === '--clear-due') due = null;
         else if (arg === '--list') {
@@ -375,6 +408,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       return ok({
         kind: 'tasks-update',
         taskId,
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
         ...(title !== undefined ? { title } : {}),
@@ -390,10 +424,12 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let destinationTasklist: string | undefined;
       let parent: string | undefined;
       let previous: string | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--list') {
           const v = requireValue('--list', rest[++i]);
           if (!v.ok) return v;
@@ -422,6 +458,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       return ok({
         kind: 'tasks-move',
         taskId,
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
         ...(destinationTasklist !== undefined ? { destinationTasklist } : {}),
@@ -432,10 +469,12 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
 
     if (sub === 'clear') {
       let taskListId: string | undefined;
+      let readOnly = false;
       let json = false;
       for (let i = 0; i < rest.length; i++) {
         const arg = rest[i];
         if (arg === '--json') json = true;
+        else if (arg === '--read-only') readOnly = true;
         else if (arg === '--list') {
           const v = requireValue('--list', rest[++i]);
           if (!v.ok) return v;
@@ -446,6 +485,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       }
       return ok({
         kind: 'tasks-clear',
+        ...(readOnly ? { readOnly: true } : {}),
         json,
         ...(taskListId !== undefined ? { taskListId } : {}),
       });

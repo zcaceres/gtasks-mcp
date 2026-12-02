@@ -4,6 +4,7 @@ import {
   MCP_RESOURCE_URI_PREFIX,
   type McpResourceTemplate,
   type McpToolDefinition,
+  type McpToolName,
   type ResourceCursor,
 } from './nouns.ts';
 
@@ -365,8 +366,20 @@ const MCP_RESOURCE_TEMPLATE: McpResourceTemplate = {
   mimeType: 'text/plain',
 };
 
-/** Returns all 13 canonical MCP tool definitions with flat schemas and 2025-11-25 annotations (D8, D12, D24). */
-export const listMcpTools = (): readonly McpToolDefinition[] => MCP_TOOL_CATALOG;
+const READ_ONLY_TOOL_CATALOG: readonly McpToolDefinition[] = MCP_TOOL_CATALOG.filter(
+  (tool) => tool.annotations.readOnlyHint,
+);
+
+const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
+  MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
+);
+
+/** Returns canonical MCP tool definitions (5 read-only tools when readOnly=true, all 13 otherwise) (D8, D12, D24, D30). */
+export const listMcpTools = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
+  options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
+
+/** Returns true iff the MCP tool mutates Google Tasks state (D30, I1). */
+export const isMutatingMcpTool = (name: McpToolName): boolean => MUTATING_TOOL_NAMES.has(name);
 
 /** Returns the Task Resource Template (D9). */
 export const getMcpResourceTemplate = (): McpResourceTemplate => MCP_RESOURCE_TEMPLATE;

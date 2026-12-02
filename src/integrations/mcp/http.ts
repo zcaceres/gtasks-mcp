@@ -10,6 +10,7 @@ export type StartStreamableHttpOptions = {
   readonly service: McpService;
   readonly host?: string;
   readonly port?: number;
+  readonly readOnly?: boolean;
   readonly allowedHosts?: readonly string[];
   readonly allowedOrigins?: readonly string[];
 };
@@ -73,7 +74,9 @@ export const startStreamableHttpServer = (options: StartStreamableHttpOptions): 
         }
       }
 
-      const mcpServer = createGTasksMcpServer(options.service);
+      const mcpServer = createGTasksMcpServer(options.service, {
+        ...(options.readOnly === true ? { readOnly: true } : {}),
+      });
       const transport = new StreamableHTTPServerTransport({
         enableJsonResponse: true,
       });

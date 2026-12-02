@@ -16,7 +16,8 @@ Unknown command: unknown-cmd
   "configured": false,
   "configError": "OAuth client keys file not found at /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (set GTASKS_OAUTH_KEYS_PATH or GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET)",
   "authenticated": false,
-  "credentialsPath": "/home/user/.config/gtasks-mcp/credentials.json"
+  "credentialsPath": "/home/user/.config/gtasks-mcp/credentials.json",
+  "accessMode": "read-write"
 }
 
 # Lists CRUD in text & --json plus @default delete refusal (CV-2, D8, D10, D29, I4)

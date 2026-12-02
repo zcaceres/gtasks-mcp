@@ -10,6 +10,7 @@ import {
   type LoopbackCallbackResult,
   type OAuthClientConfig,
   type OAuthCredentials,
+  TASKS_READONLY_SCOPE,
   TASKS_RW_SCOPE,
 } from './nouns.ts';
 
@@ -229,13 +230,29 @@ const GOOGLE_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const LOOPBACK_TIMEOUT_MS = 120_000;
 export const CREDENTIALS_FILE_MODE = 0o600;
 
-/** Builds a Google OAuth 2.0 loopback authorization URL with CSRF state, PKCE S256, offline access, and consent prompt (D13, D16, D17). */
+/** Strictly parses GTASKS_READ_ONLY (true/1/false/0, case-insensitive; invalid values fail fast) (D30). */
+export const parseReadOnlyEnv = (env: EnvSnapshot): Result<boolean, AuthError> => {
+  const raw = env.vars.GTASKS_READ_ONLY;
+  if (raw === undefined || raw.trim().length === 0) {
+    return ok(false);
+  }
+  const lowered = raw.trim().toLowerCase();
+  if (lowered === 'true' || lowered === '1') return ok(true);
+  if (lowered === 'false' || lowered === '0') return ok(false);
+  return err({
+    code: 'invalid_config',
+    message: `Invalid GTASKS_READ_ONLY "${raw}": expected true, false, 1, or 0`,
+  });
+};
+
+/** Builds a Google OAuth 2.0 loopback authorization URL with CSRF state, PKCE S256, offline access, and consent prompt (D13, D16, D30). */
 export const buildAuthorizationRequest = (
   config: OAuthClientConfig,
   params: {
     readonly redirectUri: string;
     readonly state: string;
     readonly codeChallenge: string;
+    readonly readOnly?: boolean;
   },
 ): Result<AuthorizationRequest, AuthError> => {
   let parsedRedirect: URL;
@@ -254,7 +271,7 @@ export const buildAuthorizationRequest = (
     return err({ code: 'invalid_config', message: 'OAuth state and PKCE code challenge must be non-empty' });
   }
 
-  const scope = TASKS_RW_SCOPE;
+  const scope = params.readOnly === true ? TASKS_READONLY_SCOPE : TASKS_RW_SCOPE;
   const authUrl = new URL(GOOGLE_AUTH_ENDPOINT);
   authUrl.searchParams.set('client_id', config.clientId);
   authUrl.searchParams.set('redirect_uri', params.redirectUri);

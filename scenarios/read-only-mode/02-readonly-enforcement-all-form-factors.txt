@@ -1,0 +1,83 @@
+# Read-Only Mode Slice 02: Defense-in-Depth Enforcement Across MCP & CLI (RO-3, RO-4, I1)
+
+# MCP tools/list advertises only the 5 read-only tools in --read-only mode (RO-3, D30)
+> mcp-list-tools --read-only
+tasklists_list [ro=true dest=false idem=true open=true]
+tasklists_get [ro=true dest=false idem=true open=true]
+tasks_list [ro=true dest=false idem=true open=true]
+tasks_get [ro=true dest=false idem=true open=true]
+tasks_search [ro=true dest=false idem=true open=true]
+
+# CLI --read-only flag enforces read-only locally on lists & tasks commands (RO-3, RO-4, D30, I1)
+> run-cli tasks list --read-only
+[exit 0]
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+> run-cli tasks create Blocked-by-flag --read-only
+[exit 1]
+Read-only mode is active: mutating operation "tasks_create" is refused.
+
+> run-cli lists create Blocked-by-flag --read-only
+[exit 1]
+Read-only mode is active: mutating operation "tasklists_create" is refused.
+
+# Under GTASKS_READ_ONLY=true, MCP read calls & resources succeed while all mutations are refused locally (RO-3, RO-4, D30, I1)
+> env set GTASKS_READ_ONLY true
+env GTASKS_READ_ONLY set
+
+> mcp-call-tool tasks_list
+[ok]
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+> mcp-read-resource gtasks:///lists/list_work/tasks/task_w1
+uri: gtasks:///lists/list_work/tasks/task_w1
+title: Ship v2 release
+id: task_w1
+taskListId: list_work
+status: needsAction
+due: 2026-01-15
+notes: Coordinate milk-run smoke check
+webViewLink: https://tasks.google.com/task/task_w1
+updated: 2026-01-05T08:20:00.000Z
+
+> mcp-call-tool tasks_create {"title":"Should-not-create"}
+[isError]
+Read-only mode is active: mutating operation "tasks_create" is refused.
+
+> mcp-call-tool tasklists_create {"title":"Should-not-create"}
+[isError]
+Read-only mode is active: mutating operation "tasklists_create" is refused.
+
+> mcp-call-tool tasks_clear {}
+[isError]
+Read-only mode is active: mutating operation "tasks_clear" is refused.
+
+# CLI enforces identical read-only refusal locally while allowing reads (RO-3, RO-4, D30, I1)
+> run-cli tasks list
+[exit 0]
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+> run-cli tasks create Blocked-task
+[exit 1]
+Read-only mode is active: mutating operation "tasks_create" is refused.
+
+# Stored tasks.readonly credentials enforce read-only even when GTASKS_READ_ONLY is unset (RO-3, D30, I1)
+> env unset GTASKS_READ_ONLY
+env GTASKS_READ_ONLY unset
+
+> fs write /home/user/.config/gtasks-mcp/credentials.json {"access_token":"ya29.ro","refresh_token":"1//ro","expiry_date":1767607200000,"scope":"https://www.googleapis.com/auth/tasks.readonly"}
+wrote /home/user/.config/gtasks-mcp/credentials.json (mode 0600)
+
+> mcp-call-tool tasks_delete {"taskId":"task_1"}
+[isError]
+Read-only mode is active: mutating operation "tasks_delete" is refused.
+
+> run-cli lists create Blocked-list
+[exit 1]
+Read-only mode is active: mutating operation "tasklists_create" is refused.

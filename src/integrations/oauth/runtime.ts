@@ -1,6 +1,6 @@
-import type { AuthError, AuthStatus, OAuthClientConfig, OAuthCredentials } from '../../auth/nouns.ts';
+import type { AccessMode, AuthError, AuthStatus, OAuthClientConfig, OAuthCredentials } from '../../auth/nouns.ts';
 import type { Now, ReadEnv, ReadFile, RemoveFile, WriteFile } from '../../auth/ports.ts';
-import { authStatus } from '../../auth/queries.ts';
+import { authStatus, resolveAccessMode } from '../../auth/queries.ts';
 import {
   buildAuthorizationRequest,
   CREDENTIALS_FILE_MODE,
@@ -10,6 +10,7 @@ import {
   mapRefreshError,
   mergeRefreshedCredentials,
   parseCredentialsFile,
+  parseReadOnlyEnv,
   planClientConfigLookup,
   redactSecrets,
   resolveClientConfig,
@@ -46,6 +47,7 @@ export type ActiveSession = {
 
 export type LoginOptions = {
   readonly noBrowser: boolean;
+  readonly readOnly?: boolean;
   readonly timeoutMs?: number;
   readonly onAuthUrl?: (authUrl: string) => Promise<void> | void;
 };
@@ -63,7 +65,8 @@ export type LogoutResult = {
 };
 
 export type AuthRuntime = {
-  readonly getStatus: () => Promise<AuthStatus>;
+  readonly getStatus: (flagReadOnly?: boolean) => Promise<Result<AuthStatus, AuthError>>;
+  readonly getAccessMode: (flagReadOnly?: boolean) => Promise<Result<AccessMode, AuthError>>;
   readonly loadActiveSession: () => Promise<Result<ActiveSession, AuthError>>;
   readonly login: (options: LoginOptions) => Promise<Result<LoginResult, AuthError>>;
   readonly logout: () => Promise<Result<LogoutResult, AuthError>>;
@@ -105,8 +108,10 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
   };
 
   return {
-    getStatus: async (): Promise<AuthStatus> => {
+    getStatus: async (flagReadOnly = false): Promise<Result<AuthStatus, AuthError>> => {
       const envSnapshot = deps.readEnv();
+      const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
+      if (!readOnlyEnv.ok) return readOnlyEnv;
       const clientConfig = await loadClientConfig();
       const pathRes = resolveCredentialsPath(envSnapshot);
       const credentialsPath = pathRes.ok ? pathRes.value : '<invalid>';
@@ -115,12 +120,31 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
         ? ok(loaded.value.credentials)
         : loaded;
 
-      return authStatus({
-        clientConfig,
-        credentialsPath,
-        credentials,
-        now: now(),
-      });
+      return ok(
+        authStatus({
+          clientConfig,
+          credentialsPath,
+          credentials,
+          envReadOnly: readOnlyEnv.value,
+          flagReadOnly,
+          now: now(),
+        }),
+      );
+    },
+
+    getAccessMode: async (flagReadOnly = false): Promise<Result<AccessMode, AuthError>> => {
+      const envSnapshot = deps.readEnv();
+      const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
+      if (!readOnlyEnv.ok) return readOnlyEnv;
+      const loaded = await loadCredentials();
+      if (!loaded.ok) return loaded;
+      return ok(
+        resolveAccessMode({
+          flagReadOnly,
+          envReadOnly: readOnlyEnv.value,
+          ...(loaded.value.credentials !== undefined ? { credentials: loaded.value.credentials } : {}),
+        }),
+      );
     },
 
     loadActiveSession: async (): Promise<Result<ActiveSession, AuthError>> => {
@@ -209,6 +233,10 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
 
     login: async (options: LoginOptions): Promise<Result<LoginResult, AuthError>> => {
       const envSnapshot = deps.readEnv();
+      const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
+      if (!readOnlyEnv.ok) return readOnlyEnv;
+      const readOnly = options.readOnly === true || readOnlyEnv.value;
+
       const configResult = await loadClientConfig();
       if (!configResult.ok) return configResult;
       const config = configResult.value;
@@ -231,6 +259,7 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
             redirectUri,
             state: pkce.state,
             codeChallenge: pkce.codeChallenge,
+            readOnly,
           });
           if (!reqResult.ok) {
             buildError = reqResult.error;

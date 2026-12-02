@@ -48,6 +48,34 @@ describe('parseCliArgs & validateApiBaseUrl (CV-1, CV-5, D13, D28, D29)', () => 
         json: false,
       },
     });
+    expect(parseCliArgs(['lists', 'list', '--read-only'])).toEqual({
+      ok: true,
+      value: { kind: 'lists-list', readOnly: true, json: false },
+    });
+    expect(parseCliArgs(['lists', 'create', 'Blocked', '--read-only'])).toEqual({
+      ok: true,
+      value: { kind: 'lists-create', title: 'Blocked', readOnly: true, json: false },
+    });
+    expect(parseCliArgs(['tasks', 'list', '--read-only'])).toEqual({
+      ok: true,
+      value: {
+        kind: 'tasks-list',
+        allLists: false,
+        includeCompleted: false,
+        showDeleted: false,
+        showAssigned: false,
+        readOnly: true,
+        json: false,
+      },
+    });
+    expect(parseCliArgs(['tasks', 'create', 'Blocked', '--read-only'])).toEqual({
+      ok: true,
+      value: { kind: 'tasks-create', title: 'Blocked', readOnly: true, json: false },
+    });
+    expect(parseCliArgs(['tasks', 'clear', '--read-only'])).toEqual({
+      ok: true,
+      value: { kind: 'tasks-clear', readOnly: true, json: false },
+    });
   });
 
   it('rejects unknown commands, unknown flags, missing values, and invalid status/integers', () => {

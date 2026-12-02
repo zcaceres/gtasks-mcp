@@ -59,9 +59,10 @@ const hostMatchesAllowedEntry = (rawHost: string, hostName: string, entry: strin
   return false;
 };
 
-/** Parses `gtasks-mcp` startup flags (`stdio` by default, or `--http [--host <addr>] [--port <n>]`) (D12, D26). */
+/** Parses `gtasks-mcp` startup flags (`stdio` by default, or `--http [--host <addr>] [--port <n>] [--read-only]`) (D12, D26, D30). */
 export const parseServerArgs = (argv: readonly string[]): Result<ServerMode, string> => {
   let httpMode = false;
+  let readOnly = false;
   let host: string | undefined;
   let port: number | undefined;
 
@@ -91,6 +92,8 @@ export const parseServerArgs = (argv: readonly string[]): Result<ServerMode, str
 
     if (arg === '--http') {
       httpMode = true;
+    } else if (arg === '--read-only') {
+      readOnly = true;
     } else if (arg === '--host') {
       const parsed = parseHostValue(argv[i + 1]);
       if (!parsed.ok) return parsed;
@@ -117,13 +120,17 @@ export const parseServerArgs = (argv: readonly string[]): Result<ServerMode, str
   if (!httpMode) {
     if (host !== undefined) return err('--host requires --http');
     if (port !== undefined) return err('--port requires --http');
-    return ok({ kind: 'stdio' });
+    return ok({
+      kind: 'stdio',
+      ...(readOnly ? { readOnly: true } : {}),
+    });
   }
 
   return ok({
     kind: 'http',
     host: host ?? DEFAULT_HTTP_HOST,
     port: port ?? DEFAULT_HTTP_PORT,
+    ...(readOnly ? { readOnly: true } : {}),
   });
 };
 

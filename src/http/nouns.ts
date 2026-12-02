@@ -3,8 +3,8 @@ export const DEFAULT_HTTP_PORT = 3000;
 export const MCP_HTTP_ENDPOINT = '/mcp' as const;
 
 export type ServerMode =
-  | { readonly kind: 'stdio' }
-  | { readonly kind: 'http'; readonly host: string; readonly port: number };
+  | { readonly kind: 'stdio'; readonly readOnly?: boolean }
+  | { readonly kind: 'http'; readonly host: string; readonly port: number; readonly readOnly?: boolean };
 
 export type HttpAllowlist = {
   readonly boundHost: string;

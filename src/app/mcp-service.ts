@@ -7,7 +7,7 @@ import {
   type McpToolResult,
 } from '../mcp/nouns.ts';
 import type { McpService } from '../mcp/ports.ts';
-import { encodeResourceCursor, formatTaskResourceUri } from '../mcp/queries.ts';
+import { encodeResourceCursor, formatTaskResourceUri, isMutatingMcpTool } from '../mcp/queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from '../mcp/verbs.ts';
 import { err, ok, type Result, type TaskListId } from '../shared/types.ts';
 import type {
@@ -67,6 +67,8 @@ export type GTasksClientPorts = {
 export type CreateMcpServiceOptions = {
   readonly gtasks: GTasksClientPorts;
   readonly defaultResourcePageSize?: number;
+  readonly readOnly?: boolean;
+  readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
 };
 
 const okText = (lines: readonly string[]): McpToolResult => ({
@@ -120,6 +122,18 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
         return errText(parsed.error.message);
       }
       const call = parsed.value;
+      if (isMutatingMcpTool(call.tool)) {
+        if (options.readOnly === true) {
+          return errText(`Read-only mode is active: mutating operation "${call.tool}" is refused.`);
+        }
+        if (options.getAccessMode !== undefined) {
+          const modeRes = await options.getAccessMode();
+          if (!modeRes.ok) return errText(modeRes.error);
+          if (modeRes.value === 'read-only') {
+            return errText(`Read-only mode is active: mutating operation "${call.tool}" is refused.`);
+          }
+        }
+      }
       switch (call.tool) {
         case 'tasklists_list': {
           const validated = validateListTaskListsRequest(call.args);

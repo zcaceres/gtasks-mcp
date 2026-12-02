@@ -31,11 +31,15 @@ const toSdkMcpError = (error: McpError): SdkMcpError => {
   }
 };
 
+export type CreateGTasksMcpServerOptions = {
+  readonly readOnly?: boolean;
+};
+
 /**
  * Creates a reusable MCP 2025-11-25 Server backed by an McpService.
  * Used by both `stdio` (`src/index.ts`) and Streamable HTTP (`streamable-http` journey).
  */
-export const createGTasksMcpServer = (service: McpService): Server => {
+export const createGTasksMcpServer = (service: McpService, options: CreateGTasksMcpServerOptions = {}): Server => {
   const server = new Server(MCP_SERVER_INFO, {
     capabilities: {
       tools: {},
@@ -44,7 +48,7 @@ export const createGTasksMcpServer = (service: McpService): Server => {
   });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    const tools = listMcpTools().map((tool) => ({
+    const tools = listMcpTools({ readOnly: options.readOnly === true }).map((tool) => ({
       name: tool.name,
       description: tool.description,
       inputSchema: {

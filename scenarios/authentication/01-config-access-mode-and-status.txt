@@ -9,6 +9,7 @@ configured: false
 configError: OAuth client keys file not found at /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (set GTASKS_OAUTH_KEYS_PATH or GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET)
 authenticated: false
 credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-write
 
 # Default OS user config directory resolves on Linux/macOS XDG and Windows APPDATA (AU-1, D14)
 > fs write /home/user/.config/gtasks-mcp/gcp-oauth.keys.json {"installed":{"client_id":"default-id","client_secret":"super-secret-1"}}
@@ -83,6 +84,7 @@ configSource: env-inline
 authenticated: false
 credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
 credentialsError: Invalid OAuth credentials file at /home/user/.config/gtasks-mcp/credentials.json: malformed JSON or schema
+accessMode: read-write
 
 # Valid stored credentials show authenticated & unexpired status, then expired after Clock advances (AU-3, D13, I6)
 > fs write /home/user/.config/gtasks-mcp/credentials.json {"access_token":"ya29.secret-tok","refresh_token":"1//secret-ref","expiry_date":1767607200000,"scope":"https://www.googleapis.com/auth/tasks"}
@@ -93,6 +95,7 @@ configured: true
 configSource: env-inline
 authenticated: true
 credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-write
 expired: false
 expiresAt: 2026-01-05T10:00:00.000Z
 
@@ -104,5 +107,6 @@ configured: true
 configSource: env-inline
 authenticated: true
 credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-write
 expired: true
 expiresAt: 2026-01-05T10:00:00.000Z

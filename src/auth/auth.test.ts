@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import type { EnvSnapshot, OAuthCredentials } from './nouns.ts';
-import { authStatus } from './queries.ts';
+import { type EnvSnapshot, type OAuthCredentials, TASKS_READONLY_SCOPE } from './nouns.ts';
+import { authStatus, isReadOnlyScope, resolveAccessMode } from './queries.ts';
 import {
   buildAuthorizationRequest,
   decideCredentialAction,
@@ -8,6 +8,7 @@ import {
   mapRefreshError,
   mergeRefreshedCredentials,
   parseCredentialsFile,
+  parseReadOnlyEnv,
   planClientConfigLookup,
   redactSecrets,
   resolveClientConfig,
@@ -192,6 +193,7 @@ describe('Credentials parsing, Auth Status, and secret redaction (AU-3, D13, I6)
       configSource: 'env-inline',
       authenticated: true,
       credentialsPath: '/home/user/.config/gtasks-mcp/credentials.json',
+      accessMode: 'read-write',
       expired: true,
       expiresAt: '2026-01-05T10:00:00.000Z',
     });
@@ -396,5 +398,52 @@ describe('Headless load & proactive token refresh (AU-6, AU-7, AU-8, D15, I2, I3
     ]);
     expect(net.code).toBe('oauth_failed');
     expect(net.message).toBe('Failed to refresh OAuth token: failed with client_secret=[REDACTED] Bearer [REDACTED]');
+  });
+});
+
+describe('Read-only Access Mode & tasks.readonly OAuth scope (RO-1, RO-2, D30)', () => {
+  it('parses GTASKS_READ_ONLY strictly and fails fast on invalid values', () => {
+    expect(parseReadOnlyEnv(baseEnv())).toEqual({ ok: true, value: false });
+    expect(parseReadOnlyEnv(baseEnv({ GTASKS_READ_ONLY: 'false' }))).toEqual({ ok: true, value: false });
+    expect(parseReadOnlyEnv(baseEnv({ GTASKS_READ_ONLY: '0' }))).toEqual({ ok: true, value: false });
+    expect(parseReadOnlyEnv(baseEnv({ GTASKS_READ_ONLY: 'TRUE' }))).toEqual({ ok: true, value: true });
+    expect(parseReadOnlyEnv(baseEnv({ GTASKS_READ_ONLY: '1' }))).toEqual({ ok: true, value: true });
+
+    const invalid = parseReadOnlyEnv(baseEnv({ GTASKS_READ_ONLY: 'maybe' }));
+    expect(invalid.ok).toBe(false);
+    if (!invalid.ok) {
+      expect(invalid.error.message).toBe('Invalid GTASKS_READ_ONLY "maybe": expected true, false, 1, or 0');
+    }
+  });
+
+  it('detects tasks.readonly scope and derives Access Mode from flag, env, and credentials', () => {
+    expect(isReadOnlyScope(undefined)).toBe(false);
+    expect(isReadOnlyScope('https://www.googleapis.com/auth/tasks')).toBe(false);
+    expect(isReadOnlyScope(TASKS_READONLY_SCOPE)).toBe(true);
+    expect(isReadOnlyScope(`${TASKS_READONLY_SCOPE} https://www.googleapis.com/auth/tasks`)).toBe(false);
+
+    expect(resolveAccessMode({ flagReadOnly: false, envReadOnly: false })).toBe('read-write');
+    expect(resolveAccessMode({ flagReadOnly: true, envReadOnly: false })).toBe('read-only');
+    expect(resolveAccessMode({ flagReadOnly: false, envReadOnly: true })).toBe('read-only');
+    expect(
+      resolveAccessMode({ flagReadOnly: false, envReadOnly: false, credentials: { scope: TASKS_READONLY_SCOPE } }),
+    ).toBe('read-only');
+  });
+
+  it('requests tasks.readonly scope in buildAuthorizationRequest when readOnly=true', () => {
+    const req = buildAuthorizationRequest(
+      { clientId: 'cli-id', clientSecret: 'cli-sec', source: 'env-inline' },
+      {
+        redirectUri: 'http://127.0.0.1:41234/oauth2callback',
+        state: 's',
+        codeChallenge: 'c',
+        readOnly: true,
+      },
+    );
+    expect(req.ok).toBe(true);
+    if (req.ok) {
+      expect(req.value.scope).toBe(TASKS_READONLY_SCOPE);
+      expect(new URL(req.value.authUrl).searchParams.get('scope')).toBe(TASKS_READONLY_SCOPE);
+    }
   });
 });

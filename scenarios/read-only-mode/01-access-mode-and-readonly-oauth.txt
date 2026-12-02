@@ -1,0 +1,53 @@
+# Read-Only Mode Slice 01: Access Mode & Read-Only OAuth Scope (RO-1, RO-2)
+
+# Default Access Mode is read-write; invalid GTASKS_READ_ONLY fails fast (RO-1, D30)
+> resolve-access-mode
+accessMode=read-write
+
+> resolve-access-mode --read-only
+accessMode=read-only
+
+> env set GTASKS_READ_ONLY maybe
+env GTASKS_READ_ONLY set
+
+> resolve-access-mode
+error: Invalid GTASKS_READ_ONLY "maybe": expected true, false, 1, or 0
+
+> auth-status
+error: Invalid GTASKS_READ_ONLY "maybe": expected true, false, 1, or 0
+
+> run-cli auth status
+[exit 1]
+Invalid GTASKS_READ_ONLY "maybe": expected true, false, 1, or 0
+
+> env set GTASKS_READ_ONLY true
+env GTASKS_READ_ONLY set
+
+> resolve-access-mode
+accessMode=read-only
+
+# Authenticate under GTASKS_READ_ONLY=true requests tasks.readonly scope and persists read-only credentials (RO-2, D13, D30, I6)
+> env set GTASKS_CLIENT_ID ro-client-id
+env GTASKS_CLIENT_ID set
+
+> env set GTASKS_CLIENT_SECRET ro-client-secret
+env GTASKS_CLIENT_SECRET set
+
+> authenticate
+authenticated scope=https://www.googleapis.com/auth/tasks.readonly browser=opened path=/home/user/.config/gtasks-mcp/credentials.json
+
+# Even after unsetting GTASKS_READ_ONLY, tasks.readonly credentials keep effective Access Mode read-only (RO-1, RO-2, D30)
+> env unset GTASKS_READ_ONLY
+env GTASKS_READ_ONLY unset
+
+> resolve-access-mode
+accessMode=read-only
+
+> auth-status
+configured: true
+configSource: env-inline
+authenticated: true
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-only
+expired: false
+expiresAt: 2026-01-05T10:00:00.000Z

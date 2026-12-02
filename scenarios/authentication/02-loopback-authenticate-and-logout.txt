@@ -19,6 +19,7 @@ configured: true
 configSource: env-inline
 authenticated: true
 credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-write
 expired: false
 expiresAt: 2026-01-05T10:00:00.000Z
 
@@ -57,6 +58,7 @@ configured: true
 configSource: env-inline
 authenticated: true
 credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-write
 expired: false
 expiresAt: 2026-01-05T10:00:00.000Z
 

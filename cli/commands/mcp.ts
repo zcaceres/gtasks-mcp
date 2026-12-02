@@ -1,16 +1,18 @@
 import { createMcpService } from '../../src/app/mcp-service.ts';
+import { createAuthRuntime } from '../../src/integrations/oauth/runtime.ts';
 import { listMcpTools } from '../../src/mcp/queries.ts';
 import { err, ok } from '../../src/shared/types.ts';
 import type { Command } from '../command.ts';
 
 export const mcpListToolsCommand: Command = {
   kind: 'domain',
-  usage: 'mcp-list-tools',
-  summary: 'list all 13 MCP tools with MCP 2025-11-25 annotations',
+  usage: 'mcp-list-tools [--read-only]',
+  summary: 'list MCP tools with MCP 2025-11-25 annotations (5 tools with --read-only, 13 otherwise)',
   run: async (args) => {
-    if (args.length > 0) return err(`usage: ${mcpListToolsCommand.usage}`);
+    const readOnly = args.includes('--read-only');
+    if (args.some((arg) => arg !== '--read-only')) return err(`usage: ${mcpListToolsCommand.usage}`);
     return ok(
-      listMcpTools().map(
+      listMcpTools({ readOnly }).map(
         (t) =>
           `${t.name} [ro=${t.annotations.readOnlyHint} dest=${t.annotations.destructiveHint} idem=${t.annotations.idempotentHint} open=${t.annotations.openWorldHint}]`,
       ),
@@ -20,10 +22,12 @@ export const mcpListToolsCommand: Command = {
 
 export const mcpCallToolCommand: Command = {
   kind: 'domain',
-  usage: 'mcp-call-tool <name> [jsonArgs]',
+  usage: 'mcp-call-tool [--read-only] <name> [jsonArgs]',
   summary: 'invoke an MCP tool against the world mock',
   run: async (args, world) => {
-    const [toolName, ...rest] = args;
+    const flagReadOnly = args[0] === '--read-only';
+    const remaining = flagReadOnly ? args.slice(1) : args;
+    const [toolName, ...rest] = remaining;
     if (!toolName) return err(`usage: ${mcpCallToolCommand.usage}`);
     let parsedArgs: unknown = {};
     if (rest.length > 0) {
@@ -35,7 +39,24 @@ export const mcpCallToolCommand: Command = {
       }
     }
 
-    const service = createMcpService({ gtasks: world.gtasks });
+    const auth = createAuthRuntime({
+      readEnv: world.env.read,
+      fs: world.fs,
+      oauth: {
+        exchangeCode: world.oauth.exchangeCode,
+        refreshToken: world.oauth.refreshToken,
+        revokeToken: world.oauth.revokeToken,
+      },
+      now: world.clock.now,
+    });
+    const service = createMcpService({
+      gtasks: world.gtasks,
+      ...(flagReadOnly ? { readOnly: true } : {}),
+      getAccessMode: async () => {
+        const mode = await auth.getAccessMode(flagReadOnly);
+        return mode.ok ? ok(mode.value) : err(mode.error.message);
+      },
+    });
     const result = await service.callTool(toolName, parsedArgs);
     return ok([result.isError ? '[isError]' : '[ok]', ...result.text.split('\n')]);
   },

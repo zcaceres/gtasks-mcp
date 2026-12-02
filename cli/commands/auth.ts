@@ -1,5 +1,5 @@
 import type { AuthError, OAuthClientConfig, OAuthCredentials } from '../../src/auth/nouns.ts';
-import { authStatus } from '../../src/auth/queries.ts';
+import { authStatus, resolveAccessMode } from '../../src/auth/queries.ts';
 import {
   buildAuthorizationRequest,
   CREDENTIALS_FILE_MODE,
@@ -9,6 +9,7 @@ import {
   mapRefreshError,
   mergeRefreshedCredentials,
   parseCredentialsFile,
+  parseReadOnlyEnv,
   planClientConfigLookup,
   redactSecrets,
   resolveClientConfig,
@@ -66,6 +67,31 @@ export const resolveClientConfigCommand: Command = {
   },
 };
 
+export const resolveAccessModeCommand: Command = {
+  kind: 'domain',
+  usage: 'resolve-access-mode [--read-only]',
+  summary: 'resolve effective Access Mode from --read-only, GTASKS_READ_ONLY, and stored credentials',
+  run: async (args, world) => {
+    const flagReadOnly = args.includes('--read-only');
+    if (args.some((arg) => arg !== '--read-only')) {
+      return err(`usage: ${resolveAccessModeCommand.usage}`);
+    }
+    const envSnapshot = world.env.read();
+    const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
+    if (!readOnlyEnv.ok) return err(readOnlyEnv.error.message);
+
+    const loaded = await loadStoredCredentials(world);
+    if (!loaded.ok) return err(loaded.error.message);
+
+    const mode = resolveAccessMode({
+      flagReadOnly,
+      envReadOnly: readOnlyEnv.value,
+      ...(loaded.value.credentials !== undefined ? { credentials: loaded.value.credentials } : {}),
+    });
+    return ok([`accessMode=${mode}`]);
+  },
+};
+
 export const authStatusCommand: Command = {
   kind: 'domain',
   usage: 'auth-status',
@@ -73,6 +99,8 @@ export const authStatusCommand: Command = {
   run: async (args, world) => {
     if (args.length > 0) return err(`usage: ${authStatusCommand.usage}`);
     const envSnapshot = world.env.read();
+    const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
+    if (!readOnlyEnv.ok) return err(readOnlyEnv.error.message);
     const clientConfig = await loadClientConfig(world);
     const credsPathRes = resolveCredentialsPath(envSnapshot);
     const credentialsPath = credsPathRes.ok ? credsPathRes.value : '<invalid>';
@@ -85,6 +113,7 @@ export const authStatusCommand: Command = {
       clientConfig,
       credentialsPath,
       credentials: credentialsResult,
+      envReadOnly: readOnlyEnv.value,
       now: world.clock.now(),
     });
 
@@ -95,6 +124,7 @@ export const authStatusCommand: Command = {
     lines.push(`authenticated: ${status.authenticated}`);
     lines.push(`credentialsPath: ${status.credentialsPath}`);
     if (status.credentialsError !== undefined) lines.push(`credentialsError: ${status.credentialsError}`);
+    lines.push(`accessMode: ${status.accessMode}`);
     if (status.expired !== undefined) lines.push(`expired: ${status.expired}`);
     if (status.expiresAt !== undefined) lines.push(`expiresAt: ${status.expiresAt}`);
     return ok(lines);
@@ -103,19 +133,24 @@ export const authStatusCommand: Command = {
 
 export const authenticateCommand: Command = {
   kind: 'domain',
-  usage: 'authenticate [--no-browser]',
+  usage: 'authenticate [--no-browser] [--read-only]',
   summary: 'run loopback OAuth 2.0 login and persist 0600 credentials',
   run: async (args, world) => {
     const noBrowser = args.includes('--no-browser');
-    if (args.some((arg) => arg !== '--no-browser')) {
+    const flagReadOnly = args.includes('--read-only');
+    if (args.some((arg) => arg !== '--no-browser' && arg !== '--read-only')) {
       return err(`usage: ${authenticateCommand.usage}`);
     }
+
+    const envSnapshot = world.env.read();
+    const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
+    if (!readOnlyEnv.ok) return err(readOnlyEnv.error.message);
+    const readOnly = flagReadOnly || readOnlyEnv.value;
 
     const configResult = await loadClientConfig(world);
     if (!configResult.ok) return err(configResult.error.message);
     const config = configResult.value;
 
-    const envSnapshot = world.env.read();
     const credsPathResult = resolveCredentialsPath(envSnapshot);
     if (!credsPathResult.ok) return err(credsPathResult.error.message);
     const credsPath = credsPathResult.value;
@@ -124,6 +159,7 @@ export const authenticateCommand: Command = {
       redirectUri: 'http://127.0.0.1:41234/oauth2callback',
       state: 'harness-csrf-state',
       codeChallenge: 'harness-pkce-challenge',
+      readOnly,
     });
     if (!authReq.ok) return err(authReq.error.message);
 

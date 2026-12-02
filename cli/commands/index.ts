@@ -4,6 +4,7 @@ import {
   authStatusCommand,
   logoutCommand,
   refreshCredentialsCommand,
+  resolveAccessModeCommand,
   resolveClientConfigCommand,
 } from './auth.ts';
 import { runCliHarnessCommand } from './cli.ts';
@@ -38,6 +39,7 @@ import {
  */
 export const commands: Readonly<Record<string, Command>> = {
   'resolve-client-config': resolveClientConfigCommand,
+  'resolve-access-mode': resolveAccessModeCommand,
   'auth-status': authStatusCommand,
   authenticate: authenticateCommand,
   'refresh-credentials': refreshCredentialsCommand,

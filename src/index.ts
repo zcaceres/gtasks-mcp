@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpService } from './app/mcp-service.ts';
+import { parseReadOnlyEnv } from './auth/verbs.ts';
 import { validateApiBaseUrl } from './cli/verbs.ts';
 import { nonLoopbackWarning, parseAllowedList } from './http/queries.ts';
 import { parseServerArgs } from './http/verbs.ts';
@@ -18,9 +19,15 @@ import type { McpService } from './mcp/ports.ts';
 import { redactSecrets } from './shared/redact.ts';
 import { err, ok, type Result } from './shared/types.ts';
 
-export const createLiveMcpService = (): Result<McpService, string> => {
+export const createLiveMcpService = (
+  options: { readonly readOnly?: boolean } = {},
+): Result<{ readonly service: McpService; readonly readOnly: boolean }, string> => {
   const baseUrlRes = validateApiBaseUrl(process.env.GTASKS_API_BASE_URL);
   if (!baseUrlRes.ok) return baseUrlRes;
+
+  const envReadOnly = parseReadOnlyEnv(readNodeEnv());
+  if (!envReadOnly.ok) return err(envReadOnly.error.message);
+  const configuredReadOnly = options.readOnly === true || envReadOnly.value;
 
   const auth = createAuthRuntime({
     readEnv: readNodeEnv,
@@ -39,16 +46,28 @@ export const createLiveMcpService = (): Result<McpService, string> => {
     },
   });
 
-  return ok(createMcpService({ gtasks }));
+  const service = createMcpService({
+    gtasks,
+    ...(configuredReadOnly ? { readOnly: true } : {}),
+    getAccessMode: async (): Promise<Result<'read-only' | 'read-write', string>> => {
+      const modeRes = await auth.getAccessMode(configuredReadOnly);
+      if (!modeRes.ok) return err(modeRes.error.message);
+      return ok(modeRes.value);
+    },
+  });
+
+  return ok({ service, readOnly: configuredReadOnly });
 };
 
-export const startStdioServer = async (): Promise<void> => {
-  const serviceRes = createLiveMcpService();
-  if (!serviceRes.ok) {
-    process.stderr.write(`${serviceRes.error}\n`);
+export const startStdioServer = async (options: { readonly readOnly?: boolean } = {}): Promise<void> => {
+  const live = createLiveMcpService(options);
+  if (!live.ok) {
+    process.stderr.write(`${live.error}\n`);
     process.exit(1);
   }
-  const server = createGTasksMcpServer(serviceRes.value);
+  const server = createGTasksMcpServer(live.value.service, {
+    ...(live.value.readOnly ? { readOnly: true } : {}),
+  });
   const transport = new StdioServerTransport();
   await server.connect(transport);
 };
@@ -63,12 +82,12 @@ export const runServerMain = async (argv: readonly string[]): Promise<void> => {
   const mode = parsed.value;
   switch (mode.kind) {
     case 'stdio':
-      await startStdioServer();
+      await startStdioServer({ ...(mode.readOnly === true ? { readOnly: true } : {}) });
       return;
     case 'http': {
-      const serviceRes = createLiveMcpService();
-      if (!serviceRes.ok) {
-        process.stderr.write(`${serviceRes.error}\n`);
+      const live = createLiveMcpService({ ...(mode.readOnly === true ? { readOnly: true } : {}) });
+      if (!live.ok) {
+        process.stderr.write(`${live.error}\n`);
         process.exit(1);
       }
       const warning = nonLoopbackWarning(mode.host);
@@ -78,9 +97,10 @@ export const runServerMain = async (argv: readonly string[]): Promise<void> => {
       const allowedHosts = parseAllowedList(process.env.GTASKS_ALLOWED_HOSTS);
       const allowedOrigins = parseAllowedList(process.env.GTASKS_ALLOWED_ORIGINS);
       const running = await startStreamableHttpServer({
-        service: serviceRes.value,
+        service: live.value.service,
         host: mode.host,
         port: mode.port,
+        ...(live.value.readOnly ? { readOnly: true } : {}),
         ...(allowedHosts.length > 0 ? { allowedHosts } : {}),
         ...(allowedOrigins.length > 0 ? { allowedOrigins } : {}),
       });
