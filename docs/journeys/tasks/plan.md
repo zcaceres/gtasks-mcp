@@ -8,7 +8,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 The designs, flows, tickets and documents behind this journey, from its design session.
 
 - [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): system terminology, D2, D7, D8, D10, D11, D19, D20–D22, I6.
-- [legacy/src/Tasks.ts](../../../legacy/src/Tasks.ts) & `github-archive/` issues `#2`, `#13` and PRs `#21`, `#25`, `#33`, `#36`: partial `patch` updates, `list` scoping, `search` match count bug, `webViewLink`, and due date normalization.
+- Legacy `Tasks.ts` (preserved in git history) & `github-archive/` issues `#2`, `#13` and PRs `#21`, `#25`, `#33`, `#36`: partial `patch` updates, `list` scoping, `search` match count bug, `webViewLink`, and due date normalization.
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest/v1/tasks`): `list` filters (`showCompleted`, `showHidden`, `showDeleted`, `showAssigned`, `dueMin`, `dueMax`, `completedMin`, `completedMax`, `updatedMin`), `insert`/`move` (`parent`, `previous`, `destinationTasklist`), `patch`, `delete`, `clear`, `webViewLink`, `assignmentInfo`, and field limits (`title` ≤ 1,024; `notes` ≤ 8,192).
 
 ## Shape

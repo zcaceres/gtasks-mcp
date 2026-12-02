@@ -1,0 +1,128 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  check:
+    name: Lint, Typecheck, Test, Scenarios & Replay (Bun)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Build distribution bundles
+        run: bun run build
+
+      - name: Run unit, integration, MCP conformance, and scenario tests
+        run: bun test
+
+      - name: Replay DD harness scenarios
+        run: bun run harness run scenarios
+
+      - name: Offline 3-form-factor replay verification
+        run: bun run verify:replay
+
+  node-smoke:
+    name: Node.js ${{ matrix.node-version }} Bundle Smoke Check
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies and build
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: Verify built CLI and MCP stdio server on Node.js
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const assert = require("node:assert/strict");
+            const pkg = require("./package.json");
+
+            // 1. CLI --version matches package.json
+            const ver = execFileSync(process.execPath, ["dist/cli.js", "--version"], { encoding: "utf-8" }).trim();
+            assert.equal(ver, `gtasks ${pkg.version}`);
+
+            // 2. MCP server and CLI fail fast on invalid GTASKS_READ_ONLY (RO-1, D30)
+            for (const entry of [["dist/index.js"], ["dist/cli.js", "auth", "status"]]) {
+              let failed = false;
+              try {
+                execFileSync(process.execPath, entry, {
+                  env: { ...process.env, GTASKS_READ_ONLY: "bad" },
+                  stdio: "pipe",
+                });
+              } catch (err) {
+                failed = true;
+                assert.equal(err.status, 1);
+                assert.match(String(err.stderr), /Invalid GTASKS_READ_ONLY "bad"/);
+              }
+              assert.equal(failed, true);
+            }
+
+            // 3. MCP server 2025-11-25 handshake, 13 tools, resources/templates/list (MC-1..MC-6, D12, D23)
+            const input = [
+              JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ci-smoke", version: "1.0.0" } } }),
+              JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+              JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+              JSON.stringify({ jsonrpc: "2.0", id: 3, method: "resources/templates/list", params: {} }),
+            ].join("\n") + "\n";
+
+            const out = execFileSync(process.execPath, ["dist/index.js"], { input, encoding: "utf-8" });
+            const responses = out.trim().split("\n").map((line) => JSON.parse(line));
+            const init = responses.find((r) => r.id === 1);
+            assert.equal(init.result.protocolVersion, "2025-11-25");
+            assert.equal(init.result.serverInfo.version, pkg.version);
+            assert.ok(init.result.capabilities.tools);
+            assert.ok(init.result.capabilities.resources);
+
+            const listed = responses.find((r) => r.id === 2);
+            assert.equal(listed.result.tools.length, 13);
+            for (const tool of listed.result.tools) {
+              assert.equal(tool.inputSchema.additionalProperties, false);
+              assert.equal(typeof tool.annotations.readOnlyHint, "boolean");
+            }
+
+            const templates = responses.find((r) => r.id === 3);
+            assert.equal(templates.result.resourceTemplates[0].uriTemplate, "gtasks:///lists/{taskListId}/tasks/{taskId}");
+
+            // 4. Read-only mode exposes only the 5 read-only tools (RO-3, D30)
+            const roOut = execFileSync(process.execPath, ["dist/index.js", "--read-only"], { input, encoding: "utf-8" });
+            const roResponses = roOut.trim().split("\n").map((line) => JSON.parse(line));
+            const roListed = roResponses.find((r) => r.id === 2);
+            assert.deepEqual(
+              roListed.result.tools.map((t) => t.name),
+              ["tasklists_list", "tasklists_get", "tasks_list", "tasks_get", "tasks_search"],
+            );
+
+            console.log("Node.js", process.version, "bundle smoke checks passed");
+          '

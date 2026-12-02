@@ -8,7 +8,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 The designs, flows, tickets and documents behind this journey, from its design session.
 
 - [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D7–D12, D17–D25, I3, I4, I6.
-- [legacy/src/index.ts](../../../legacy/src/index.ts) & `github-archive/` PRs/issues (`#23` `nextCursor: null`, `#25`, `#33`, `#36`): legacy 7 tools, `gtasks:///<id>` resource scan, startup `process.exit(1)`.
+- Legacy `index.ts` (preserved in git history) & `github-archive/` PRs/issues (`#23` `nextCursor: null`, `#25`, `#33`, `#36`): legacy 7 tools, `gtasks:///<id>` resource scan, startup `process.exit(1)`.
 - Sibling `~/fetch-mcp`: `@modelcontextprotocol/sdk@^1.32.2` server structure and cross-vendor MCP `2025-11-25` conformance patterns.
 
 ## Shape

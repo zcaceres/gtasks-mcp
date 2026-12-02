@@ -8,7 +8,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 The designs, flows, tickets and documents behind this journey, from its design session.
 
 - [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): system terminology, D5, D6, D11, D12, D13–D17, I2, I3, I6.
-- [legacy/src/Auth.ts](../../../legacy/src/Auth.ts) & [legacy/src/index.ts](../../../legacy/src/index.ts): original OAuth client and file lookup logic.
+- Legacy `Auth.ts` & `index.ts` (preserved in git history): original OAuth client and file lookup logic.
 - `github-archive/` issues `#7`, `#11`, `#18`, `#30` and PRs `#5`, `#12`, `#19`, `#20`, `#22`, `#27`, `#34`, `#35`, `#37`: Windows/URL path resolution bugs, env var overrides, token refresh persistence, and OAuth loopback patterns.
 - Google Tasks API v1 OAuth scope (`https://www.googleapis.com/auth/tasks`) & Google OAuth 2.0 Desktop/Loopback flow (`127.0.0.1:0`, CSRF `state`, PKCE `S256`).
 

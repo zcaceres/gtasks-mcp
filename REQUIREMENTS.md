@@ -21,9 +21,11 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 Where the context came from: briefs, documents, designs, tickets, code, people. Re-read them before deciding
 something they cover.
 
-- [legacy/src/](legacy/src/): original Google Tasks MCP server (`index.ts`, `Tasks.ts`, `Auth.ts`, and existing tests).
-- [legacy/README.md](legacy/README.md) & [legacy/package.json](legacy/package.json): original package metadata (`@modelcontextprotocol/server-gtasks` v0.0.1), setup guide, and tool/resource list.
-- [legacy/Dockerfile](legacy/Dockerfile) & [legacy/smithery.yaml](legacy/smithery.yaml): legacy container and Smithery deployment configs.
+- [README.md](README.md): v2.0.0 overview, OAuth 2.0 setup, 13 MCP tools, O(1) Task Resources, CLI usage, Streamable HTTP, read-only mode, Docker, and environment variables.
+- [package.json](package.json): package metadata (`gtasks-mcp` v2.0.0), binaries (`gtasks-mcp`, `gtasks`), scripts, and minimal runtime dependencies (`@modelcontextprotocol/sdk`, `google-auth-library`, `zod`).
+- [src/](src/): Functional DDD implementation (`shared/`, `auth/`, `tasklists/`, `tasks/`, `mcp/`, `http/`, `cli/`, `app/`, `integrations/`, `index.ts`, `cli.ts`) and slim multi-stage Node 22 [Dockerfile](Dockerfile).
+- [site/](site/) & [.github/workflows/](.github/workflows/): static landing page + `llms.txt` deployed to `gtasks.zach.dev` via GitHub Pages and CI workflow.
+- Legacy v0.0.1 archive (preserved in git history prior to `dd/release-v2`): original `@modelcontextprotocol/server-gtasks` implementation, `smithery.yaml`, and old `Dockerfile`.
 - `github-archive/` (local gitignored snapshot, 2026-09-27) & live GitHub (`zcaceres/gtasks-mcp`, checked 2026-11-30): open issues (`#4`, `#6`, `#7`, `#8`, `#10`, `#11`, `#13`, `#18`, `#30`), open PRs (`#5`, `#12`, `#19`, `#21`, `#23`, `#27`, `#31`, `#33`, `#34`, `#36`), and Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`).
 - `~/fetch-mcp` (`REQUIREMENTS.md`, `AGENTS.md`, `site/`, `.github/workflows/`): sibling project reference for DD architecture, dual CLI + MCP (`stdio` / Streamable HTTP) form factors, cross-vendor MCP conformance, and GitHub Pages landing page (`*.zach.dev`).
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest`, reviewed 2026-11-30): `tasklists` & `tasks` resources, `tasks.move` (`destinationTasklist`/`parent`/`previous`), `tasks.list` filters (`showCompleted`/`showHidden`/`showDeleted`/`showAssigned`/`dueMin`/`dueMax`), `webViewLink`/`assignmentInfo`, field/account limits, and OAuth scopes.
