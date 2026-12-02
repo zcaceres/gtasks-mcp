@@ -1,0 +1,13 @@
+node_modules
+dist
+legacy
+github-archive
+docs
+scenarios
+notes
+site
+.git
+.env*
+.gtasks-server-credentials.json
+gcp-oauth.keys.json
+*.log

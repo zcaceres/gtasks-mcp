@@ -6,6 +6,7 @@ import {
   refreshCredentialsCommand,
   resolveClientConfigCommand,
 } from './auth.ts';
+import { runCliHarnessCommand } from './cli.ts';
 import { clock } from './clock.ts';
 import { env } from './env.ts';
 import { fs } from './fs.ts';
@@ -60,6 +61,7 @@ export const commands: Readonly<Record<string, Command>> = {
   'mcp-read-resource': mcpReadResourceCommand,
   'parse-server-args': parseServerArgsCommand,
   'check-http-request': checkHttpRequestCommand,
+  'run-cli': runCliHarnessCommand,
   clock,
   env,
   fs,

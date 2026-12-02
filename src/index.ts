@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createMcpService } from './app/mcp-service.ts';
+import { validateApiBaseUrl } from './cli/verbs.ts';
 import { nonLoopbackWarning, parseAllowedList } from './http/queries.ts';
 import { parseServerArgs } from './http/verbs.ts';
 import { readNodeEnv } from './integrations/env/node.ts';
@@ -17,7 +18,10 @@ import type { McpService } from './mcp/ports.ts';
 import { redactSecrets } from './shared/redact.ts';
 import { err, ok, type Result } from './shared/types.ts';
 
-export const createLiveMcpService = (): McpService => {
+export const createLiveMcpService = (): Result<McpService, string> => {
+  const baseUrlRes = validateApiBaseUrl(process.env.GTASKS_API_BASE_URL);
+  if (!baseUrlRes.ok) return baseUrlRes;
+
   const auth = createAuthRuntime({
     readEnv: readNodeEnv,
     fs: createNodeFsStore(),
@@ -25,6 +29,7 @@ export const createLiveMcpService = (): McpService => {
   });
 
   const gtasks = createGTasksRestClient({
+    ...(baseUrlRes.value !== undefined ? { baseUrl: baseUrlRes.value } : {}),
     getAccessToken: async (): Promise<Result<string, string>> => {
       const session = await auth.loadActiveSession();
       if (!session.ok) {
@@ -34,12 +39,16 @@ export const createLiveMcpService = (): McpService => {
     },
   });
 
-  return createMcpService({ gtasks });
+  return ok(createMcpService({ gtasks }));
 };
 
 export const startStdioServer = async (): Promise<void> => {
-  const service = createLiveMcpService();
-  const server = createGTasksMcpServer(service);
+  const serviceRes = createLiveMcpService();
+  if (!serviceRes.ok) {
+    process.stderr.write(`${serviceRes.error}\n`);
+    process.exit(1);
+  }
+  const server = createGTasksMcpServer(serviceRes.value);
   const transport = new StdioServerTransport();
   await server.connect(transport);
 };
@@ -57,15 +66,19 @@ export const runServerMain = async (argv: readonly string[]): Promise<void> => {
       await startStdioServer();
       return;
     case 'http': {
+      const serviceRes = createLiveMcpService();
+      if (!serviceRes.ok) {
+        process.stderr.write(`${serviceRes.error}\n`);
+        process.exit(1);
+      }
       const warning = nonLoopbackWarning(mode.host);
       if (warning !== undefined) {
         process.stderr.write(`Warning: ${warning}\n`);
       }
       const allowedHosts = parseAllowedList(process.env.GTASKS_ALLOWED_HOSTS);
       const allowedOrigins = parseAllowedList(process.env.GTASKS_ALLOWED_ORIGINS);
-      const service = createLiveMcpService();
       const running = await startStreamableHttpServer({
-        service,
+        service: serviceRes.value,
         host: mode.host,
         port: mode.port,
         ...(allowedHosts.length > 0 ? { allowedHosts } : {}),

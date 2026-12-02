@@ -34,11 +34,15 @@
     "cli"
   ],
   "scripts": {
+    "build": "bun build src/index.ts src/cli.ts --outdir dist --target node --packages=external",
+    "prepublishOnly": "bun run build",
     "harness": "bun run cli/main.ts",
     "test": "bun test src cli",
     "typecheck": "tsc --noEmit",
     "lint": "biome ci .",
-    "lint:fix": "biome check --write ."
+    "lint:fix": "biome check --write .",
+    "verify:replay": "bun run build && bun run src/integrations/verify/runner.ts --replay",
+    "verify:live": "bun run build && bun run src/integrations/verify/runner.ts --live"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

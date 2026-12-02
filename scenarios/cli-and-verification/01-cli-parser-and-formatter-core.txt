@@ -1,0 +1,75 @@
+# CLI & Verification Slice 01: CLI Parser & Runner Core (CV-1, CV-2, CV-3)
+
+# Version and help output (CV-1, D29)
+> run-cli --version
+[exit 0]
+gtasks 2.0.0
+
+> run-cli unknown-cmd
+[exit 1]
+Unknown command: unknown-cmd
+
+# Auth status in text and --json without leaking secrets (CV-2, D13, D29, I6)
+> run-cli auth status --json
+[exit 0]
+{
+  "configured": false,
+  "configError": "OAuth client keys file not found at /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (set GTASKS_OAUTH_KEYS_PATH or GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET)",
+  "authenticated": false,
+  "credentialsPath": "/home/user/.config/gtasks-mcp/credentials.json"
+}
+
+# Lists CRUD in text & --json plus @default delete refusal (CV-2, D8, D10, D29, I4)
+> run-cli lists list
+[exit 0]
+Found 3 task lists:
+- My Tasks (id: list_default)
+- Work (id: list_work)
+- Groceries (id: list_groceries)
+
+> run-cli lists create Reading --json
+[exit 0]
+{
+  "id": "list_4",
+  "title": "Reading",
+  "updated": "2026-01-05T09:00:00.000Z"
+}
+
+> run-cli lists delete @default
+[exit 1]
+Cannot delete the @default task list
+
+# Tasks commands in text & --json plus secret redaction on upstream errors (CV-3, D7, D10, D20, D21, D29, I6)
+> run-cli tasks list
+[exit 0]
+Found 2 tasks:
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, parent: task_1)
+
+> run-cli tasks create Ship-CLI --due 2026-04-01 --notes Fast-build --json
+[exit 0]
+{
+  "id": "task_5",
+  "taskListId": "list_default",
+  "title": "Ship-CLI",
+  "status": "needsAction",
+  "position": "00000000000000000005",
+  "updated": "2026-01-05T09:00:00.000Z",
+  "notes": "Fast-build",
+  "due": "2026-04-01T00:00:00.000Z",
+  "webViewLink": "https://tasks.google.com/task/task_5"
+}
+
+> run-cli tasks search milk --all-lists
+[exit 0]
+Found 3 matching tasks for "milk":
+- [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
+- [ ] Ship v2 release (id: task_w1, list: list_work, due: 2026-01-15)
+- [ ] Oat milk (id: task_g1, list: list_groceries)
+
+> gtasks fail-next 500 cli-err Bearer ya29.cli-secret-tok
+next gtasks call will fail: 500
+
+> run-cli tasks list
+[exit 1]
+Google Tasks API error: cli-err Bearer [REDACTED]

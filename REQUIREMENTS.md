@@ -13,6 +13,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 - **Tasks:** an Agent or CLI User lists, retrieves, searches, creates, updates, moves, deletes, and clears Google Tasks with safe defaults, calendar due dates, and 1-level subtasks ([acceptance criteria](docs/journeys/tasks/acceptance-criteria.md)).
 - **MCP Interface:** an Agent connects over MCP `stdio` (`2025-11-25`), discovers and invokes all 13 tools and Task Resources with lazy auth and cross-vendor schema conformance ([acceptance criteria](docs/journeys/mcp-interface/acceptance-criteria.md)).
 - **Streamable HTTP:** an Operator starts `gtasks-mcp --http` on `POST /mcp` and an Agent invokes tools and Task Resources statelessly under DNS-rebinding `Host`/`Origin` guards ([acceptance criteria](docs/journeys/streamable-http/acceptance-criteria.md)).
+- **CLI & Verification:** a CLI User runs `gtasks auth|lists|tasks` with clean text or `--json`, and an Operator builds `dist/` + slim Node 22 `Dockerfile` and verifies all three Form Factors offline and on demand ([acceptance criteria](docs/journeys/cli-and-verification/acceptance-criteria.md)).
 
 ## Sources
 
@@ -71,7 +72,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 | Google Tasks API v1 | Direct REST v1 calls over native `fetch` (`tasklists` `list`/`get`/`insert`/`patch`/`delete` and `tasks` `list`/`get`/`insert`/`patch`/`move`/`delete`/`clear`); enforces title ≤ 1,024 chars, notes ≤ 8,192 chars, 1-level subtask nesting, date-only `due`, non-deletable `@default`, and read-only restrictions on externally assigned tasks | D2, D7, D8, D11 |
 | Google OAuth 2.0 | Loopback authorization code exchange and token refresh via `google-auth-library` for `https://www.googleapis.com/auth/tasks` scope | D2, D6, D11, D17 |
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
-| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`) | D5, D6, D17, D26 |
+| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D5, D6, D17, D26, D28 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
 | Clock | Token expiry checks and request timeouts | D6 |
 
@@ -99,7 +100,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - **Security & Secret Hygiene:** OAuth Credentials are stored with `0600` permissions, secrets (`clientSecret`, `accessToken`, `refreshToken`, bearer tokens) are always redacted from errors/logs/outputs, and Streamable HTTP validates `Host` and `Origin` headers (`403` on mismatch) to prevent localhost DNS rebinding (D6, D12, I2, I5, I6).
 - **Dependency Minimalism & Vulnerability Posture:** Uses `google-auth-library` + a lightweight typed Google Tasks API v1 REST client over native `fetch` (replacing `googleapis` and `@google-cloud/local-auth`) and upgrades `@modelcontextprotocol/sdk` to latest stable, clearing open Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`) (D4, D11).
 - **Cross-Vendor MCP Conformance:** Conforms to MCP `2025-11-25` across Anthropic (Claude), Google (Gemini), and OpenAI clients with strict `additionalProperties: false` tool schemas, accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, stateless Streamable HTTP on `POST /mcp`, and clean `stdio` `stdout` JSON-RPC hygiene (D1, D12, I3, I5).
-- **Runtime, Toolchain & Distribution:** Built and tested with Bun (`bun test`, `bun build --target node`, committed `bun.lock`, `tsc --noEmit`, Biome, DD harness), emitting Node.js `>= 22` LTS and Bun compatible `dist/` bundles for `gtasks-mcp` v2.0.0, plus a static landing page and `llms.txt` in `site/` deployed to `gtasks.zach.dev` without adding runtime dependencies or assets to the npm package (D3, D4, U3).
+- **Runtime, Toolchain & Distribution:** Built and tested with Bun (`bun test`, `bun build --target node`, committed `bun.lock`, `tsc --noEmit`, Biome, DD harness), emitting Node.js `>= 22` LTS and Bun compatible `dist/` bundles for `gtasks-mcp` v2.0.0 plus a slim multi-stage Node 22 `Dockerfile`, and a static landing page and `llms.txt` in `site/` deployed to `gtasks.zach.dev` without adding runtime dependencies or assets to the npm package (D3, D4, D27).
 
 ## Invariants
 
@@ -232,11 +233,21 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-01):** `gtasks-mcp` defaults to `stdio` and enables MCP `2025-11-25` Streamable HTTP with `--http [--host <addr>] [--port <1..65535>]` (defaulting to `127.0.0.1:3000`; `--host` and `--port` require `--http`; unknown flags fail fast). HTTP serves `POST /mcp` exclusively with stateless per-request `StreamableHTTPServerTransport` and `enableJsonResponse: true` (unknown paths including `/sse` return `404`; non-`POST` methods on `/mcp` return `405` with `Allow: POST`). When bound to loopback (`127.0.0.1`, `localhost`, `::1`), `Host` must be a loopback host on the exact bound port and any present `Origin` must be a loopback `http:`/`https:` origin (`403` otherwise; I5). When bound to a non-loopback host, startup warns on `stderr` to run behind an authenticating reverse proxy, `Host` must match `GTASKS_ALLOWED_HOSTS` (or the explicit non-wildcard bound host + port, or any syntactically valid `Host` when bound to `0.0.0.0`/`::` without `GTASKS_ALLOWED_HOSTS`), and any present `Origin` is rejected (`403`) unless listed in `GTASKS_ALLOWED_ORIGINS` (or matching an explicit non-wildcard bound host).
 
+### D27. Slim multi-stage Node 22 `Dockerfile` and removal of `smithery.yaml`
+
+- **Decided (2026-12-01):** Ship a clean slim multi-stage `Dockerfile` (building `dist/` with Bun and running `node dist/index.js` on `node:22-slim` as a non-root user, supporting `stdio` by default or `--http --host 0.0.0.0`) for container/Glama users (`#6`, `#8`), and drop legacy `smithery.yaml`. Resolves U3.
+
+### D28. Offline multi-form-factor replay and on-demand isolated live verification
+
+- **Decided (2026-12-01):** Multi-form-factor verification runs in two modes: (1) `bun run verify:replay` builds `dist/index.js` and `dist/cli.js`, starts a local deterministic `127.0.0.1:0` Google Tasks API v1 mock server, and verifies all three Form Factors (`cli`, `mcp-stdio`, `mcp-http`) against unmodified built `dist/` binaries (routing via `GTASKS_API_BASE_URL`, restricted to `https:` or loopback `http://127.0.0.1` / `http://localhost`); (2) `bun run verify:live` runs on demand (never in default `bun test` or CI) against a real authenticated Google account by creating a dedicated temporary task list (`gtasks-mcp-verify-<timestamp>`), verifying CRUD/search/move/clear/resources across all three Form Factors, and deleting the temporary list in `finally`.
+
+### D29. Local `gtasks` CLI command tree and output contract
+
+- **Decided (2026-12-01):** The `gtasks` binary exposes `auth` (`login [--no-browser]`, `status`, `logout`), `lists` (`list`, `get`, `create`, `update`, `delete`), `tasks` (`list`, `get`, `search`, `create`, `update`, `move`, `delete`, `clear`), `--help`, and `--version`. Every operational command supports `--json` for machine-readable JSON on `stdout` (defaulting to clean structured text per D10), rejects unknown commands/flags fast, and writes redacted errors to `stderr` with exit code `1` (I6).
+
 ## Undecided Questions
 
-| # | Question | Meanwhile |
-|---|---|---|
-| U3 | (`cli-and-verification` / release) Should we ship an updated `Dockerfile` for container/Glama users (`#6`, `#8`) or drop Docker/Smithery configs entirely in favor of `npx` / global npm install? | Drop broken legacy `Dockerfile`/`smithery.yaml` unless explicitly requested. |
+*(None — all open questions have been resolved.)*
 
 ### Resolved questions
 
@@ -246,3 +257,4 @@ Pointers only, so an old reference to a U# still leads somewhere. The decision s
 |---|---|
 | U1 | D20 |
 | U2 | D13 |
+| U3 | D27 |
