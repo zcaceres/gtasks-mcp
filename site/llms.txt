@@ -32,7 +32,7 @@ Credentials are stored with `0600` permissions in `~/.config/gtasks-mcp/credenti
   "mcpServers": {
     "gtasks": {
       "command": "npx",
-      "args": ["-y", "-p", "gtasks", "gtasks-mcp"]
+      "args": ["-y", "gtasks", "mcp"]
     }
   }
 }
@@ -41,7 +41,7 @@ Credentials are stored with `0600` permissions in `~/.config/gtasks-mcp/credenti
 ### 3. MCP Server (Streamable HTTP — `2025-11-25`)
 
 ```bash
-npx -y -p gtasks gtasks-mcp --http --host 127.0.0.1 --port 3000
+npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 ```
 
 - Endpoint: `POST /mcp` (stateless per-request handling; defaults to `127.0.0.1:3000`).
@@ -116,7 +116,7 @@ Activated by `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`false`/`0`, str
 
 ## Breaking Changes in v2.0.0
 
-- Published on npm as `gtasks` (`gtasks` CLI + `gtasks-mcp` MCP binaries); runtime floor bumped to Node.js `>= 22` LTS or Bun.
+- Published on npm as `gtasks` (`gtasks` CLI with `gtasks mcp` alias + `gtasks-mcp` standalone binary); runtime floor bumped to Node.js `>= 22` LTS or Bun.
 - 13 namespaced tools (`tasklists_*`, `tasks_*`) replace legacy `list`/`search`/`create`/`update`/`delete`/`clear`; unused `uri` removed from updates.
 - `tasks_list` and `tasks_search` default to `@default`, hide completed tasks (`includeCompleted: false`), and default to `maxResults: 20`.
 - Resource URIs changed to `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template and O(1) reads.

@@ -164,7 +164,7 @@ for an undecided rule and will change with it.
 
 ### D8. Terminology-aligned v2 tool names, CLI binaries, and legacy quirk removal
 
-- **Decided (2026-11-30):** Ship two binaries — `gtasks` (local CLI with `auth`, `lists`, `tasks` subcommands) and `gtasks-mcp` (MCP server for `stdio` and `--http`) — and 13 Terminology-aligned MCP tools: `tasklists_list`, `tasklists_get`, `tasklists_create`, `tasklists_update`, `tasklists_delete`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_create`, `tasks_update`, `tasks_move`, `tasks_delete`, `tasks_clear`. Drop the unused legacy `uri` parameter from `tasks_update`, allow explicit clearing of optional fields (`notes`, `due`), fix `tasks_search` match count reporting (`#33`), and surface `webViewLink` (`#36`) and `assignmentInfo`.
+- **Decided (2026-12-03):** Ship two binaries — `gtasks` (local CLI with `auth`, `lists`, `tasks`, and `mcp` subcommands, where `gtasks mcp` aliases `gtasks-mcp` so `npx -y gtasks mcp` works directly) and `gtasks-mcp` (MCP server for `stdio` and `--http`) — and 13 Terminology-aligned MCP tools: `tasklists_list`, `tasklists_get`, `tasklists_create`, `tasklists_update`, `tasklists_delete`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_create`, `tasks_update`, `tasks_move`, `tasks_delete`, `tasks_clear`. Drop the unused legacy `uri` parameter from `tasks_update`, allow explicit clearing of optional fields (`notes`, `due`), fix `tasks_search` match count reporting (`#33`), and surface `webViewLink` (`#36`) and `assignmentInfo`.
 
 ### D9. MCP Resource URIs, Resource Template, and composite cursor pagination
 
@@ -246,7 +246,7 @@ for an undecided rule and will change with it.
 
 ### D29. Local `gtasks` CLI command tree and output contract
 
-- **Decided (2026-12-02):** The `gtasks` binary exposes `auth` (`login [--no-browser] [--read-only]`, `status [--read-only]`, `logout`), `lists` (`list`, `get`, `create`, `update`, `delete`), `tasks` (`list`, `get`, `search`, `create`, `update`, `move`, `delete`, `clear`), `--help`, and `--version`. Every operational command supports `--json` for machine-readable JSON on `stdout` (defaulting to clean structured text per D10), rejects unknown commands/flags fast, and writes redacted errors to `stderr` with exit code `1` (I6).
+- **Decided (2026-12-03):** The `gtasks` binary exposes `mcp [--http [--host <addr>] [--port <n>]] [--read-only]` (aliasing `gtasks-mcp` per D8/D26/D30), `auth` (`login [--no-browser] [--read-only]`, `status [--read-only]`, `logout`), `lists` (`list`, `get`, `create`, `update`, `delete`), `tasks` (`list`, `get`, `search`, `create`, `update`, `move`, `delete`, `clear`), `--help`, and `--version`. Every operational command supports `--json` for machine-readable JSON on `stdout` (defaulting to clean structured text per D10), rejects unknown commands/flags fast, and writes redacted errors to `stderr` with exit code `1` (I6).
 
 ### D30. Read-only Access Mode, `tasks.readonly` scope, and defense-in-depth mutation guards
 

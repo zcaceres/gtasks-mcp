@@ -19,7 +19,7 @@
 - **Cross-vendor MCP `2025-11-25` conformance:** strict `additionalProperties: false`, flat JSON Schemas, accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, lazy auth on tool/resource calls, and O(1) Task Resources (`gtasks:///lists/<taskListId>/tasks/<taskId>`).
 
 ### Breaking Changes
-- **Package & binary names:** npm package is now `gtasks` (replacing legacy `@modelcontextprotocol/server-gtasks`), shipping two binaries: `gtasks` (CLI) and `gtasks-mcp` (MCP server).
+- **Package & binary names:** npm package is now `gtasks` (replacing legacy `@modelcontextprotocol/server-gtasks`), shipping `gtasks` (CLI, with `gtasks mcp` aliasing the MCP server) and `gtasks-mcp` (standalone MCP binary).
 - **Aligned MCP tool names:** legacy `list`, `search`, `create`, `update`, `delete`, `clear` are replaced by 13 namespaced tools (`tasklists_*` and `tasks_*`). The unused legacy `uri` parameter on task updates is removed.
 - **Scoped `tasks_list` & `tasks_search` defaults:** both now default to the `@default` task list, hide completed tasks by default (`includeCompleted: false`), and cap pages at `maxResults: 20` (pass `allLists: true` to scan every list).
 - **MCP Resource URIs:** changed from `gtasks:///<taskId>` to `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}` for O(1) reads, and `resources/list` omits `nextCursor` on the final page (never returning `null`).
@@ -73,7 +73,7 @@ Add to your MCP client configuration (Claude Code, Claude Desktop, Gemini CLI, C
   "mcpServers": {
     "gtasks": {
       "command": "npx",
-      "args": ["-y", "-p", "gtasks", "gtasks-mcp"]
+      "args": ["-y", "gtasks", "mcp"]
     }
   }
 }
@@ -82,7 +82,7 @@ Add to your MCP client configuration (Claude Code, Claude Desktop, Gemini CLI, C
 Or with Claude Code:
 
 ```bash
-claude mcp add gtasks -- npx -y -p gtasks gtasks-mcp
+claude mcp add gtasks -- npx -y gtasks mcp
 ```
 
 ### As a Streamable HTTP MCP server (`2025-11-25`)
@@ -90,7 +90,7 @@ claude mcp add gtasks -- npx -y -p gtasks gtasks-mcp
 Start the stateless Streamable HTTP server (defaults to `127.0.0.1:3000` on `POST /mcp`):
 
 ```bash
-npx -y -p gtasks gtasks-mcp --http --host 127.0.0.1 --port 3000
+npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 ```
 
 | Flag | Default | Description |
@@ -187,6 +187,7 @@ gtasks <command> [subcommand] [options]
 
 | Command | Description |
 |---------|-------------|
+| `mcp [--http [--host <addr>] [--port <n>]] [--read-only]` | Start the MCP server (`stdio` or Streamable HTTP; alias for `gtasks-mcp`) |
 | `auth login [--no-browser] [--read-only] [--json]` | Run loopback OAuth 2.0 login and persist `0600` credentials |
 | `auth status [--read-only] [--json]` | Show OAuth config, effective Access Mode, and token expiry status |
 | `auth logout [--json]` | Best-effort revoke token and remove local credentials |

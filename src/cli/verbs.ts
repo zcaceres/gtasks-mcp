@@ -26,6 +26,10 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
   const sub = argv[1];
   const rest = argv.slice(2);
 
+  if (first === 'mcp' && (sub === '--help' || sub === '-h')) {
+    return ok({ kind: 'help' });
+  }
+
   if (first === 'auth') {
     if (sub === '--help' || sub === '-h' || sub === undefined) return ok({ kind: 'help' });
     if (sub === 'login') {

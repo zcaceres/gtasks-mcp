@@ -3,6 +3,7 @@ import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCliCommand } from './app/cli-runner.ts';
+import { runServerMain } from './app/mcp-server.ts';
 import { validateApiBaseUrl } from './cli/verbs.ts';
 import { readNodeEnv } from './integrations/env/node.ts';
 import { createNodeFsStore } from './integrations/fs/store.ts';
@@ -13,6 +14,11 @@ import { redactSecrets } from './shared/redact.ts';
 import { err, ok, type Result } from './shared/types.ts';
 
 export const runCliMain = async (argv: readonly string[]): Promise<number> => {
+  if (argv[0] === 'mcp' && argv[1] !== '--help' && argv[1] !== '-h') {
+    await runServerMain(argv.slice(1));
+    return 0;
+  }
+
   const baseUrlRes = validateApiBaseUrl(process.env.GTASKS_API_BASE_URL);
   if (!baseUrlRes.ok) {
     process.stderr.write(`${baseUrlRes.error}\n`);

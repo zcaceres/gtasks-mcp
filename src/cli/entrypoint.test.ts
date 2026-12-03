@@ -74,4 +74,66 @@ describe('gtasks CLI entrypoint & built dist/ artifacts (CV-2, CV-3, CV-4, D3, D
       expect(nodeCheck.stdout.trim()).toBe('gtasks 2.0.0');
     }
   });
+
+  it('supports `gtasks mcp` as an alias for `gtasks-mcp` across stdio, --read-only, --help, and flag validation (D8, D29, D30, I3)', () => {
+    const help = spawnSync(process.execPath, ['run', 'src/cli.ts', 'mcp', '--help'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
+    expect(help.status).toBe(0);
+    expect(help.stdout).toContain('mcp [--http');
+
+    const badFlags = spawnSync(process.execPath, ['run', 'src/cli.ts', 'mcp', '--port', '3000'], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+    });
+    expect(badFlags.status).toBe(1);
+    expect(badFlags.stdout).toBe('');
+    expect(badFlags.stderr.trim()).toBe('--port requires --http');
+
+    const rpcInput = `${[
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'cli-mcp-alias-test', version: '1.0.0' },
+        },
+      }),
+      JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }),
+      JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+    ].join('\n')}\n`;
+
+    const stdioRes = spawnSync(process.execPath, ['run', 'src/cli.ts', 'mcp'], {
+      cwd: process.cwd(),
+      input: rpcInput,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    expect(stdioRes.status).toBe(0);
+    const messages = stdioRes.stdout
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const toolsMsg = messages.find((m) => m.id === 2);
+    expect(toolsMsg?.result?.tools?.length).toBe(13);
+
+    const roRes = spawnSync(process.execPath, ['run', 'src/cli.ts', 'mcp', '--read-only'], {
+      cwd: process.cwd(),
+      input: rpcInput,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
+    expect(roRes.status).toBe(0);
+    const roMessages = roRes.stdout
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line));
+    const roToolsMsg = roMessages.find((m) => m.id === 2);
+    expect(roToolsMsg?.result?.tools?.length).toBe(5);
+  });
 });

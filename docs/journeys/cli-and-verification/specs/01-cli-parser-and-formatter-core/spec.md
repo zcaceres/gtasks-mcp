@@ -27,7 +27,7 @@ runner (Slice 03).
 
 | Function | Rule | Error |
 |---|---|---|
-| `parseCliArgs(argv)` | Parses `auth {login,status,logout}`, `lists {list,get,create,update,delete}`, `tasks {list,get,search,create,update,move,delete,clear}`, `--help`/`-h`, `--version`/`-v`, `--json`, and `--read-only` (on `auth login`, `auth status`, `lists`, and `tasks`); fails fast on unknown commands/flags or missing required args (D8, D13, D29, D30) | `Unknown command: <cmd>` / `Unknown flag: <flag>` / `Flag <flag> requires a value` / `Missing required argument: <name>` / `Unexpected argument: <arg>` / `Invalid integer for <flag>: <val>` / `Invalid status "<val>": expected needsAction or completed` |
+| `parseCliArgs(argv)` | Parses `auth {login,status,logout}`, `lists {list,get,create,update,delete}`, `tasks {list,get,search,create,update,move,delete,clear}`, `mcp --help/-h`, `--help`/`-h`, `--version`/`-v`, `--json`, and `--read-only` (on `auth login`, `auth status`, `lists`, and `tasks`); fails fast on unknown commands/flags or missing required args (D8, D13, D29, D30) | `Unknown command: <cmd>` / `Unknown flag: <flag>` / `Flag <flag> requires a value` / `Missing required argument: <name>` / `Unexpected argument: <arg>` / `Invalid integer for <flag>: <val>` / `Invalid status "<val>": expected needsAction or completed` |
 | `validateApiBaseUrl(raw)` | Allows `undefined` (default Google API), any `https:` URL, or loopback `http://127.0.0.1[:port]` / `http://localhost[:port]` for offline replay; refuses non-loopback `http:` or malformed URLs (D28, I6) | `Invalid GTASKS_API_BASE_URL "<raw>": must be https:// or loopback http://127.0.0.1` |
 
 ## Queries (`src/cli/queries.ts`)

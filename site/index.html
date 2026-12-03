@@ -276,14 +276,14 @@ npx gtasks auth login --read-only</code></pre>
   "mcpServers": {
     "gtasks": {
       "command": "npx",
-      "args": ["-y", "-p", "gtasks", "gtasks-mcp"]
+      "args": ["-y", "gtasks", "mcp"]
     }
   }
 }</code></pre>
               </div>
               <div class="terminal-panel" data-tab-panel="http">
                 <pre><code># Start stateless MCP 2025-11-25 Streamable HTTP on http://127.0.0.1:3000/mcp
-npx -y -p gtasks gtasks-mcp --http --host 127.0.0.1 --port 3000</code></pre>
+npx -y gtasks mcp --http --host 127.0.0.1 --port 3000</code></pre>
               </div>
               <div class="terminal-panel" data-tab-panel="cli">
                 <pre><code># Install globally or run via npx
@@ -362,14 +362,14 @@ gtasks tasks list --all-lists --json</code></pre>
             <div class="terminal-body">
               <div class="terminal-panel is-active" data-tab-panel="claude">
                 <pre><code># Register Google Tasks MCP in Claude Code
-claude mcp add gtasks -- npx -y -p gtasks gtasks-mcp</code></pre>
+claude mcp add gtasks -- npx -y gtasks mcp</code></pre>
               </div>
               <div class="terminal-panel" data-tab-panel="ro-config">
                 <pre><code>{
   "mcpServers": {
     "gtasks-readonly": {
       "command": "npx",
-      "args": ["-y", "-p", "gtasks", "gtasks-mcp", "--read-only"],
+      "args": ["-y", "gtasks", "mcp", "--read-only"],
       "env": {
         "GTASKS_READ_ONLY": "true"
       }
@@ -379,7 +379,7 @@ claude mcp add gtasks -- npx -y -p gtasks gtasks-mcp</code></pre>
               </div>
               <div class="terminal-panel" data-tab-panel="inspector">
                 <pre><code># Terminal 1 — launch Streamable HTTP server
-npx -y -p gtasks gtasks-mcp --http --port 3000
+npx -y gtasks mcp --http --port 3000
 
 # Terminal 2 — connect with MCP Inspector
 npx @modelcontextprotocol/inspector --url http://127.0.0.1:3000/mcp</code></pre>
@@ -759,7 +759,7 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
           <div class="spec-list">
             <div class="spec-row">
               <span class="spec-key">Package &amp; Binaries</span>
-              <span class="spec-desc">Published on npm as <code>gtasks</code> shipping <code>gtasks</code> (CLI) and <code>gtasks-mcp</code> (MCP).</span>
+              <span class="spec-desc">Published on npm as <code>gtasks</code> shipping <code>gtasks</code> (CLI + <code>gtasks mcp</code> alias) and <code>gtasks-mcp</code> (MCP).</span>
               <span class="spec-tag">renamed</span>
             </div>
             <div class="spec-row">
