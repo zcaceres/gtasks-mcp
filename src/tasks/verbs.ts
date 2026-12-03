@@ -6,6 +6,7 @@ import {
   DEFAULT_TASKS_LIST_ID,
   DEFAULT_TASKS_MAX_RESULTS,
   type DeleteTaskRequest,
+  type DueDate,
   type GetTaskRequest,
   type ListTasksRequest,
   MAX_TASK_NOTES_LENGTH,
@@ -33,7 +34,7 @@ const isValidTime = (hour: number, minute: number, second: number): boolean =>
   hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59 && second >= 0 && second <= 59;
 
 /** Parses calendar Due Date (YYYY-MM-DD or ISO 8601 prefix) without local-timezone drift (D10). */
-export const parseDueDate = (raw: string): Result<string, TaskError> => {
+export const parseDueDate = (raw: string): Result<DueDate, TaskError> => {
   const trimmed = raw.trim();
   const match = ISO_DATE_PREFIX_RE.exec(trimmed);
   if (!match) {

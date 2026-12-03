@@ -17,7 +17,7 @@ Add the pure domain verbs for headless credential loading and proactive token re
 
 ## Scope
 
-**In:** `decideCredentialAction`, `mergeRefreshedCredentials`, `mapRefreshError` in `src/auth/verbs.ts`,
+**In:** `planCredentialRefresh`, `mergeRefreshedCredentials`, `mapRefreshError` in `src/auth/verbs.ts`,
 `CredentialAction` in `src/auth/nouns.ts`, `refresh-credentials` command in `cli/commands/auth.ts`, unit tests, and
 Slice 03 scenario.
 
@@ -39,7 +39,7 @@ Slice 03 scenario.
 
 | Function | Rule | Error |
 |---|---|---|
-| `decideCredentialAction(creds, now)` | Uses existing `accessToken` when present and `expiryDate - now > 60_000ms`; refreshes when missing `accessToken` or within `60s` of expiry (D15); never opens a browser (I3) | `Not authenticated: OAuth credentials not found. Run \`gtasks auth login\` first.` / `OAuth access token is expired and no refresh token is available. Run \`gtasks auth login\` to re-authenticate.` |
+| `planCredentialRefresh(creds, now)` | Uses existing `accessToken` when present and `expiryDate - now > 60_000ms`; refreshes when missing `accessToken` or within `60s` of expiry (D15); never opens a browser (I3) | `Not authenticated: OAuth credentials not found. Run \`gtasks auth login\` first.` / `OAuth access token is expired and no refresh token is available. Run \`gtasks auth login\` to re-authenticate.` |
 | `mergeRefreshedCredentials(existing, refreshed)` | Validates non-empty `accessToken`; preserves `existing.refreshToken` when omitted by Google and adopts rotated `refreshToken` when provided; preserves `scope` and `tokenType` (D15, I2) | `OAuth token refresh returned no access token` |
 | `mapRefreshError(failure, secrets?)` | Maps `invalid_grant` to actionable re-auth message (caller preserves file; D15) and redacts secrets from all other errors (I6) | `OAuth refresh token expired or revoked (invalid_grant). Run \`gtasks auth login\` to re-authenticate.` / `Failed to refresh OAuth token: <redacted>` |
 
@@ -47,7 +47,7 @@ Slice 03 scenario.
 
 | Command | Kind | What it does |
 |---|---|---|
-| `refresh-credentials` | domain | Loads config & credentials headlessly, calls `decideCredentialAction`, refreshes + merges + saves `0600` when needed, prints secret-free summary including `browserOpens` |
+| `refresh-credentials` | domain | Loads config & credentials headlessly, calls `planCredentialRefresh`, refreshes + merges + saves `0600` when needed, prints secret-free summary including `browserOpens` |
 | `oauth omit-refresh-next` / `oauth rotate-refresh-next <token>` / `oauth fail-refresh <invalid_grant\|network> [reason...]` | world | Controls how the mocked Google OAuth 2.0 refresh endpoint responds |
 | `fs fail-next-write <reason...>` | world | Simulates a filesystem write error on the next `writeFile` call |
 

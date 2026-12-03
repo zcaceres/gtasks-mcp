@@ -14,8 +14,6 @@ import {
   TASKS_RW_SCOPE,
 } from './nouns.ts';
 
-export { redactSecrets };
-
 const CONFIG_DIR_NAME = 'gtasks-mcp';
 const DEFAULT_KEYS_FILENAME = 'gcp-oauth.keys.json';
 const DEFAULT_CREDENTIALS_FILENAME = 'credentials.json';
@@ -375,8 +373,8 @@ export const selectRevocationToken = (creds: OAuthCredentials | undefined): stri
 
 export const REFRESH_BUFFER_MS = 60_000;
 
-/** Decides whether stored OAuthCredentials can be used as-is or need proactive refresh (D15, I3). */
-export const decideCredentialAction = (
+/** Evaluates whether stored OAuthCredentials can be used as-is or need proactive refresh (D15, I3). */
+export const planCredentialRefresh = (
   creds: OAuthCredentials | undefined,
   now: Date,
 ): Result<CredentialAction, AuthError> => {

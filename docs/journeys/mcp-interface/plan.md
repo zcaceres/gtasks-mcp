@@ -25,7 +25,7 @@ the `stdio` entrypoint with lazy `AuthRuntime` (`D23`, `I3`).
 
 | Context | Nouns | Verbs (`verbs.ts`) | Queries (`queries.ts`) | Harness commands |
 |---|---|---|---|---|
-| `src/mcp/` | `TaskResourceUri`, `ResourceCursor`, `McpToolName`, `McpToolDefinition`, `McpToolAnnotations`, `McpToolResult`, `McpResourceItem`, `McpResourcePage`, `McpError` | `parseTaskResourceUri`, `decodeResourceCursor`, `parseMcpToolCall` | `listMcpTools`, `getMcpResourceTemplate`, `formatTaskResourceUri`, `encodeResourceCursor` | `mcp-list-tools`, `mcp-call-tool`, `mcp-list-resources`, `mcp-read-resource` |
+| `src/mcp/` | `TaskResourceUri`, `TaskResourceTemplate`, `ResourceCursor`, `McpToolName`, `McpToolDefinition`, `McpToolAnnotations`, `McpToolResult`, `TaskResourceItem`, `TaskResourcePage`, `TaskResourceContent`, `McpError` | `parseTaskResourceUri`, `decodeResourceCursor`, `parseMcpToolCall` | `listMcpTools`, `taskResourceTemplate`, `formatTaskResourceUri`, `encodeResourceCursor` | `list-mcp-tools`, `mcp-call-tool`, `list-task-resources`, `read-task-resource` |
 
 *(App-level composition in `src/app/mcp-service.ts` links `src/mcp/`, `src/tasklists/`, and `src/tasks/` without bounded contexts importing each other.)*
 
@@ -40,7 +40,7 @@ the `stdio` entrypoint with lazy `AuthRuntime` (`D23`, `I3`).
 
 ### Done
 
-1. **01 — MCP Tools & Resources Core (Tracer Bullet).** Pure `src/mcp/{nouns,queries,verbs,ports}.ts`, app-level `src/app/mcp-service.ts` linking `src/mcp/`, `src/tasklists/`, and `src/tasks/`, harness commands (`mcp-list-tools`, `mcp-call-tool`, `mcp-list-resources`, `mcp-read-resource`), unit tests, and Slice 01 scenario. Covers MC-1 (catalog/template), MC-2, MC-3, MC-4, MC-5.
+1. **01 — MCP Tools & Resources Core (Tracer Bullet).** Pure `src/mcp/{nouns,queries,verbs,ports}.ts`, app-level `src/app/mcp-service.ts` linking `src/mcp/`, `src/tasklists/`, and `src/tasks/`, harness commands (`list-mcp-tools`, `mcp-call-tool`, `list-task-resources`, `read-task-resource`), unit tests, and Slice 01 scenario. Covers MC-1 (catalog/template), MC-2, MC-3, MC-4, MC-5.
    ([spec](specs/01-mcp-tools-and-resources-core/spec.md), `scenarios/mcp-interface/01-mcp-tools-and-resources-core.txt`)
 2. **02 — MCP SDK Server & `stdio` Entrypoint (`gtasks-mcp`).** Installed `@modelcontextprotocol/sdk@^1.32.2`, implemented reusable `createGTasksMcpServer()` in `src/integrations/mcp/server.ts` and `stdio` entrypoint `src/index.ts` with lazy `AuthRuntime` (`D23`, `I3`), plus SDK in-memory and real `stdio` subprocess integration tests. Covers MC-1, MC-2, MC-3, MC-4, MC-5 (over real MCP protocol).
    ([spec](specs/02-mcp-sdk-server-and-stdio/spec.md))

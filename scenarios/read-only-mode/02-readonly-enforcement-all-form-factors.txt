@@ -1,7 +1,7 @@
 # Read-Only Mode Slice 02: Defense-in-Depth Enforcement Across MCP & CLI (RO-3, RO-4, I1)
 
 # MCP tools/list advertises only the 5 read-only tools in --read-only mode (RO-3, D30)
-> mcp-list-tools --read-only
+> list-mcp-tools --read-only
 tasklists_list [ro=true dest=false idem=true open=true]
 tasklists_get [ro=true dest=false idem=true open=true]
 tasks_list [ro=true dest=false idem=true open=true]
@@ -33,7 +33,7 @@ Found 2 tasks:
 - [ ] Buy milk (id: task_1, due: 2026-01-10)
 - [ ] Check pantry (id: task_3, parent: task_1)
 
-> mcp-read-resource gtasks:///lists/list_work/tasks/task_w1
+> read-task-resource gtasks:///lists/list_work/tasks/task_w1
 uri: gtasks:///lists/list_work/tasks/task_w1
 title: Ship v2 release
 id: task_w1

@@ -65,6 +65,7 @@ Scenario: Search tasks with default @default scope, opt-in allLists, and accurat
   Then only matching tasks in @default are returned with the exact matched count (D8, D20)
   When the actor searches with allLists=true
   Then matching tasks across all lists (by title or notes, case-insensitive) are returned up to maxResults (D20)
+  And if a list exceeds the 20-page (2,000-task) scan cap with more pages remaining, a truncation note is appended (D20)
   When the actor searches with a blank query or allLists=true + taskListId
   Then the verb refuses locally with a typed validation error (D20)
 ```

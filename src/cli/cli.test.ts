@@ -183,4 +183,47 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
       stderr: 'Google Tasks API error: err Bearer [REDACTED]',
     });
   });
+
+  it('surfaces truncation note and truncated: true when search tasks hits the 20-page scan cap (D20, TK-3)', async () => {
+    const env = createEnvMock();
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const gtasks = createGTasksMock(now);
+    const auth = createAuthRuntime({
+      readEnv: env.read,
+      fs,
+      oauth: {
+        exchangeCode: oauth.exchangeCode,
+        refreshToken: oauth.refreshToken,
+        revokeToken: oauth.revokeToken,
+      },
+      now,
+    });
+
+    let calls = 0;
+    const pagedGTasks = {
+      ...gtasks,
+      listTasks: async () => {
+        calls++;
+        return {
+          ok: true as const,
+          value: {
+            items: [],
+            ...(calls <= 21 ? { nextPageToken: `page_${calls + 1}` } : {}),
+          },
+        };
+      },
+    };
+
+    const textOut = await runCliCommand(['tasks', 'search', 'needle'], { auth, gtasks: pagedGTasks });
+    expect(textOut.exitCode).toBe(0);
+    expect(calls).toBe(20);
+    expect(textOut.stdout).toContain('20-page (2,000-task) per-list scan limit');
+
+    calls = 0;
+    const jsonOut = await runCliCommand(['tasks', 'search', 'needle', '--json'], { auth, gtasks: pagedGTasks });
+    expect(jsonOut.exitCode).toBe(0);
+    expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true });
+  });
 });

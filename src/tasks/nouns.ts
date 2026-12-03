@@ -3,10 +3,14 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 export const DEFAULT_TASKS_LIST_ID = '@default' as const;
 export const DEFAULT_TASKS_MAX_RESULTS = 20;
 export const MAX_TASKS_RESULTS = 100;
+export const MAX_SEARCH_SCAN_PAGES = 20;
 export const MAX_TASK_TITLE_LENGTH = 1024;
 export const MAX_TASK_NOTES_LENGTH = 8192;
 
 export type TaskStatus = 'needsAction' | 'completed';
+
+/** Normalized RFC 3339 calendar-date midnight UTC Due Date (`YYYY-MM-DDT00:00:00.000Z`, D10). */
+export type DueDate = string;
 
 export type AssignmentInfo = {
   readonly surfaceType?: string;
@@ -32,7 +36,7 @@ export type Task = {
   readonly title: string;
   readonly notes?: string;
   readonly status: TaskStatus;
-  readonly due?: string;
+  readonly due?: DueDate;
   readonly completed?: string;
   readonly parent?: TaskId;
   readonly position?: string;
@@ -96,6 +100,7 @@ export type SearchTasksRequest =
 export type TaskSearchResult = {
   readonly query: string;
   readonly items: readonly Task[];
+  readonly truncated?: boolean;
 };
 
 export type ClearTasksRequest = {
@@ -106,7 +111,7 @@ export type CreateTaskRequest = {
   readonly taskListId: TaskListId;
   readonly title: string;
   readonly notes?: string;
-  readonly due?: string;
+  readonly due?: DueDate;
   readonly parent?: TaskId;
   readonly previous?: TaskId;
 };
@@ -114,7 +119,7 @@ export type CreateTaskRequest = {
 export type UpdateTaskPatch = {
   readonly title?: string;
   readonly notes?: string | null;
-  readonly due?: string | null;
+  readonly due?: DueDate | null;
   readonly status?: TaskStatus;
   readonly completed?: null;
 };

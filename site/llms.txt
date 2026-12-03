@@ -93,8 +93,8 @@ All 13 tools conform to MCP `2025-11-25` (Claude, Gemini, OpenAI compatible), en
 
 Activated by `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`false`/`0`, strict fail-fast), or stored `tasks.readonly`-only OAuth credentials (`gtasks auth login --read-only`):
 
-- `gtasks-mcp` advertises only the 5 read-only tools in `tools/list` (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`) plus MCP Resources.
-- All 8 mutating operations are refused locally before calling Google Tasks API across MCP `stdio`, Streamable HTTP, and the `gtasks` CLI.
+- When `gtasks-mcp` is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`) plus MCP Resources.
+- Whenever effective Access Mode is `read-only` (including stored `tasks.readonly`-only credentials), all 8 mutating operations are refused locally before calling Google Tasks API across MCP `stdio`, Streamable HTTP, and the `gtasks` CLI.
 
 ## Environment Variables
 

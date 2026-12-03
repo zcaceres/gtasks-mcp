@@ -10,7 +10,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import type { McpError } from '../../mcp/nouns.ts';
 import type { McpService } from '../../mcp/ports.ts';
-import { getMcpResourceTemplate, listMcpTools } from '../../mcp/queries.ts';
+import { listMcpTools, taskResourceTemplate } from '../../mcp/queries.ts';
 
 export const MCP_SERVER_INFO = {
   name: 'gtasks-mcp',
@@ -72,7 +72,7 @@ export const createGTasksMcpServer = (service: McpService, options: CreateGTasks
 
   server.setRequestHandler(ListResourceTemplatesRequestSchema, async () => {
     return {
-      resourceTemplates: [{ ...getMcpResourceTemplate() }],
+      resourceTemplates: [{ ...taskResourceTemplate() }],
     };
   });
 

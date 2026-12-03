@@ -15,7 +15,7 @@ bun run harness run scenarios/read-only-mode
 | Scenario | Shows |
 |---|---|
 | `scenarios/read-only-mode/01-access-mode-and-readonly-oauth.txt` | Strict `GTASKS_READ_ONLY` parsing, `--read-only` / `tasks.readonly` Access Mode derivation, and read-only loopback OAuth login + `auth-status` [RO-1, RO-2] |
-| `scenarios/read-only-mode/02-readonly-enforcement-all-form-factors.txt` | Filtering `mcp-list-tools --read-only` to 5 tools and refusing mutations locally across MCP & CLI under `GTASKS_READ_ONLY=true` or `tasks.readonly` credentials while allowing reads & resources [RO-3, RO-4] |
+| `scenarios/read-only-mode/02-readonly-enforcement-all-form-factors.txt` | Filtering `list-mcp-tools --read-only` to 5 tools and refusing mutations locally across MCP & CLI under `GTASKS_READ_ONLY=true` or `tasks.readonly` credentials while allowing reads & resources [RO-3, RO-4] |
 
 ## By hand
 

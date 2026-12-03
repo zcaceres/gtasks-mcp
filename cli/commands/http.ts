@@ -1,40 +1,17 @@
 import { DEFAULT_HTTP_HOST, DEFAULT_HTTP_PORT } from '../../src/http/nouns.ts';
-import { nonLoopbackWarning, parseAllowedList } from '../../src/http/queries.ts';
-import { parseServerArgs, validateHttpRequest } from '../../src/http/verbs.ts';
+import { parseAllowedList } from '../../src/http/queries.ts';
+import { validateHttpRequest } from '../../src/http/verbs.ts';
 import { err, ok } from '../../src/shared/types.ts';
 import type { Command } from '../command.ts';
 
-export const parseServerArgsCommand: Command = {
-  kind: 'domain',
-  usage: 'parse-server-args [flags...]',
-  summary: 'parse gtasks-mcp startup flags (stdio or --http [--host] [--port])',
-  run: async (args) => {
-    const parsed = parseServerArgs(args);
-    if (!parsed.ok) return err(parsed.error);
-    const mode = parsed.value;
-    switch (mode.kind) {
-      case 'stdio':
-        return ok(['mode=stdio']);
-      case 'http': {
-        const lines = [`mode=http host=${mode.host} port=${mode.port}`];
-        const warning = nonLoopbackWarning(mode.host);
-        if (warning !== undefined) lines.push(`warning: ${warning}`);
-        return ok(lines);
-      }
-      default:
-        return mode satisfies never;
-    }
-  },
-};
-
-export const checkHttpRequestCommand: Command = {
+export const validateHttpRequestCommand: Command = {
   kind: 'domain',
   usage:
-    'check-http-request <method> <path> [--bound-host <h>] [--bound-port <p>] [--host <h>] [--origin <o>] [--allowed-hosts <csv>] [--allowed-origins <csv>]',
+    'validate-http-request <method> <path> [--bound-host <h>] [--bound-port <p>] [--host <h>] [--origin <o>] [--allowed-hosts <csv>] [--allowed-origins <csv>]',
   summary: 'evaluate Streamable HTTP path, Host/Origin DNS-rebinding, and method guards',
   run: async (args) => {
     const [method, path, ...rest] = args;
-    if (!method || !path) return err(`usage: ${checkHttpRequestCommand.usage}`);
+    if (!method || !path) return err(`usage: ${validateHttpRequestCommand.usage}`);
 
     let boundHost = DEFAULT_HTTP_HOST;
     let boundPort = DEFAULT_HTTP_PORT;
@@ -46,7 +23,7 @@ export const checkHttpRequestCommand: Command = {
     for (let i = 0; i < rest.length; i++) {
       const flag = rest[i];
       const val = rest[++i];
-      if (val === undefined) return err(`usage: ${checkHttpRequestCommand.usage}`);
+      if (val === undefined) return err(`usage: ${validateHttpRequestCommand.usage}`);
       if (flag === '--bound-host') {
         boundHost = val;
       } else if (flag === '--bound-port') {
@@ -60,7 +37,7 @@ export const checkHttpRequestCommand: Command = {
       } else if (flag === '--allowed-origins') {
         allowedOriginsRaw = val;
       } else {
-        return err(`usage: ${checkHttpRequestCommand.usage}`);
+        return err(`usage: ${validateHttpRequestCommand.usage}`);
       }
     }
 

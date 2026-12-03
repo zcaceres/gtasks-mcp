@@ -34,7 +34,7 @@ default `@default`; `D2`, `D8`).
 | Function | Definition |
 |---|---|
 | `filterTasksByQuery(tasks, query, maxResults)` | Case-insensitive substring match against `title` or `notes`, capped at `maxResults` (D8, D20) |
-| `formatSearchResult(result, options?)` | Formats matched tasks with exact matched count (`No tasks matching "<query>".` or `Found N matching task(s) for "<query>":`) (D8, D10, D20) |
+| `formatSearchResult(result, options?)` | Formats matched tasks with exact matched count (`No tasks matching "<query>".` or `Found N matching task(s) for "<query>":`) and appends a scan-limit truncation note when `result.truncated === true` (after `MAX_SEARCH_SCAN_PAGES = 20` pages per list) (D8, D10, D20) |
 
 ## Harness
 

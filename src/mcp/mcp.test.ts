@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import { createMcpService } from '../app/mcp-service.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { TaskId, TaskListId } from '../shared/types.ts';
-import { encodeResourceCursor, formatTaskResourceUri, getMcpResourceTemplate, listMcpTools } from './queries.ts';
+import { encodeResourceCursor, formatTaskResourceUri, listMcpTools, taskResourceTemplate } from './queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from './verbs.ts';
 
 describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => {
@@ -38,7 +38,7 @@ describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => 
     expect(updateTool?.inputSchema.properties.due?.type).toBe('string');
     expect(updateTool?.inputSchema.properties.uri).toBeUndefined();
 
-    expect(getMcpResourceTemplate()).toEqual({
+    expect(taskResourceTemplate()).toEqual({
       uriTemplate: 'gtasks:///lists/{taskListId}/tasks/{taskId}',
       name: 'Google Task',
       description: 'Read a Google Task directly by taskListId and taskId',

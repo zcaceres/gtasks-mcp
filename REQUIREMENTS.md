@@ -54,7 +54,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Task Resource:** an MCP Resource addressing a Task via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Page:** a bounded slice of Task Lists, Tasks, or Task Resources paired with an optional opaque next-page cursor (D2, D7, D9).
 - **Form Factor:** one of the three supported interfaces (`cli`, `mcp-stdio`, `mcp-http`) (D1).
-- **Access Mode:** `"read-only"` or `"read-write"`, determined from `--read-only`, `GTASKS_READ_ONLY`, and stored OAuth Credentials scope (D30, I1).
+- **Access Mode** *(derived)*: `"read-only"` or `"read-write"`, computed from `--read-only`, `GTASKS_READ_ONLY`, and stored OAuth Credentials scope, never stored (D30, D31, I1).
 - **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present, expired, and their effective Access Mode; computed from config, credentials, environment, and Clock, never stored (D6, D13, D30).
 
 ### Verbs
@@ -65,6 +65,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **logout:** best-effort revoke stored OAuth Credentials at Google OAuth 2.0 and always delete the local credentials file (D13).
 - **list task lists / get task list / create task list / update task list / delete task list:** manage Task Lists (guarding `@default` from deletion) (D2, D8).
 - **list tasks / get task / search tasks / create task / update task / move task / delete task / clear completed tasks:** manage Tasks within or across Task Lists (D2, D7, D8).
+- **list task resources / read task resource:** paginate active Tasks across Task Lists as Task Resources using an opaque composite cursor (omitting `nextCursor` on the final page) and retrieve a single Task Resource in O(1) by URI (D9, D25, D31).
 
 ## External Systems
 
@@ -206,9 +207,9 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-01):** The shared Google Tasks API v1 REST client (`D11`) uses single-attempt native `fetch` calls with a `30s` timeout (no automatic retries), parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
 
-### D20. Scoped `search tasks` defaults and matching rules
+### D20. Scoped `search tasks` defaults, matching rules, and per-list scan cap
 
-- **Decided (2026-12-01):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, and reports the exact matched count (`#33`). Resolves U1.
+- **Decided (2026-12-02):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, reports the exact matched count (`#33`), and enforces a `20`-page (`2,000`-task) per-list scan cap (`MAX_SEARCH_SCAN_PAGES = 20`) — setting `truncated: true` and appending a truncation note when a list has unscanned pages remaining. Resolves U1.
 
 ### D21. Task field validation, explicit clearing, and status transitions
 
@@ -249,6 +250,10 @@ for an undecided rule and will change with it.
 ### D30. Read-only Access Mode, `tasks.readonly` scope, and defense-in-depth mutation guards
 
 - **Decided (2026-12-01):** **Access Mode** (`"read-only"` | `"read-write"`) is resolved from `--read-only`, `GTASKS_READ_ONLY` (strict boolean: `true`/`1`/`false`/`0`, case-insensitive; any other non-empty value fails fast with a typed error), and stored OAuth Credentials scope (`https://www.googleapis.com/auth/tasks.readonly` without `https://www.googleapis.com/auth/tasks` automatically sets `read-only`). `gtasks auth login --read-only` (or `GTASKS_READ_ONLY=true`) requests `https://www.googleapis.com/auth/tasks.readonly`. When `gtasks-mcp` (`stdio` or `--http`) is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`). At execution time across all three Form Factors, any of the 8 mutating operations (`tasklists_{create,update,delete}`, `tasks_{create,update,move,delete,clear}`) is refused locally before calling Google Tasks API whenever effective Access Mode is `read-only` (I1; supersedes D17).
+
+### D31. Task Resource verbs and derived Access Mode in Terminology
+
+- **Decided (2026-12-02):** Add `list task resources` and `read task resource` to Terminology → Verbs (matching the Agent operations on **Task Resource** in `D9` and `D25`), and mark **Access Mode** as *(derived)* in Terminology → Nouns (matching `accessMode` in `src/auth/queries.ts` and `D30`).
 
 ## Undecided Questions
 

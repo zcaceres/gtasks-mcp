@@ -5,13 +5,13 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { runCliCommand } from '../../app/cli-runner.ts';
 import { createMcpService } from '../../app/mcp-service.ts';
 import { TASKS_READONLY_SCOPE } from '../../auth/nouns.ts';
-import { parseServerArgs } from '../../http/verbs.ts';
 import { ok } from '../../shared/types.ts';
 import { createEnvMock } from '../env/mock.ts';
 import { createFsMock } from '../fs/mock.ts';
 import { createGTasksMock } from '../gtasks/mock.ts';
 import { createOAuthMock } from '../oauth/mock.ts';
 import { createAuthRuntime } from '../oauth/runtime.ts';
+import { parseServerArgs } from './args.ts';
 import { type RunningHttpMcpServer, startStreamableHttpServer } from './http.ts';
 import { createGTasksMcpServer } from './server.ts';
 

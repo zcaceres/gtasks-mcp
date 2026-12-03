@@ -45,7 +45,6 @@ and the DD harness.
 | `resolveClientConfig(lookup, fileText)` | Validates inline config or parses `{ installed }` / `{ web }` JSON with non-empty `client_id` and `client_secret` (D6, D14, I6); never falls back when explicit path fails | `OAuth client keys file not found at <path>` / `OAuth client keys file not found at <path> (set GTASKS_OAUTH_KEYS_PATH or GTASKS_CLIENT_ID and GTASKS_CLIENT_SECRET)` / `Invalid OAuth client keys file at <path>: expected installed or web client with non-empty client_id and client_secret` |
 | `resolveCredentialsPath(env)` | Resolves `GTASKS_CREDENTIALS_PATH` or `<configDir>/credentials.json` (D6, D14) | `GTASKS_CREDENTIALS_PATH must not be blank` |
 | `parseCredentialsFile(raw, path)` | Edge-parses stored `credentials.json` (`access_token`, `refresh_token`, `expiry_date`, `scope`, `token_type`) via Zod without leaking secrets (D6, I6) | `Invalid OAuth credentials file at <path>: malformed JSON or schema` |
-| `redactSecrets(text, secrets?)` | Replaces known secret strings and `Bearer <token>` / token values with `[REDACTED]` (I6) | *(pure helper — infallible)* |
 
 ## Queries (`src/auth/queries.ts`)
 

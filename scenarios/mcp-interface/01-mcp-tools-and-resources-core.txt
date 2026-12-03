@@ -1,7 +1,7 @@
 # MCP Interface Slice 01: MCP Tools & Resources Core (MC-1..MC-5)
 
 # Discover all 13 Terminology-aligned tools with MCP 2025-11-25 annotations (MC-1, D8, D12)
-> mcp-list-tools
+> list-mcp-tools
 tasklists_list [ro=true dest=false idem=true open=true]
 tasklists_get [ro=true dest=false idem=true open=true]
 tasklists_create [ro=false dest=false idem=false open=true]
@@ -64,20 +64,20 @@ next gtasks call will fail: 500
 Google Tasks API error: upstream Bearer [REDACTED]
 
 # Paginate Task Resources across lists with opaque composite cursor, omitting final nextCursor (MC-4, D9, D25)
-> mcp-list-resources --page-size 2
+> list-task-resources --page-size 2
 gtasks:///lists/list_default/tasks/task_1 | Buy milk
 gtasks:///lists/list_default/tasks/task_3 | Check pantry
 nextCursor: eyJsIjoxfQ
 
-> mcp-list-resources --page-size 2 --cursor eyJsIjoxfQ
+> list-task-resources --page-size 2 --cursor eyJsIjoxfQ
 gtasks:///lists/list_work/tasks/task_w1 | Ship v2 release
 gtasks:///lists/list_groceries/tasks/task_g1 | Oat milk
 
-> mcp-list-resources --cursor not-valid-cursor
+> list-task-resources --cursor not-valid-cursor
 error: Invalid resource cursor
 
 # Read Task Resource in O(1) and reject malformed URIs (MC-5, D9, D10, D19)
-> mcp-read-resource gtasks:///lists/list_work/tasks/task_w1
+> read-task-resource gtasks:///lists/list_work/tasks/task_w1
 uri: gtasks:///lists/list_work/tasks/task_w1
 title: Ship v2 release
 id: task_w1
@@ -88,5 +88,5 @@ notes: Coordinate milk-run smoke check
 webViewLink: https://tasks.google.com/task/task_w1
 updated: 2026-01-05T08:20:00.000Z
 
-> mcp-read-resource gtasks:///legacy_id_only
+> read-task-resource gtasks:///legacy_id_only
 error: Invalid Task Resource URI "gtasks:///legacy_id_only": expected gtasks:///lists/<taskListId>/tasks/<taskId>

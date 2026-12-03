@@ -23,7 +23,7 @@ mode while keeping `stdio` as default and writing startup logs/warnings only to 
 
 | Context | Nouns | Verbs (`verbs.ts`) | Queries (`queries.ts`) | Harness commands |
 |---|---|---|---|---|
-| `src/http/` | `ServerMode`, `HttpAllowlist`, `HttpGuardError`, `HttpRequestMeta` | `parseServerArgs`, `validateHttpRequest` | `normalizeHost`, `isLoopbackHost`, `nonLoopbackWarning`, `parseAllowedList` | `parse-server-args`, `check-http-request` |
+| `src/http/` | `HttpAllowlist`, `HttpGuardError`, `HttpRequestMeta` | `validateHttpRequest` | `normalizeHost`, `isLoopbackHost`, `nonLoopbackWarning`, `parseAllowedList` | `validate-http-request` |
 
 ## External systems
 
@@ -35,7 +35,7 @@ mode while keeping `stdio` as default and writing startup logs/warnings only to 
 
 ### Done
 
-1. **01 — HTTP Startup Flags & DNS-Rebinding Guard Core (Tracer Bullet).** Pure `src/http/{nouns,queries,verbs}.ts`, harness commands (`parse-server-args`, `check-http-request`), unit tests, and Slice 01 scenario. Covers SH-1, SH-2, SH-3.
+1. **01 — HTTP Startup Flags & DNS-Rebinding Guard Core (Tracer Bullet).** Pure `src/http/{nouns,queries,verbs}.ts`, edge flag parser `src/integrations/mcp/args.ts`, harness command (`validate-http-request`), unit tests, and Slice 01 scenario. Covers SH-1, SH-2, SH-3.
    ([spec](specs/01-http-args-and-dns-rebinding-guards/spec.md), `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt`)
 2. **02 — Stateless Streamable HTTP Server & `--http` Wiring.** Implemented `startStreamableHttpServer()` in `src/integrations/mcp/http.ts`, wired `--http`/`--host`/`--port` + `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS` in `src/index.ts`, and added live loopback HTTP (`403`/`404`/`405`/redaction) + MCP SDK `StreamableHTTPClientTransport` integration tests. Covers SH-1, SH-2, SH-3, SH-4.
    ([spec](specs/02-stateless-http-server-and-wiring/spec.md))

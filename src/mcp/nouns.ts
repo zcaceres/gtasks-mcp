@@ -51,7 +51,7 @@ export type McpToolDefinition = {
   readonly annotations: McpToolAnnotations;
 };
 
-export type McpResourceTemplate = {
+export type TaskResourceTemplate = {
   readonly uriTemplate: string;
   readonly name: string;
   readonly description: string;
@@ -166,18 +166,18 @@ export type McpToolResult = {
   readonly isError: boolean;
 };
 
-export type McpResourceItem = {
+export type TaskResourceItem = {
   readonly uri: string;
   readonly name: string;
   readonly mimeType: 'text/plain';
 };
 
-export type McpResourcePage = {
-  readonly resources: readonly McpResourceItem[];
+export type TaskResourcePage = {
+  readonly resources: readonly TaskResourceItem[];
   readonly nextCursor?: string;
 };
 
-export type McpResourceContent = {
+export type TaskResourceContent = {
   readonly uri: string;
   readonly mimeType: 'text/plain';
   readonly text: string;

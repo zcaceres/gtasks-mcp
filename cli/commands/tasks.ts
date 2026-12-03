@@ -1,5 +1,5 @@
 import { err, ok, type TaskListId } from '../../src/shared/types.ts';
-import type { Task, TaskStatus } from '../../src/tasks/nouns.ts';
+import { MAX_SEARCH_SCAN_PAGES, type Task, type TaskStatus } from '../../src/tasks/nouns.ts';
 import { filterTasksByQuery, formatSearchResult, formatTaskDetail, formatTaskPage } from '../../src/tasks/queries.ts';
 import {
   mapTaskApiError,
@@ -188,10 +188,14 @@ export const searchTasksCommand: Command = {
     const collectMatchesInList = async (
       listId: TaskListId,
       remaining: number,
-    ): Promise<{ ok: true; value: readonly Task[] } | { ok: false; error: string }> => {
+    ): Promise<
+      | { ok: true; value: { readonly items: readonly Task[]; readonly truncated: boolean } }
+      | { ok: false; error: string }
+    > => {
       const found: Task[] = [];
       let pageToken: string | undefined;
-      for (let pageIndex = 0; pageIndex < 20; pageIndex++) {
+      let truncated = false;
+      for (let pageIndex = 0; pageIndex < MAX_SEARCH_SCAN_PAGES; pageIndex++) {
         const page = await world.gtasks.listTasks({
           taskListId: listId,
           maxResults: 100,
@@ -205,29 +209,46 @@ export const searchTasksCommand: Command = {
         const pageMatches = filterTasksByQuery(page.value.items, req.query, remaining - found.length);
         found.push(...pageMatches);
         if (found.length >= remaining || page.value.nextPageToken === undefined) break;
+        if (pageIndex === MAX_SEARCH_SCAN_PAGES - 1) {
+          truncated = true;
+          break;
+        }
         pageToken = page.value.nextPageToken;
       }
-      return ok(found);
+      return ok({ items: found, truncated });
     };
 
     switch (req.kind) {
       case 'single-list': {
         const matched = await collectMatchesInList(req.taskListId, req.maxResults);
         if (!matched.ok) return matched;
-        return ok(formatSearchResult({ query: req.query, items: matched.value }));
+        return ok(
+          formatSearchResult({
+            query: req.query,
+            items: matched.value.items,
+            ...(matched.value.truncated ? { truncated: true } : {}),
+          }),
+        );
       }
       case 'all-lists': {
         const listsRes = await world.gtasks.listTaskLists({ maxResults: 100 });
         if (!listsRes.ok) return err(mapTaskApiError(listsRes.error).message);
         const matched: Task[] = [];
+        let truncated = false;
         for (const list of listsRes.value.items) {
           const remaining = req.maxResults - matched.length;
           if (remaining <= 0) break;
           const listMatches = await collectMatchesInList(list.id, remaining);
           if (!listMatches.ok) return listMatches;
-          matched.push(...listMatches.value);
+          matched.push(...listMatches.value.items);
+          if (listMatches.value.truncated) truncated = true;
         }
-        return ok(formatSearchResult({ query: req.query, items: matched }, { includeListId: true }));
+        return ok(
+          formatSearchResult(
+            { query: req.query, items: matched, ...(truncated ? { truncated: true } : {}) },
+            { includeListId: true },
+          ),
+        );
       }
       default:
         return req satisfies never;

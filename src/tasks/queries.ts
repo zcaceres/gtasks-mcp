@@ -1,4 +1,11 @@
-import type { AssignmentInfo, Task, TaskPage, TaskSearchResult } from './nouns.ts';
+import {
+  type AssignmentInfo,
+  MAX_SEARCH_SCAN_PAGES,
+  MAX_TASKS_RESULTS,
+  type Task,
+  type TaskPage,
+  type TaskSearchResult,
+} from './nouns.ts';
 
 const formatAssignmentInfo = (info: AssignmentInfo): string => {
   const parts: string[] = [];
@@ -74,18 +81,22 @@ export const filterTasksByQuery = (tasks: readonly Task[], query: string, maxRes
   return matched;
 };
 
-/** Formats TaskSearchResult with exact matched count (D8, D10, D20). */
+const SEARCH_TRUNCATION_NOTE = `Note: Search reached the ${MAX_SEARCH_SCAN_PAGES}-page (${(MAX_SEARCH_SCAN_PAGES * MAX_TASKS_RESULTS).toLocaleString('en-US')}-task) per-list scan limit; additional tasks were not scanned.`;
+
+/** Formats TaskSearchResult with exact matched count and optional scan-cap truncation note (D8, D10, D20). */
 export const formatSearchResult = (
   result: TaskSearchResult,
   options: { readonly includeListId?: boolean } = {},
 ): readonly string[] => {
-  if (result.items.length === 0) {
-    return [`No tasks matching "${result.query}".`];
+  const lines: string[] =
+    result.items.length === 0
+      ? [`No tasks matching "${result.query}".`]
+      : [
+          `Found ${result.items.length} matching ${result.items.length === 1 ? 'task' : 'tasks'} for "${result.query}":`,
+          ...result.items.map((item) => formatTaskSummary(item, options.includeListId ?? false)),
+        ];
+  if (result.truncated === true) {
+    lines.push(SEARCH_TRUNCATION_NOTE);
   }
-  const noun = result.items.length === 1 ? 'task' : 'tasks';
-  const includeListId = options.includeListId ?? false;
-  return [
-    `Found ${result.items.length} matching ${noun} for "${result.query}":`,
-    ...result.items.map((item) => formatTaskSummary(item, includeListId)),
-  ];
+  return lines;
 };

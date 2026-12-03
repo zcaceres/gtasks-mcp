@@ -2,10 +2,10 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 import {
   MCP_RESOURCE_TEMPLATE_URI,
   MCP_RESOURCE_URI_PREFIX,
-  type McpResourceTemplate,
   type McpToolDefinition,
   type McpToolName,
   type ResourceCursor,
+  type TaskResourceTemplate,
 } from './nouns.ts';
 
 const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
@@ -359,7 +359,7 @@ const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
   },
 ];
 
-const MCP_RESOURCE_TEMPLATE: McpResourceTemplate = {
+const TASK_RESOURCE_TEMPLATE: TaskResourceTemplate = {
   uriTemplate: MCP_RESOURCE_TEMPLATE_URI,
   name: 'Google Task',
   description: 'Read a Google Task directly by taskListId and taskId',
@@ -382,7 +382,7 @@ export const listMcpTools = (options: { readonly readOnly?: boolean } = {}): rea
 export const isMutatingMcpTool = (name: McpToolName): boolean => MUTATING_TOOL_NAMES.has(name);
 
 /** Returns the Task Resource Template (D9). */
-export const getMcpResourceTemplate = (): McpResourceTemplate => MCP_RESOURCE_TEMPLATE;
+export const taskResourceTemplate = (): TaskResourceTemplate => TASK_RESOURCE_TEMPLATE;
 
 /** Formats a Task Resource URI gtasks:///lists/<taskListId>/tasks/<taskId> (D9). */
 export const formatTaskResourceUri = (taskListId: TaskListId, taskId: TaskId): string =>

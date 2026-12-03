@@ -1,3 +1,4 @@
+import { redactSecrets } from '../shared/redact.ts';
 import type { Result } from '../shared/types.ts';
 import {
   type AccessMode,
@@ -8,7 +9,6 @@ import {
   TASKS_READONLY_SCOPE,
   TASKS_RW_SCOPE,
 } from './nouns.ts';
-import { redactSecrets } from './verbs.ts';
 
 /** Returns true iff scope carries tasks.readonly without full tasks read-write scope (D30). */
 export const isReadOnlyScope = (scope: string | undefined): boolean => {
@@ -23,7 +23,7 @@ export const isReadOnlyScope = (scope: string | undefined): boolean => {
 };
 
 /** Derives effective Access Mode from explicit flag, env setting, and stored credentials scope (D30). */
-export const resolveAccessMode = (input: {
+export const accessMode = (input: {
   readonly flagReadOnly: boolean;
   readonly envReadOnly: boolean;
   readonly credentials?: OAuthCredentials;
@@ -59,7 +59,7 @@ export const authStatus = (input: AuthStatusInput): AuthStatus => {
   const expiryDate = creds?.expiryDate;
   const expired = expiryDate !== undefined ? input.now.getTime() >= expiryDate : undefined;
   const expiresAt = expiryDate !== undefined ? new Date(expiryDate).toISOString() : undefined;
-  const accessMode = resolveAccessMode({
+  const effectiveAccessMode = accessMode({
     flagReadOnly: input.flagReadOnly ?? false,
     envReadOnly: input.envReadOnly ?? false,
     ...(creds !== undefined ? { credentials: creds } : {}),
@@ -80,7 +80,7 @@ export const authStatus = (input: AuthStatusInput): AuthStatus => {
     ...(!input.credentials.ok
       ? { credentialsError: redactSecrets(input.credentials.error.message, knownSecrets) }
       : {}),
-    accessMode,
+    accessMode: effectiveAccessMode,
     ...(expired !== undefined ? { expired } : {}),
     ...(expiresAt !== undefined ? { expiresAt } : {}),
   };

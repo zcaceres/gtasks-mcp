@@ -28,7 +28,7 @@ its `verbs.ts`, and each derived noun a function in its `queries.ts`.
 
 | Context | Nouns | Verbs (`verbs.ts`) | Queries (`queries.ts`) | Harness commands |
 |---|---|---|---|---|
-| `src/auth/` | `OAuthClientConfig`, `OAuthCredentials`, `AuthorizationRequest`, `LoopbackCallbackResult`, `CredentialAction`, `AuthStatus`, `AuthError` | `planClientConfigLookup`, `resolveClientConfig`, `resolveCredentialsPath`, `parseCredentialsFile`, `redactSecrets`, `buildAuthorizationRequest`, `validateLoopbackCallback`, `finalizeAuthenticatedCredentials`, `serializeCredentialsFile`, `selectRevocationToken`, `decideCredentialAction`, `mergeRefreshedCredentials`, `mapRefreshError` | `authStatus` | `resolve-client-config`, `auth-status`, `authenticate`, `refresh-credentials`, `logout` |
+| `src/auth/` | `OAuthClientConfig`, `OAuthCredentials`, `AuthorizationRequest`, `LoopbackCallbackResult`, `CredentialAction`, `AuthStatus`, `AuthError` | `planClientConfigLookup`, `resolveClientConfig`, `resolveCredentialsPath`, `parseCredentialsFile`, `buildAuthorizationRequest`, `validateLoopbackCallback`, `finalizeAuthenticatedCredentials`, `serializeCredentialsFile`, `selectRevocationToken`, `planCredentialRefresh`, `mergeRefreshedCredentials`, `mapRefreshError` | `authStatus` | `resolve-client-config`, `auth-status`, `authenticate`, `refresh-credentials`, `logout` |
 
 ## External systems
 
@@ -50,11 +50,11 @@ turned up. Each has a [spec](specs/) and a scenario in `scenarios/authentication
 
 ### Done
 
-1. **01 — Config & Auth Status (Tracer Bullet).** Pure `src/auth/` nouns, `planClientConfigLookup`, `resolveClientConfig`, `resolveCredentialsPath`, `parseCredentialsFile`, `redactSecrets`, and `authStatus` *(derived)*, plus `env` and `fs` mocks and harness commands. Covers AU-1, AU-3.
+1. **01 — Config & Auth Status (Tracer Bullet).** Pure `src/auth/` nouns, `planClientConfigLookup`, `resolveClientConfig`, `resolveCredentialsPath`, `parseCredentialsFile`, shared `redactSecrets`, and `authStatus` *(derived)*, plus `env` and `fs` mocks and harness commands. Covers AU-1, AU-3.
    ([spec](specs/01-config-access-mode-and-status/spec.md), `scenarios/authentication/01-config-access-mode-and-status.txt`)
 2. **02 — Loopback Authenticate & Logout.** Added `authenticate` (loopback consent URL with `state` + PKCE `S256`, callback validation, `0600` credential write, `--no-browser`) and `logout` (best-effort revoke + local delete), plus `oauth` mock and harness commands. Covers AU-4, AU-5, AU-9.
    ([spec](specs/02-loopback-authenticate-and-logout/spec.md), `scenarios/authentication/02-loopback-authenticate-and-logout.txt`)
-3. **03 — Credential Loading, Proactive Refresh & Non-Clobbering Persistence.** Added `decideCredentialAction`, `mergeRefreshedCredentials`, `mapRefreshError`, and `refresh-credentials` (`60s` expiry buffer, non-clobbering `refreshToken` merge, `invalid_grant` file preservation, disk write failure refusal, headless guard). Covers AU-6, AU-7, AU-8.
+3. **03 — Credential Loading, Proactive Refresh & Non-Clobbering Persistence.** Added `planCredentialRefresh`, `mergeRefreshedCredentials`, `mapRefreshError`, and `refresh-credentials` (`60s` expiry buffer, non-clobbering `refreshToken` merge, `invalid_grant` file preservation, disk write failure refusal, headless guard). Covers AU-6, AU-7, AU-8.
    ([spec](specs/03-load-and-refresh-credentials/spec.md), `scenarios/authentication/03-load-and-refresh-credentials.txt`)
 4. **04 — Real `google-auth-library` & Filesystem Adapters.** Added `src/integrations/env/node.ts`, `src/integrations/fs/store.ts` (`0700` dir, `0600` atomic write), `src/integrations/oauth/client.ts` (`127.0.0.1:0` loopback server, `google-auth-library` `OAuth2Client`, `120s` timeout, PKCE `S256`, best-effort revocation), and `src/integrations/oauth/runtime.ts` with real loopback/FS integration tests. Covers live runtime conformance for AU-1, AU-3–AU-9.
    ([spec](specs/04-real-oauth-and-fs-adapters/spec.md))

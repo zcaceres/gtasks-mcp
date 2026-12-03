@@ -668,8 +668,9 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             <div class="spec-row">
               <span class="spec-key">Local Pre-Flight Guard</span>
               <span class="spec-desc"
-                >Hides all 8 mutating tools from MCP <code>tools/list</code> and blocks every mutation locally before any
-                Google Tasks API request is sent.</span
+                >Hides all 8 mutating tools from MCP <code>tools/list</code> when started with <code>--read-only</code>
+                or <code>GTASKS_READ_ONLY=true</code>, and blocks every mutation locally whenever effective Access Mode
+                is <code>read-only</code> (including <code>tasks.readonly</code> credentials).</span
               >
               <span class="spec-tag">Invariant I1</span>
             </div>

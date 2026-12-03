@@ -224,7 +224,17 @@ describe('Search & Clear tasks (TK-3, TK-7, D8, D20)', () => {
       '- [ ] Buy Milk (id: t1)',
       '- [ ] Run errands (id: t2)',
     ]);
+    expect(formatSearchResult({ query: 'milk', items: matched, truncated: true })).toEqual([
+      'Found 2 matching tasks for "milk":',
+      '- [ ] Buy Milk (id: t1)',
+      '- [ ] Run errands (id: t2)',
+      'Note: Search reached the 20-page (2,000-task) per-list scan limit; additional tasks were not scanned.',
+    ]);
     expect(formatSearchResult({ query: 'zzz', items: [] })).toEqual(['No tasks matching "zzz".']);
+    expect(formatSearchResult({ query: 'zzz', items: [], truncated: true })).toEqual([
+      'No tasks matching "zzz".',
+      'Note: Search reached the 20-page (2,000-task) per-list scan limit; additional tasks were not scanned.',
+    ]);
   });
 
   it('validates clear completed tasks request', () => {

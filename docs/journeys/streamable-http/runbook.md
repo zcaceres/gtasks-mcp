@@ -14,7 +14,7 @@ bun run harness        # interactive; type help
 
 | Scenario | Shows |
 |---|---|
-| `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt` | `parse-server-args` (`stdio`/`--http`/`--host`/`--port`/errors) and `check-http-request` (`404` on `/sse`, `403` on evil `Host`/`Origin`, `405 Allow: POST` on `GET /mcp`, non-loopback `GTASKS_ALLOWED_ORIGINS` enforcement) [SH-1, SH-2, SH-3] |
+| `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt` | `validate-http-request` (`404` on `/sse`, `403` on evil `Host`/`Origin`, `405 Allow: POST` on `GET /mcp`, non-loopback `GTASKS_ALLOWED_ORIGINS` enforcement) [SH-2, SH-3] |
 
 ```bash
 bun run harness run scenarios/streamable-http

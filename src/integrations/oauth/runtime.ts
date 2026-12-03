@@ -1,10 +1,9 @@
 import type { AccessMode, AuthError, AuthStatus, OAuthClientConfig, OAuthCredentials } from '../../auth/nouns.ts';
 import type { Now, ReadEnv, ReadFile, RemoveFile, WriteFile } from '../../auth/ports.ts';
-import { authStatus, resolveAccessMode } from '../../auth/queries.ts';
+import { accessMode, authStatus } from '../../auth/queries.ts';
 import {
   buildAuthorizationRequest,
   CREDENTIALS_FILE_MODE,
-  decideCredentialAction,
   finalizeAuthenticatedCredentials,
   LOOPBACK_TIMEOUT_MS,
   mapRefreshError,
@@ -12,13 +11,14 @@ import {
   parseCredentialsFile,
   parseReadOnlyEnv,
   planClientConfigLookup,
-  redactSecrets,
+  planCredentialRefresh,
   resolveClientConfig,
   resolveCredentialsPath,
   selectRevocationToken,
   serializeCredentialsFile,
   validateLoopbackCallback,
 } from '../../auth/verbs.ts';
+import { redactSecrets } from '../../shared/redact.ts';
 import { err, ok, type Result } from '../../shared/types.ts';
 import {
   type GoogleOAuthAdapter,
@@ -139,7 +139,7 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
       const loaded = await loadCredentials();
       if (!loaded.ok) return loaded;
       return ok(
-        resolveAccessMode({
+        accessMode({
           flagReadOnly,
           envReadOnly: readOnlyEnv.value,
           ...(loaded.value.credentials !== undefined ? { credentials: loaded.value.credentials } : {}),
@@ -156,7 +156,7 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
       if (!loaded.ok) return loaded;
       const { path: credentialsPath, credentials } = loaded.value;
 
-      const actionResult = decideCredentialAction(credentials, now());
+      const actionResult = planCredentialRefresh(credentials, now());
       if (!actionResult.ok) return actionResult;
 
       const action = actionResult.value;

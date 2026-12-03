@@ -1,9 +1,8 @@
 import type { AuthError, OAuthClientConfig, OAuthCredentials } from '../../src/auth/nouns.ts';
-import { authStatus, resolveAccessMode } from '../../src/auth/queries.ts';
+import { accessMode, authStatus } from '../../src/auth/queries.ts';
 import {
   buildAuthorizationRequest,
   CREDENTIALS_FILE_MODE,
-  decideCredentialAction,
   finalizeAuthenticatedCredentials,
   LOOPBACK_TIMEOUT_MS,
   mapRefreshError,
@@ -11,13 +10,14 @@ import {
   parseCredentialsFile,
   parseReadOnlyEnv,
   planClientConfigLookup,
-  redactSecrets,
+  planCredentialRefresh,
   resolveClientConfig,
   resolveCredentialsPath,
   selectRevocationToken,
   serializeCredentialsFile,
   validateLoopbackCallback,
 } from '../../src/auth/verbs.ts';
+import { redactSecrets } from '../../src/shared/redact.ts';
 import { err, ok, type Result } from '../../src/shared/types.ts';
 import type { Command } from '../command.ts';
 import type { World } from '../world.ts';
@@ -67,14 +67,14 @@ export const resolveClientConfigCommand: Command = {
   },
 };
 
-export const resolveAccessModeCommand: Command = {
+export const accessModeCommand: Command = {
   kind: 'domain',
-  usage: 'resolve-access-mode [--read-only]',
-  summary: 'resolve effective Access Mode from --read-only, GTASKS_READ_ONLY, and stored credentials',
+  usage: 'access-mode [--read-only]',
+  summary: 'compute effective Access Mode from --read-only, GTASKS_READ_ONLY, and stored credentials',
   run: async (args, world) => {
     const flagReadOnly = args.includes('--read-only');
     if (args.some((arg) => arg !== '--read-only')) {
-      return err(`usage: ${resolveAccessModeCommand.usage}`);
+      return err(`usage: ${accessModeCommand.usage}`);
     }
     const envSnapshot = world.env.read();
     const readOnlyEnv = parseReadOnlyEnv(envSnapshot);
@@ -83,7 +83,7 @@ export const resolveAccessModeCommand: Command = {
     const loaded = await loadStoredCredentials(world);
     if (!loaded.ok) return err(loaded.error.message);
 
-    const mode = resolveAccessMode({
+    const mode = accessMode({
       flagReadOnly,
       envReadOnly: readOnlyEnv.value,
       ...(loaded.value.credentials !== undefined ? { credentials: loaded.value.credentials } : {}),
@@ -249,7 +249,7 @@ export const refreshCredentialsCommand: Command = {
     if (!loaded.ok) return err(loaded.error.message);
     const { path: credsPath, credentials } = loaded.value;
 
-    const actionResult = decideCredentialAction(credentials, world.clock.now());
+    const actionResult = planCredentialRefresh(credentials, world.clock.now());
     if (!actionResult.ok) return err(actionResult.error.message);
 
     const action = actionResult.value;

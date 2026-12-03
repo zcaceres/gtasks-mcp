@@ -1,10 +1,10 @@
 import type { Command } from '../command.ts';
 import {
+  accessModeCommand,
   authenticateCommand,
   authStatusCommand,
   logoutCommand,
   refreshCredentialsCommand,
-  resolveAccessModeCommand,
   resolveClientConfigCommand,
 } from './auth.ts';
 import { runCliHarnessCommand } from './cli.ts';
@@ -12,8 +12,8 @@ import { clock } from './clock.ts';
 import { env } from './env.ts';
 import { fs } from './fs.ts';
 import { gtasks } from './gtasks.ts';
-import { checkHttpRequestCommand, parseServerArgsCommand } from './http.ts';
-import { mcpCallToolCommand, mcpListResourcesCommand, mcpListToolsCommand, mcpReadResourceCommand } from './mcp.ts';
+import { validateHttpRequestCommand } from './http.ts';
+import { listMcpToolsCommand, listTaskResourcesCommand, mcpCallToolCommand, readTaskResourceCommand } from './mcp.ts';
 import { oauth } from './oauth.ts';
 import {
   createTaskListCommand,
@@ -39,7 +39,7 @@ import {
  */
 export const commands: Readonly<Record<string, Command>> = {
   'resolve-client-config': resolveClientConfigCommand,
-  'resolve-access-mode': resolveAccessModeCommand,
+  'access-mode': accessModeCommand,
   'auth-status': authStatusCommand,
   authenticate: authenticateCommand,
   'refresh-credentials': refreshCredentialsCommand,
@@ -57,12 +57,11 @@ export const commands: Readonly<Record<string, Command>> = {
   'update-task': updateTaskCommand,
   'move-task': moveTaskCommand,
   'delete-task': deleteTaskCommand,
-  'mcp-list-tools': mcpListToolsCommand,
+  'list-mcp-tools': listMcpToolsCommand,
   'mcp-call-tool': mcpCallToolCommand,
-  'mcp-list-resources': mcpListResourcesCommand,
-  'mcp-read-resource': mcpReadResourceCommand,
-  'parse-server-args': parseServerArgsCommand,
-  'check-http-request': checkHttpRequestCommand,
+  'list-task-resources': listTaskResourcesCommand,
+  'read-task-resource': readTaskResourceCommand,
+  'validate-http-request': validateHttpRequestCommand,
   'run-cli': runCliHarnessCommand,
   clock,
   env,

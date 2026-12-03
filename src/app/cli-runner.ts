@@ -12,7 +12,7 @@ import {
   validateListTaskListsRequest,
   validateUpdateTaskListRequest,
 } from '../tasklists/verbs.ts';
-import type { Task } from '../tasks/nouns.ts';
+import { MAX_SEARCH_SCAN_PAGES, type Task } from '../tasks/nouns.ts';
 import { filterTasksByQuery, formatSearchResult, formatTaskDetail, formatTaskPage } from '../tasks/queries.ts';
 import {
   mapTaskApiError,
@@ -252,10 +252,14 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
       if (!validated.ok) return errOut(validated.error.message);
       const req = validated.value;
 
-      const collectInList = async (listId: TaskListId, remaining: number): Promise<Result<readonly Task[], string>> => {
+      const collectInList = async (
+        listId: TaskListId,
+        remaining: number,
+      ): Promise<Result<{ readonly items: readonly Task[]; readonly truncated: boolean }, string>> => {
         const matched: Task[] = [];
         let pageToken: string | undefined;
-        for (let pageIdx = 0; pageIdx < 20; pageIdx++) {
+        let truncated = false;
+        for (let pageIdx = 0; pageIdx < MAX_SEARCH_SCAN_PAGES; pageIdx++) {
           const page = await deps.gtasks.listTasks({
             taskListId: listId,
             maxResults: 100,
@@ -268,30 +272,44 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
           if (!page.ok) return err(mapTaskApiError(page.error, listId, 'task-list').message);
           matched.push(...filterTasksByQuery(page.value.items, req.query, remaining - matched.length));
           if (matched.length >= remaining || page.value.nextPageToken === undefined) break;
+          if (pageIdx === MAX_SEARCH_SCAN_PAGES - 1) {
+            truncated = true;
+            break;
+          }
           pageToken = page.value.nextPageToken;
         }
-        return ok(matched);
+        return ok({ items: matched, truncated });
       };
 
       switch (req.kind) {
         case 'single-list': {
           const matched = await collectInList(req.taskListId, req.maxResults);
           if (!matched.ok) return errOut(matched.error);
-          const searchResult = { query: req.query, items: matched.value };
+          const searchResult = {
+            query: req.query,
+            items: matched.value.items,
+            ...(matched.value.truncated ? { truncated: true } : {}),
+          };
           return okOut(cmd.json ? formatJsonOutput(searchResult) : formatSearchResult(searchResult).join('\n'));
         }
         case 'all-lists': {
           const listsRes = await listAllTaskLists();
           if (!listsRes.ok) return errOut(listsRes.error);
           const matched: Task[] = [];
+          let truncated = false;
           for (const list of listsRes.value) {
             const remaining = req.maxResults - matched.length;
             if (remaining <= 0) break;
             const listMatches = await collectInList(list.id, remaining);
             if (!listMatches.ok) return errOut(listMatches.error);
-            matched.push(...listMatches.value);
+            matched.push(...listMatches.value.items);
+            if (listMatches.value.truncated) truncated = true;
           }
-          const searchResult = { query: req.query, items: matched };
+          const searchResult = {
+            query: req.query,
+            items: matched,
+            ...(truncated ? { truncated: true } : {}),
+          };
           return okOut(
             cmd.json
               ? formatJsonOutput(searchResult)

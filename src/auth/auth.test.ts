@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'bun:test';
+import { redactSecrets } from '../shared/redact.ts';
 import { type EnvSnapshot, type OAuthCredentials, TASKS_READONLY_SCOPE } from './nouns.ts';
-import { authStatus, isReadOnlyScope, resolveAccessMode } from './queries.ts';
+import { accessMode, authStatus, isReadOnlyScope } from './queries.ts';
 import {
   buildAuthorizationRequest,
-  decideCredentialAction,
   finalizeAuthenticatedCredentials,
   mapRefreshError,
   mergeRefreshedCredentials,
   parseCredentialsFile,
   parseReadOnlyEnv,
   planClientConfigLookup,
-  redactSecrets,
+  planCredentialRefresh,
   resolveClientConfig,
   resolveCredentialsPath,
   selectRevocationToken,
@@ -310,7 +310,7 @@ describe('Headless load & proactive token refresh (AU-6, AU-7, AU-8, D15, I2, I3
       expiryDate: baseExpiry,
       scope: 'https://www.googleapis.com/auth/tasks',
     };
-    const action = decideCredentialAction(creds, new Date(baseExpiry - 60_001));
+    const action = planCredentialRefresh(creds, new Date(baseExpiry - 60_001));
     expect(action).toEqual({ ok: true, value: { kind: 'use', credentials: creds } });
   });
 
@@ -320,19 +320,19 @@ describe('Headless load & proactive token refresh (AU-6, AU-7, AU-8, D15, I2, I3
       refreshToken: '1//ref',
       expiryDate: baseExpiry,
     };
-    expect(decideCredentialAction(creds, new Date(baseExpiry - 60_000))).toEqual({
+    expect(planCredentialRefresh(creds, new Date(baseExpiry - 60_000))).toEqual({
       ok: true,
       value: { kind: 'refresh', refreshToken: '1//ref' },
     });
 
-    expect(decideCredentialAction({ refreshToken: '1//ref-only' }, new Date(baseExpiry - 1_000_000))).toEqual({
+    expect(planCredentialRefresh({ refreshToken: '1//ref-only' }, new Date(baseExpiry - 1_000_000))).toEqual({
       ok: true,
       value: { kind: 'refresh', refreshToken: '1//ref-only' },
     });
   });
 
   it('refuses missing credentials or expired credentials without refreshToken', () => {
-    const missing = decideCredentialAction(undefined, new Date(baseExpiry));
+    const missing = planCredentialRefresh(undefined, new Date(baseExpiry));
     expect(missing.ok).toBe(false);
     if (!missing.ok) {
       expect(missing.error.code).toBe('missing_credentials');
@@ -341,7 +341,7 @@ describe('Headless load & proactive token refresh (AU-6, AU-7, AU-8, D15, I2, I3
       );
     }
 
-    const noRefresh = decideCredentialAction({ accessToken: 'ya29.old', expiryDate: baseExpiry }, new Date(baseExpiry));
+    const noRefresh = planCredentialRefresh({ accessToken: 'ya29.old', expiryDate: baseExpiry }, new Date(baseExpiry));
     expect(noRefresh.ok).toBe(false);
     if (!noRefresh.ok) {
       expect(noRefresh.error.code).toBe('invalid_grant');
@@ -422,12 +422,12 @@ describe('Read-only Access Mode & tasks.readonly OAuth scope (RO-1, RO-2, D30)',
     expect(isReadOnlyScope(TASKS_READONLY_SCOPE)).toBe(true);
     expect(isReadOnlyScope(`${TASKS_READONLY_SCOPE} https://www.googleapis.com/auth/tasks`)).toBe(false);
 
-    expect(resolveAccessMode({ flagReadOnly: false, envReadOnly: false })).toBe('read-write');
-    expect(resolveAccessMode({ flagReadOnly: true, envReadOnly: false })).toBe('read-only');
-    expect(resolveAccessMode({ flagReadOnly: false, envReadOnly: true })).toBe('read-only');
-    expect(
-      resolveAccessMode({ flagReadOnly: false, envReadOnly: false, credentials: { scope: TASKS_READONLY_SCOPE } }),
-    ).toBe('read-only');
+    expect(accessMode({ flagReadOnly: false, envReadOnly: false })).toBe('read-write');
+    expect(accessMode({ flagReadOnly: true, envReadOnly: false })).toBe('read-only');
+    expect(accessMode({ flagReadOnly: false, envReadOnly: true })).toBe('read-only');
+    expect(accessMode({ flagReadOnly: false, envReadOnly: false, credentials: { scope: TASKS_READONLY_SCOPE } })).toBe(
+      'read-only',
+    );
   });
 
   it('requests tasks.readonly scope in buildAuthorizationRequest when readOnly=true', () => {

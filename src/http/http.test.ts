@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
+import { parseServerArgs } from '../integrations/mcp/args.ts';
 import { isLoopbackHost, nonLoopbackWarning, parseAllowedList } from './queries.ts';
-import { parseServerArgs, validateHttpRequest } from './verbs.ts';
+import { validateHttpRequest } from './verbs.ts';
 
 describe('parseServerArgs & non-loopback diagnostics (SH-1, D12, D26)', () => {
   it('defaults to stdio and parses --http with optional --host and --port in both space and = forms', () => {

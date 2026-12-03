@@ -7,10 +7,10 @@ Covers [acceptance criteria](../../acceptance-criteria.md) SH-1, SH-2, SH-3.
 
 ## Goal
 
-Build the pure `src/http/` bounded context for parsing `gtasks-mcp` startup flags (`stdio` vs `--http [--host] [--port]`),
-parsing `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS`, generating non-loopback startup warnings, and enforcing
-`/mcp`-only `404`, `Host`/`Origin` DNS-rebinding `403` (`I5`), and `POST`-only `405 Allow: POST` (`D12`, `D26`). Expose
-`parse-server-args` and `check-http-request` in the harness with unit tests and Slice 01 scenario.
+Build the pure `src/http/` bounded context for parsing `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS`, generating
+non-loopback startup warnings, and enforcing `/mcp`-only `404`, `Host`/`Origin` DNS-rebinding `403` (`I5`), and
+`POST`-only `405 Allow: POST` (`D12`, `D26`), alongside edge startup flag parsing (`parseServerArgs` in
+`src/integrations/mcp/args.ts`). Expose `validate-http-request` in the harness with unit tests and Slice 01 scenario.
 
 **Done when:** the tests below pass, and `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt` replays
 cleanly (`bun run harness run scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt`).
@@ -26,7 +26,6 @@ wiring (Slice 02).
 
 | Function | Rule | Error |
 |---|---|---|
-| `parseServerArgs(argv)` | Defaults to `stdio`; parses `--http`, `--host <addr>` / `--host=<addr>`, `--port <1..65535>` / `--port=<1..65535>`; refuses `--host`/`--port` without `--http`, blank host, invalid port, or unknown flags (D12, D26) | `--host requires a value` / `Invalid --port "<v>": must be an integer between 1 and 65535` / `--host requires --http` / `--port requires --http` / `Unknown flag: <f>` |
 | `validateHttpRequest(req, config)` | Checks path === `/mcp` (`404`), validates `Host` and optional `Origin` for loopback & non-loopback bindings (`403`; `I5`, `D26`), then checks method === `POST` (`405` with `Allow: POST`) | `404 Not Found` / `403 Forbidden Host header: "<h>"` / `403 Forbidden Origin header: "<o>"` / `405 Method Not Allowed` |
 
 ## Queries (`src/http/queries.ts`)
@@ -42,8 +41,7 @@ wiring (Slice 02).
 
 | Command | Kind | What it does |
 |---|---|---|
-| `parse-server-args [flags...]` | domain | Parses `gtasks-mcp` startup flags and prints resolved mode (and non-loopback warning if any) |
-| `check-http-request <method> <path> [--bound-host <h>] [--bound-port <p>] [--host <h>] [--origin <o>] [--allowed-hosts <csv>] [--allowed-origins <csv>]` | domain | Evaluates `validateHttpRequest` and prints `allow` or `<status> <message>` |
+| `validate-http-request <method> <path> [--bound-host <h>] [--bound-port <p>] [--host <h>] [--origin <o>] [--allowed-hosts <csv>] [--allowed-origins <csv>]` | domain | Evaluates `validateHttpRequest` and prints `allow` or `<status> <message>` |
 
 ## Placeholders
 

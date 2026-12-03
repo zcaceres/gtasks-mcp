@@ -1,10 +1,10 @@
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
   type McpError,
-  type McpResourceContent,
-  type McpResourceItem,
-  type McpResourcePage,
   type McpToolResult,
+  type TaskResourceContent,
+  type TaskResourceItem,
+  type TaskResourcePage,
 } from '../mcp/nouns.ts';
 import type { McpService } from '../mcp/ports.ts';
 import { encodeResourceCursor, formatTaskResourceUri, isMutatingMcpTool } from '../mcp/queries.ts';
@@ -26,7 +26,7 @@ import {
   validateListTaskListsRequest,
   validateUpdateTaskListRequest,
 } from '../tasklists/verbs.ts';
-import type { Task } from '../tasks/nouns.ts';
+import { MAX_SEARCH_SCAN_PAGES, type Task } from '../tasks/nouns.ts';
 import type {
   ClearTasksPort,
   CreateTaskPort,
@@ -216,10 +216,11 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           const collectInList = async (
             listId: TaskListId,
             remaining: number,
-          ): Promise<Result<readonly Task[], string>> => {
+          ): Promise<Result<{ readonly items: readonly Task[]; readonly truncated: boolean }, string>> => {
             const matched: Task[] = [];
             let pageToken: string | undefined;
-            for (let pageIdx = 0; pageIdx < 20; pageIdx++) {
+            let truncated = false;
+            for (let pageIdx = 0; pageIdx < MAX_SEARCH_SCAN_PAGES; pageIdx++) {
               const page = await gtasks.listTasks({
                 taskListId: listId,
                 maxResults: 100,
@@ -232,29 +233,46 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
               if (!page.ok) return err(mapTaskApiError(page.error, listId, 'task-list').message);
               matched.push(...filterTasksByQuery(page.value.items, req.query, remaining - matched.length));
               if (matched.length >= remaining || page.value.nextPageToken === undefined) break;
+              if (pageIdx === MAX_SEARCH_SCAN_PAGES - 1) {
+                truncated = true;
+                break;
+              }
               pageToken = page.value.nextPageToken;
             }
-            return ok(matched);
+            return ok({ items: matched, truncated });
           };
 
           switch (req.kind) {
             case 'single-list': {
               const matched = await collectInList(req.taskListId, req.maxResults);
               if (!matched.ok) return errText(matched.error);
-              return okText(formatSearchResult({ query: req.query, items: matched.value }));
+              return okText(
+                formatSearchResult({
+                  query: req.query,
+                  items: matched.value.items,
+                  ...(matched.value.truncated ? { truncated: true } : {}),
+                }),
+              );
             }
             case 'all-lists': {
               const listsRes = await listAllTaskLists();
               if (!listsRes.ok) return errText(listsRes.error.message);
               const matched: Task[] = [];
+              let truncated = false;
               for (const list of listsRes.value) {
                 const remaining = req.maxResults - matched.length;
                 if (remaining <= 0) break;
                 const listMatches = await collectInList(list.id, remaining);
                 if (!listMatches.ok) return errText(listMatches.error);
-                matched.push(...listMatches.value);
+                matched.push(...listMatches.value.items);
+                if (listMatches.value.truncated) truncated = true;
               }
-              return okText(formatSearchResult({ query: req.query, items: matched }, { includeListId: true }));
+              return okText(
+                formatSearchResult(
+                  { query: req.query, items: matched, ...(truncated ? { truncated: true } : {}) },
+                  { includeListId: true },
+                ),
+              );
             }
             default:
               return req satisfies never;
@@ -304,7 +322,7 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
       }
     },
 
-    listTaskResources: async (cursor?: string, pageSize?: number): Promise<Result<McpResourcePage, McpError>> => {
+    listTaskResources: async (cursor?: string, pageSize?: number): Promise<Result<TaskResourcePage, McpError>> => {
       const limit = pageSize ?? defaultPageSize;
       if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
         return err({ code: 'invalid_request', message: 'pageSize must be an integer between 1 and 100' });
@@ -323,7 +341,7 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
       if (!listsRes.ok) return listsRes;
       const lists = listsRes.value;
 
-      const resources: McpResourceItem[] = [];
+      const resources: TaskResourceItem[] = [];
       let nextCursor: string | undefined;
 
       for (let listIndex = startListIndex; listIndex < lists.length; listIndex++) {
@@ -376,7 +394,7 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
       });
     },
 
-    readTaskResource: async (uri: string): Promise<Result<McpResourceContent, McpError>> => {
+    readTaskResource: async (uri: string): Promise<Result<TaskResourceContent, McpError>> => {
       const parsed = parseTaskResourceUri(uri);
       if (!parsed.ok) return parsed;
       const found = await gtasks.getTask(parsed.value.taskListId, parsed.value.taskId);

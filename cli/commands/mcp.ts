@@ -4,13 +4,13 @@ import { listMcpTools } from '../../src/mcp/queries.ts';
 import { err, ok } from '../../src/shared/types.ts';
 import type { Command } from '../command.ts';
 
-export const mcpListToolsCommand: Command = {
+export const listMcpToolsCommand: Command = {
   kind: 'domain',
-  usage: 'mcp-list-tools [--read-only]',
+  usage: 'list-mcp-tools [--read-only]',
   summary: 'list MCP tools with MCP 2025-11-25 annotations (5 tools with --read-only, 13 otherwise)',
   run: async (args) => {
     const readOnly = args.includes('--read-only');
-    if (args.some((arg) => arg !== '--read-only')) return err(`usage: ${mcpListToolsCommand.usage}`);
+    if (args.some((arg) => arg !== '--read-only')) return err(`usage: ${listMcpToolsCommand.usage}`);
     return ok(
       listMcpTools({ readOnly }).map(
         (t) =>
@@ -62,9 +62,9 @@ export const mcpCallToolCommand: Command = {
   },
 };
 
-export const mcpListResourcesCommand: Command = {
+export const listTaskResourcesCommand: Command = {
   kind: 'domain',
-  usage: 'mcp-list-resources [--cursor <c>] [--page-size <n>]',
+  usage: 'list-task-resources [--cursor <c>] [--page-size <n>]',
   summary: 'paginate MCP Task Resources with opaque composite cursor',
   run: async (args, world) => {
     let cursor: string | undefined;
@@ -74,14 +74,14 @@ export const mcpListResourcesCommand: Command = {
       const arg = args[i];
       if (arg === '--cursor') {
         const val = args[++i];
-        if (val === undefined) return err(`usage: ${mcpListResourcesCommand.usage}`);
+        if (val === undefined) return err(`usage: ${listTaskResourcesCommand.usage}`);
         cursor = val;
       } else if (arg === '--page-size') {
         const val = args[++i];
-        if (val === undefined) return err(`usage: ${mcpListResourcesCommand.usage}`);
+        if (val === undefined) return err(`usage: ${listTaskResourcesCommand.usage}`);
         pageSize = Number(val);
       } else {
-        return err(`usage: ${mcpListResourcesCommand.usage}`);
+        return err(`usage: ${listTaskResourcesCommand.usage}`);
       }
     }
 
@@ -97,13 +97,13 @@ export const mcpListResourcesCommand: Command = {
   },
 };
 
-export const mcpReadResourceCommand: Command = {
+export const readTaskResourceCommand: Command = {
   kind: 'domain',
-  usage: 'mcp-read-resource <uri>',
+  usage: 'read-task-resource <uri>',
   summary: 'read one MCP Task Resource in O(1)',
   run: async (args, world) => {
     const [uri] = args;
-    if (!uri || args.length !== 1) return err(`usage: ${mcpReadResourceCommand.usage}`);
+    if (!uri || args.length !== 1) return err(`usage: ${readTaskResourceCommand.usage}`);
 
     const service = createMcpService({ gtasks: world.gtasks });
     const content = await service.readTaskResource(uri);

@@ -87,7 +87,10 @@ const findFreePort = (): Promise<number> =>
     });
   });
 
-const startReplayGoogleTasksServer = async (): Promise<{
+export const startReplayGoogleTasksServer = async (options?: {
+  readonly accessToken?: string;
+  readonly onRequest?: (req: { readonly method: string; readonly path: string; readonly body: string }) => void;
+}): Promise<{
   readonly baseUrl: string;
   readonly close: () => Promise<void>;
 }> => {
@@ -108,7 +111,8 @@ const startReplayGoogleTasksServer = async (): Promise<{
 
   const server = http.createServer((req, res) => {
     void (async () => {
-      if (req.headers.authorization !== `Bearer ${REPLAY_ACCESS_TOKEN}`) {
+      const expectedToken = options?.accessToken ?? REPLAY_ACCESS_TOKEN;
+      if (req.headers.authorization !== `Bearer ${expectedToken}`) {
         sendJson(res, 401, { error: { code: 401, message: 'Invalid Credentials' } });
         return;
       }
@@ -117,6 +121,7 @@ const startReplayGoogleTasksServer = async (): Promise<{
       const path = url.pathname.replace(/^\/tasks\/v1/, '');
       const method = (req.method ?? 'GET').toUpperCase();
       const bodyStr = method === 'POST' || method === 'PATCH' ? await readBody(req) : '';
+      options?.onRequest?.({ method, path, body: bodyStr });
 
       // /users/@me/lists
       if (path === '/users/@me/lists' && method === 'GET') {
@@ -620,18 +625,51 @@ export const runLiveVerification = async (cwd: string = process.cwd()): Promise<
     // 1. CLI
     try {
       const checks: string[] = [];
-      const created = await runProcessAsync(
+      const createdParent = await runProcessAsync(
         process.execPath,
-        [distCli, 'tasks', 'create', 'Live-CLI-Task', '--list', tempList.id, '--due', '2026-12-31', '--json'],
+        [distCli, 'tasks', 'create', 'Live-CLI-Parent', '--list', tempList.id, '--due', '2026-12-31', '--json'],
         { cwd, env },
       );
-      if (created.status !== 0) throw new Error(created.stderr);
-      const task = idObjectSchema.parse(JSON.parse(created.stdout));
-      checks.push(`created ${task.id}`);
+      if (createdParent.status !== 0) throw new Error(createdParent.stderr);
+      const parentTask = idObjectSchema.parse(JSON.parse(createdParent.stdout));
+
+      const createdChild = await runProcessAsync(
+        process.execPath,
+        [distCli, 'tasks', 'create', 'Live-CLI-Child', '--list', tempList.id, '--notes', 'live-cli-needle', '--json'],
+        { cwd, env },
+      );
+      if (createdChild.status !== 0) throw new Error(createdChild.stderr);
+      const childTask = idObjectSchema.parse(JSON.parse(createdChild.stdout));
+      checks.push(`created ${parentTask.id} & ${childTask.id}`);
+
+      const gotParent = await runProcessAsync(
+        process.execPath,
+        [distCli, 'tasks', 'get', parentTask.id, '--list', tempList.id, '--json'],
+        { cwd, env },
+      );
+      if (gotParent.status !== 0) throw new Error(gotParent.stderr);
+
+      const searched = await runProcessAsync(
+        process.execPath,
+        [distCli, 'tasks', 'search', 'live-cli-needle', '--list', tempList.id, '--json'],
+        { cwd, env },
+      );
+      if (searched.status !== 0 || !searched.stdout.includes(childTask.id)) {
+        throw new Error(`Unexpected live CLI search: ${searched.stderr || searched.stdout}`);
+      }
+      checks.push('get + search');
+
+      const moved = await runProcessAsync(
+        process.execPath,
+        [distCli, 'tasks', 'move', childTask.id, '--list', tempList.id, '--parent', parentTask.id, '--json'],
+        { cwd, env },
+      );
+      if (moved.status !== 0) throw new Error(moved.stderr);
+      checks.push('move subtask');
 
       const updated = await runProcessAsync(
         process.execPath,
-        [distCli, 'tasks', 'update', task.id, '--list', tempList.id, '--clear-due', '--status', 'completed'],
+        [distCli, 'tasks', 'update', parentTask.id, '--list', tempList.id, '--clear-due', '--status', 'completed'],
         { cwd, env },
       );
       if (updated.status !== 0) throw new Error(updated.stderr);
@@ -643,6 +681,14 @@ export const runLiveVerification = async (cwd: string = process.cwd()): Promise<
       });
       if (cleared.status !== 0) throw new Error(cleared.stderr);
       checks.push('cleared completed');
+
+      const deleted = await runProcessAsync(
+        process.execPath,
+        [distCli, 'tasks', 'delete', childTask.id, '--list', tempList.id],
+        { cwd, env },
+      );
+      if (deleted.status !== 0) throw new Error(deleted.stderr);
+      checks.push('deleted task');
       results.push({ formFactor: 'cli', status: 'pass', checks });
     } catch (error: unknown) {
       results.push({
@@ -654,6 +700,7 @@ export const runLiveVerification = async (cwd: string = process.cwd()): Promise<
     }
 
     // 2. MCP stdio
+    let stdioTaskId: string | undefined;
     try {
       const checks: string[] = [];
       const transport = new StdioClientTransport({ command: process.execPath, args: [distIndex], env, cwd });
@@ -666,10 +713,32 @@ export const runLiveVerification = async (cwd: string = process.cwd()): Promise<
 
         const created = await client.callTool({
           name: 'tasks_create',
-          arguments: { taskListId: tempList.id, title: 'Live-MCP-Stdio' },
+          arguments: { taskListId: tempList.id, title: 'Live-MCP-Stdio', notes: 'live-mcp-needle' },
         });
-        if (created.isError) throw new Error(extractToolText(created));
-        checks.push('tasks_create');
+        const createdText = extractToolText(created);
+        if (created.isError) throw new Error(createdText);
+        const idMatch = /\(id:\s*([^)]+)\)/.exec(createdText);
+        if (!idMatch?.[1]) throw new Error(`Missing created task id in: ${createdText}`);
+        stdioTaskId = idMatch[1];
+
+        const searched = await client.callTool({
+          name: 'tasks_search',
+          arguments: { taskListId: tempList.id, query: 'live-mcp-needle' },
+        });
+        if (searched.isError || !extractToolText(searched).includes('Live-MCP-Stdio')) {
+          throw new Error(`Unexpected live stdio tasks_search: ${extractToolText(searched)}`);
+        }
+        checks.push('tasks_create + tasks_search');
+
+        const listedRes = await client.listResources();
+        if (!Array.isArray(listedRes.resources)) throw new Error('Expected resources array from resources/list');
+        const resourceUri = `gtasks:///lists/${tempList.id}/tasks/${stdioTaskId}`;
+        const readRes = await client.readResource({ uri: resourceUri });
+        const firstRes = readRes.contents[0];
+        if (!firstRes || !('text' in firstRes) || !firstRes.text.includes('Live-MCP-Stdio')) {
+          throw new Error('Unexpected live stdio resources/read response');
+        }
+        checks.push('resources/list + resources/read O(1)');
       } finally {
         await client.close();
       }
@@ -698,6 +767,24 @@ export const runLiveVerification = async (cwd: string = process.cwd()): Promise<
             throw new Error(`Unexpected live HTTP tasks_list: ${extractToolText(listed)}`);
           }
           checks.push('tasks_list over Streamable HTTP');
+
+          if (stdioTaskId !== undefined) {
+            const readRes = await client.readResource({
+              uri: `gtasks:///lists/${tempList.id}/tasks/${stdioTaskId}`,
+            });
+            const firstRes = readRes.contents[0];
+            if (!firstRes || !('text' in firstRes) || !firstRes.text.includes('Live-MCP-Stdio')) {
+              throw new Error('Unexpected live HTTP resources/read response');
+            }
+            checks.push('resources/read O(1)');
+
+            const del = await client.callTool({
+              name: 'tasks_delete',
+              arguments: { taskListId: tempList.id, taskId: stdioTaskId },
+            });
+            if (del.isError) throw new Error(extractToolText(del));
+            checks.push('tasks_delete');
+          }
         } finally {
           await client.close();
         }

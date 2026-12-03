@@ -175,9 +175,9 @@ Enable defense-in-depth read-only mode in any of three ways:
 2. **Environment variable:** `GTASKS_READ_ONLY=true` (strict boolean: `true`/`1`/`false`/`0`; any other value fails fast)
 3. **Read-only OAuth scope:** `gtasks auth login --read-only` requests `https://www.googleapis.com/auth/tasks.readonly` only; stored credentials with `tasks.readonly` automatically enforce read-only mode even if `GTASKS_READ_ONLY` is unset.
 
-When read-only mode is active:
-- `gtasks-mcp` hides all 8 mutating tools from `tools/list`, exposing only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`) plus MCP Resources.
-- Even if a client invokes a mutating tool directly by name or runs a mutating CLI command, it is **refused locally before any Google Tasks API request is made**.
+How enforcement works:
+- When `gtasks-mcp` is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`) plus MCP Resources (keeping `tools/list` independent of disk credentials).
+- At execution time—under `--read-only`, `GTASKS_READ_ONLY=true`, or stored `tasks.readonly`-only credentials—any of the 8 mutating operations across MCP (`stdio` / `--http`) and the `gtasks` CLI is **refused locally before any Google Tasks API request is made**.
 
 ## CLI Usage (`gtasks`)
 
