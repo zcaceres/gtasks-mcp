@@ -53,7 +53,7 @@ const joinPath = (platform: EnvSnapshot['platform'], ...segments: readonly strin
     .join(sep);
 };
 
-export const defaultConfigDir = (env: EnvSnapshot): string => {
+const defaultConfigDir = (env: EnvSnapshot): string => {
   if (env.platform === 'win32') {
     const appData = env.vars.APPDATA?.trim();
     if (appData && appData.length > 0) {

@@ -110,6 +110,11 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
         const text =
           Array.isArray(extra.content) && extra.content[0] && 'text' in extra.content[0] ? extra.content[0].text : '';
         expect(text).toContain('unrecognized key(s)');
+
+        if (Array.isArray(tool.inputSchema.required) && tool.inputSchema.required.length > 0) {
+          const missing = await client.callTool({ name: tool.name, arguments: {} });
+          expect(missing.isError).toBe(true);
+        }
       }
 
       // tasks_update accepts both "" and null at runtime while advertising flat string schema (D24)

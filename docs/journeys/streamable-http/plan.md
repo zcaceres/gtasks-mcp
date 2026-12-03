@@ -13,11 +13,12 @@ The designs, flows, tickets and documents behind this journey, from its design s
 
 ## Shape
 
-Pure `src/http/` validates startup CLI flags (`parseServerArgs`) and HTTP transport guards (`validateHttpRequest`
-checking path `/mcp`, `Host`/`Origin` DNS-rebinding rules for loopback & non-loopback bindings, and `POST` method).
-`src/integrations/mcp/http.ts` wraps Node's `http.createServer` with `StreamableHTTPServerTransport` (stateless per
-request, `enableJsonResponse: true`) backed by `createGTasksMcpServer(service)`, and `src/index.ts` wires `--http`
-mode while keeping `stdio` as default and writing startup logs/warnings only to `stderr`.
+Pure `src/http/` validates HTTP transport guards (`validateHttpRequest` checking path `/mcp`, `Host`/`Origin`
+DNS-rebinding rules for loopback & non-loopback bindings, and `POST` method), while `src/integrations/mcp/args.ts`
+parses startup CLI flags (`parseServerArgs`). `src/integrations/mcp/http.ts` wraps Node's `http.createServer` with
+`StreamableHTTPServerTransport` (stateless per request, `enableJsonResponse: true`) backed by
+`createGTasksMcpServer(service, options)`, and `src/index.ts` wires `--http` mode while keeping `stdio` as default and
+writing startup logs/warnings only to `stderr`.
 
 ## Contexts, verbs and queries
 

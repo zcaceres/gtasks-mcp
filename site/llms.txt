@@ -75,7 +75,7 @@ All 13 tools conform to MCP `2025-11-25` (Claude, Gemini, OpenAI compatible), en
 
 - `tasks_list` (read-only): List tasks (defaults to `@default`, `includeCompleted: false`, `maxResults: 20`; supports `taskListId`, `allLists`, `includeCompleted`, `showDeleted`, `showAssigned`, `dueMin`, `dueMax`, `completedMin`, `completedMax`, `updatedMin`, `pageToken`).
 - `tasks_get` (read-only): Fetch a single Task (`taskId`, optional `taskListId`), surfacing `webViewLink` and `assignmentInfo`.
-- `tasks_search` (read-only): Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`).
+- `tasks_search` (read-only): Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`; caps per-list scan at 20 pages / 2,000 tasks with a truncation note if additional pages remain).
 - `tasks_create`: Create a task or 1-level subtask (`title`, optional `taskListId`, `notes`, calendar `due` `YYYY-MM-DD`, `parent`, `previous`).
 - `tasks_update`: Partial patch update (`taskId`, optional `taskListId`, `title`, `notes`, `due`, `status`; pass `""` or `null` to clear `notes`/`due`; `status: "needsAction"` clears `completed`).
 - `tasks_move`: Reorder a task, nest under `parent`, position after `previous`, or move across lists (`destinationTasklist`).

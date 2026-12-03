@@ -1,6 +1,6 @@
 # Google Tasks MCP
 
-![gtasks mcp logo](logo.jpg)
+![gtasks mcp logo](https://raw.githubusercontent.com/zcaceres/gtasks-mcp/main/logo.jpg)
 
 [![npm version](https://img.shields.io/npm/v/gtasks-mcp.svg)](https://www.npmjs.com/package/gtasks-mcp)
 [![docs](https://img.shields.io/badge/docs-gtasks.zach.dev-1A56DB.svg)](https://gtasks.zach.dev)
@@ -153,7 +153,7 @@ All 13 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`,
 |------|-----------|-------------|-------------|
 | `tasks_list` | Yes | No | List tasks (`@default` by default, or `taskListId`, or `allLists: true`; active tasks by default with `includeCompleted`, `showDeleted`, `showAssigned`, `dueMin`/`dueMax`, `completedMin`/`completedMax`, `updatedMin`, `maxResults`, `pageToken`) |
 | `tasks_get` | Yes | No | Get full details for a single task (`taskId`, optional `taskListId`), including `webViewLink` and `assignmentInfo` |
-| `tasks_search` | Yes | No | Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`) |
+| `tasks_search` | Yes | No | Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`; scans up to 20 pages / 2,000 tasks per list and appends a truncation note if more remain) |
 | `tasks_create` | No | No | Create a task or subtask (`title`, optional `taskListId`, `notes`, calendar `due` `YYYY-MM-DD`, `parent`, `previous`) |
 | `tasks_update` | No | No | Partial patch update (`taskId`, optional `taskListId`, `title`, `notes`, `due`, `status`; pass `""` or `null` to clear `notes`/`due`; setting `status: "needsAction"` clears `completed`) |
 | `tasks_move` | No | No | Reorder a task, nest under `parent`, position after `previous`, or move across lists via `destinationTasklist` |

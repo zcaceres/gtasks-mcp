@@ -374,8 +374,8 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns canonical MCP tool definitions (5 read-only tools when readOnly=true, all 13 otherwise) (D8, D12, D24, D30). */
-export const listMcpTools = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
+/** Returns the derived MCP Tool Catalog (5 read-only tools when readOnly=true, all 13 otherwise) (D8, D12, D24, D30, D32). */
+export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 
 /** Returns true iff the MCP tool mutates Google Tasks state (D30, I1). */

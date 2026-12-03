@@ -27,7 +27,7 @@ bun run harness run scenarios/tasks
 
 ## By hand
 
-### 1. Live Google Tasks CRUD, Move & Clear (after `cli-and-verification` wires `gtasks`)
+### 1. Live Google Tasks CRUD, Move & Clear
 
 1. Run `gtasks tasks list` and verify only active tasks from `@default` appear cleanly. [TK-1]
 2. Run `gtasks tasks create "DD Smoke Task" --due 2026-12-31 --notes "hello"`, then `gtasks tasks get <id>` and verify the calendar due date and `webViewLink`. [TK-2, TK-4]

@@ -39,14 +39,14 @@ API errors with secret redaction (`D19`, `I6`), and formatting outputs cleanly w
 |---|---|---|
 | `validateListTaskListsRequest(input)` | Defaults `maxResults` to `20`, validates integer `1`–`100` and non-blank `pageToken` when supplied (D18) | `maxResults must be an integer between 1 and 100` / `pageToken must not be blank` |
 | `validateGetTaskListRequest(input)` | Rejects empty/whitespace-only `taskListId` (D18) | `taskListId must not be blank` |
-| `mapTaskListApiError(error, taskListId?)` | Maps upstream HTTP status / timeout / network errors to typed `TaskListError` and redacts Bearer/OAuth secrets (D19, I6) | `Task list not found: <id>` / `Unauthorized: Google Tasks API rejected credentials. Run \`gtasks auth login\` to re-authenticate.` / `Forbidden: insufficient Google Tasks API permissions` / `Rate limited by Google Tasks API: try again later` / `Google Tasks API rejected request: <redacted>` / `Google Tasks API request timed out after 30s` / `Google Tasks API error: <redacted>` |
+| `mapTaskListApiError(error, taskListId?)` | Maps upstream HTTP status / `auth` / `timeout` / `network` / `parse` errors to typed `TaskListError` and redacts Bearer/OAuth secrets (D19, D23, I6) | `Task list not found: <id>` / `Unauthorized: Google Tasks API rejected credentials. Run \`gtasks auth login\` to re-authenticate.` / `<redacted auth error>` / `Forbidden: insufficient Google Tasks API permissions` / `Rate limited by Google Tasks API: try again later` / `Google Tasks API rejected request: <redacted>` / `Google Tasks API request timed out after 30s` / `Google Tasks API error: <redacted>` |
 
 ## Queries (`src/tasklists/queries.ts`)
 
 | Function | Definition |
 |---|---|
 | `formatTaskListPage(page)` | Formats a `TaskListPage` cleanly (`No task lists found.` when empty, otherwise count header + `- <title> (id: <id>)` lines + optional `nextPageToken: <token>`) (D10, D18) |
-| `formatTaskListDetail(list)` | Formats one `TaskList` as `title:`, `id:`, and optional `updated:` lines without `undefined` fields (D10) |
+| `formatTaskListDetail(list)` | Formats one `TaskList` as `title:`, `id:`, and optional `updated:` / `selfLink:` lines without `undefined` fields (D10) |
 
 ## Harness
 

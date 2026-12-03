@@ -28,7 +28,7 @@ its `verbs.ts`, and each derived noun a function in its `queries.ts`.
 
 | Context | Nouns | Verbs (`verbs.ts`) | Queries (`queries.ts`) | Harness commands |
 |---|---|---|---|---|
-| `src/auth/` | `OAuthClientConfig`, `OAuthCredentials`, `AuthorizationRequest`, `LoopbackCallbackResult`, `CredentialAction`, `AuthStatus`, `AuthError` | `planClientConfigLookup`, `resolveClientConfig`, `resolveCredentialsPath`, `parseCredentialsFile`, `buildAuthorizationRequest`, `validateLoopbackCallback`, `finalizeAuthenticatedCredentials`, `serializeCredentialsFile`, `selectRevocationToken`, `planCredentialRefresh`, `mergeRefreshedCredentials`, `mapRefreshError` | `authStatus` | `resolve-client-config`, `auth-status`, `authenticate`, `refresh-credentials`, `logout` |
+| `src/auth/` | `OAuthClientConfig`, `OAuthCredentials`, `AccessMode`, `AuthorizationRequest`, `LoopbackCallbackResult`, `CredentialAction`, `AuthStatus`, `AuthError` | `planClientConfigLookup`, `resolveClientConfig`, `resolveCredentialsPath`, `parseCredentialsFile`, `parseReadOnlyEnv`, `buildAuthorizationRequest`, `validateLoopbackCallback`, `finalizeAuthenticatedCredentials`, `serializeCredentialsFile`, `selectRevocationToken`, `planCredentialRefresh`, `mergeRefreshedCredentials`, `mapRefreshError` | `accessMode`, `isReadOnlyScope`, `authStatus` | `resolve-client-config`, `access-mode`, `auth-status`, `authenticate`, `refresh-credentials`, `logout` |
 
 ## External systems
 

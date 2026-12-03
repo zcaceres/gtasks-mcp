@@ -16,7 +16,7 @@ and the DD harness.
 
 ## Scope
 
-**In:** `src/auth/{nouns,verbs,queries,ports}.ts`, `src/integrations/env/mock.ts`, `src/integrations/fs/mock.ts`,
+**In:** `src/auth/{nouns,verbs,queries,ports}.ts`, `src/shared/redact.ts`, `src/integrations/env/mock.ts`, `src/integrations/fs/mock.ts`,
 `cli/commands/{auth,env,fs}.ts`, unit tests, and Slice 01 scenario.
 
 **Out:** Read-only mode (covered by `read-only-mode` per `D30`), loopback OAuth login & logout
@@ -35,7 +35,7 @@ and the DD harness.
 | `EnvSnapshot` | `{ platform: 'darwin' \| 'linux' \| 'win32', homeDir: string, vars: Readonly<Record<string, string \| undefined>> }` |
 | `OAuthClientConfig` | `{ clientId: string, clientSecret: string, redirectUri?: string, source: 'env-inline' \| 'env-path' \| 'default-config-dir', path?: string }` |
 | `OAuthCredentials` | `{ accessToken?: string, refreshToken?: string, expiryDate?: number, scope?: string, tokenType?: string }` |
-| `AuthStatus` | `{ configured: boolean, configSource?: OAuthClientConfigSource, configPath?: string, configError?: string, authenticated: boolean, credentialsPath: string, credentialsError?: string, expired?: boolean, expiresAt?: string }` |
+| `AuthStatus` | `{ configured: boolean, configSource?: OAuthClientConfigSource, configPath?: string, configError?: string, authenticated: boolean, credentialsPath: string, credentialsError?: string, accessMode: AccessMode, expired?: boolean, expiresAt?: string }` |
 
 ## Verbs (`src/auth/verbs.ts`)
 
@@ -52,7 +52,7 @@ The derived nouns this slice computes. Never stored, never refused.
 
 | Function | Definition |
 |---|---|
-| `authStatus(input)` | Computes `AuthStatus` from client config result, credentials path/parse result, and `now` (`expired` is `true` when `expiryDate !== undefined && now.getTime() >= expiryDate`), redacting all error strings and omitting secrets (D6, D13, I6) |
+| `authStatus(input)` | Computes `AuthStatus` from client config result, credentials path/parse result, `envReadOnly`/`flagReadOnly`, and `now` (`expired` is `true` when `expiryDate !== undefined && now.getTime() >= expiryDate`), including effective `accessMode`, redacting all error strings and omitting secrets (D6, D13, D30, I6) |
 
 ## Harness
 

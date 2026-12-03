@@ -18,7 +18,30 @@ Enforce invariant **`I1`** across all three Form Factors (`cli`, `mcp-stdio`, `m
 
 ## Scope
 
-**In:** `listMcpTools(options?)` & `isMutatingMcpTool` in `src/mcp/queries.ts`, read-only guards in
-`src/app/mcp-service.ts` & `src/app/cli-runner.ts`, `--read-only` flag in `src/http/verbs.ts` & `src/cli/verbs.ts`,
-`src/integrations/mcp/{server,http}.ts`, `src/index.ts`, `src/cli.ts`, harness updates in `cli/commands/mcp.ts`,
-Slice 02 scenario, and `src/integrations/mcp/readonly.test.ts`.
+**In:** `mcpToolCatalog(options?)` & `isMutatingMcpTool` in `src/mcp/queries.ts`, read-only guards in
+`src/app/mcp-service.ts` & `src/app/cli-runner.ts`, `--read-only` flag in `src/integrations/mcp/args.ts` &
+`src/cli/verbs.ts`, `src/integrations/mcp/{server,http}.ts`, `src/index.ts`, `src/cli.ts`, harness updates in
+`cli/commands/mcp.ts`, Slice 02 scenario, and `src/integrations/mcp/readonly.test.ts`.
+
+## Queries (`src/mcp/queries.ts`)
+
+| Function | Definition |
+|---|---|
+| `mcpToolCatalog(options?)` | Returns the 5 read-only tools when `options.readOnly === true`, or all 13 tools otherwise (`D8`, `D30`, `D32`) |
+| `isMutatingMcpTool(name)` | Returns `true` iff `name` is one of the 8 mutating tools (`tasklists_{create,update,delete}`, `tasks_{create,update,move,delete,clear}`) (`D30`, `I1`) |
+
+## Harness
+
+| Command | Kind | What it does |
+|---|---|---|
+| `mcp-tool-catalog [--read-only]` | domain | Prints the derived **MCP Tool Catalog** (5 read-only tools with `--read-only`, 13 otherwise) (`D30`, `D32`) |
+| `mcp-call-tool [--read-only] <name> [jsonArgs]` | domain | Evaluates effective Access Mode from `--read-only`, `GTASKS_READ_ONLY`, and stored credentials; refuses all 8 mutating tools locally when `read-only` (`I1`) |
+
+## Placeholders
+
+*(None.)*
+
+## Tests
+
+- **Integration tests** (`src/integrations/mcp/readonly.test.ts`): `--read-only` parsing in `stdio` and `--http` server args, 5-tool filtering & all 8 local mutation refusals across MCP SDK, live Streamable HTTP, and CLI (including `tasks.readonly` stored credentials and invalid `GTASKS_READ_ONLY` fail-fast), while allowing all 5 read-only tools and MCP resources (`RO-1..RO-4`, `D30`, `I1`).
+- **Scenario:** `scenarios/read-only-mode/02-readonly-enforcement-all-form-factors.txt`.

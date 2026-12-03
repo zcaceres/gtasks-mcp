@@ -26,7 +26,7 @@ bun run harness run scenarios/task-lists
 
 ## By hand
 
-### 1. Live Google Tasks List CRUD (after `cli-and-verification` wires `gtasks`)
+### 1. Live Google Tasks List CRUD
 
 1. Run `gtasks lists list` and confirm your real Google Task Lists print cleanly without `undefined` fields. [TL-1]
 2. Run `gtasks lists create "DD Smoke List"`, note its ID, run `gtasks lists update <id> "DD Smoke List Renamed"`, and verify via `gtasks lists get <id>`. [TL-2, TL-3, TL-4]

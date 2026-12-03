@@ -52,9 +52,19 @@ describe('Read-only mode across MCP stdio/SDK, Streamable HTTP, and CLI (RO-1..R
         'tasks_search',
       ]);
 
-      // Reads & resources succeed
-      const readList = await client.callTool({ name: 'tasks_list', arguments: {} });
-      expect(readList.isError).toBe(false);
+      // All 5 read-only tools & both MCP resource operations succeed (RO-4)
+      for (const readCall of [
+        { name: 'tasklists_list', args: {} },
+        { name: 'tasklists_get', args: { taskListId: '@default' } },
+        { name: 'tasks_list', args: {} },
+        { name: 'tasks_get', args: { taskId: 'task_1' } },
+        { name: 'tasks_search', args: { query: 'milk' } },
+      ]) {
+        const res = await client.callTool({ name: readCall.name, arguments: readCall.args });
+        expect(res.isError).toBe(false);
+      }
+      const listedRes = await client.listResources();
+      expect(listedRes.resources.length).toBeGreaterThan(0);
       const readRes = await client.readResource({ uri: 'gtasks:///lists/list_work/tasks/task_w1' });
       expect(readRes.contents.length).toBe(1);
 

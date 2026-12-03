@@ -3,7 +3,7 @@
 How an **Agent** or **CLI User** lists, retrieves, searches, creates, updates, moves, deletes, and clears Google
 **Tasks** (including 1-level subtasks, cross-list moves, server-side filters, calendar **Due Dates**, and
 `webViewLink`/`assignmentInfo`) through the pure `src/tasks/` bounded context and shared Google Tasks API v1 REST
-client. Built so far as the harness ([plan](plan.md)).
+client ([plan](plan.md)).
 
 Rules that hold whichever journey is involved, and the decisions (D#), questions (U#) and invariants (I#) cited here,
 are in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md). These criteria say what the Agent and CLI User can do and see;

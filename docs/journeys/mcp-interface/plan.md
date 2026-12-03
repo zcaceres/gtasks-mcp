@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D7–D12, D18–D25, D30, I1, I3, I4, I6.
+- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D7–D12, D18–D25, D30–D32, I1, I3, I4, I6.
 - Legacy `index.ts` (preserved in git history) & `github-archive/` PRs/issues (`#23` `nextCursor: null`, `#25`, `#33`, `#36`): legacy 7 tools, `gtasks:///<id>` resource scan, startup `process.exit(1)`.
 - Sibling `~/fetch-mcp`: `@modelcontextprotocol/sdk@^1.32.2` server structure and cross-vendor MCP `2025-11-25` conformance patterns.
 
@@ -18,14 +18,14 @@ An **Agent** connects to `gtasks-mcp` over `stdio` (`2025-11-25`). Pure protocol
 strict argument parsing, **Task Resource** URI parsing/formatting (`gtasks:///lists/<taskListId>/tasks/<taskId>`; `D9`),
 and composite cursor encode/decode (`D25`). An app-level dispatcher (`src/app/mcp-service.ts`) links `src/mcp/`,
 `src/tasklists/`, and `src/tasks/` over port interfaces — shared by the harness (`cli/commands/mcp.ts`), the reusable
-MCP SDK server (`src/integrations/mcp/server.ts`), and later Streamable HTTP (`streamable-http`). `src/index.ts` wires
-the `stdio` entrypoint with lazy `AuthRuntime` (`D23`, `I3`).
+MCP SDK server (`src/integrations/mcp/server.ts`), and Streamable HTTP (`streamable-http`). `src/index.ts` wires
+the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30`, `I3`).
 
 ## Contexts, verbs and queries
 
 | Context | Nouns | Verbs (`verbs.ts`) | Queries (`queries.ts`) | Harness commands |
 |---|---|---|---|---|
-| `src/mcp/` | `TaskResourceUri`, `TaskResourceTemplate`, `ResourceCursor`, `McpToolName`, `McpToolDefinition`, `McpToolAnnotations`, `McpToolResult`, `TaskResourceItem`, `TaskResourcePage`, `TaskResourceContent`, `McpError` | `parseTaskResourceUri`, `decodeResourceCursor`, `parseMcpToolCall` | `listMcpTools`, `taskResourceTemplate`, `formatTaskResourceUri`, `encodeResourceCursor` | `list-mcp-tools`, `mcp-call-tool`, `list-task-resources`, `read-task-resource` |
+| `src/mcp/` | `TaskResourceUri`, `TaskResourceTemplate`, `ResourceCursor`, `McpToolName`, `McpToolDefinition`, `McpToolAnnotations`, `McpToolResult`, `TaskResourceItem`, `TaskResourcePage`, `TaskResourceContent`, `McpError` | `parseTaskResourceUri`, `decodeResourceCursor`, `parseMcpToolCall` | `mcpToolCatalog`, `isMutatingMcpTool`, `taskResourceTemplate`, `formatTaskResourceUri`, `encodeResourceCursor` | `mcp-tool-catalog`, `mcp-call-tool`, `list-task-resources`, `read-task-resource` |
 
 *(App-level composition in `src/app/mcp-service.ts` links `src/mcp/`, `src/tasklists/`, and `src/tasks/` without bounded contexts importing each other.)*
 
@@ -40,7 +40,7 @@ the `stdio` entrypoint with lazy `AuthRuntime` (`D23`, `I3`).
 
 ### Done
 
-1. **01 — MCP Tools & Resources Core (Tracer Bullet).** Pure `src/mcp/{nouns,queries,verbs,ports}.ts`, app-level `src/app/mcp-service.ts` linking `src/mcp/`, `src/tasklists/`, and `src/tasks/`, harness commands (`list-mcp-tools`, `mcp-call-tool`, `list-task-resources`, `read-task-resource`), unit tests, and Slice 01 scenario. Covers MC-1 (catalog/template), MC-2, MC-3, MC-4, MC-5.
+1. **01 — MCP Tools & Resources Core (Tracer Bullet).** Pure `src/mcp/{nouns,queries,verbs,ports}.ts`, app-level `src/app/mcp-service.ts` linking `src/mcp/`, `src/tasklists/`, and `src/tasks/`, harness commands (`mcp-tool-catalog`, `mcp-call-tool`, `list-task-resources`, `read-task-resource`), unit tests, and Slice 01 scenario. Covers MC-1 (catalog/template), MC-2, MC-3, MC-4, MC-5.
    ([spec](specs/01-mcp-tools-and-resources-core/spec.md), `scenarios/mcp-interface/01-mcp-tools-and-resources-core.txt`)
 2. **02 — MCP SDK Server & `stdio` Entrypoint (`gtasks-mcp`).** Installed `@modelcontextprotocol/sdk@^1.32.2`, implemented reusable `createGTasksMcpServer()` in `src/integrations/mcp/server.ts` and `stdio` entrypoint `src/index.ts` with lazy `AuthRuntime` (`D23`, `I3`), plus SDK in-memory and real `stdio` subprocess integration tests. Covers MC-1, MC-2, MC-3, MC-4, MC-5 (over real MCP protocol).
    ([spec](specs/02-mcp-sdk-server-and-stdio/spec.md))

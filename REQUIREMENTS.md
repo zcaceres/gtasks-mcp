@@ -56,6 +56,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Form Factor:** one of the three supported interfaces (`cli`, `mcp-stdio`, `mcp-http`) (D1).
 - **Access Mode** *(derived)*: `"read-only"` or `"read-write"`, computed from `--read-only`, `GTASKS_READ_ONLY`, and stored OAuth Credentials scope, never stored (D30, D31, I1).
 - **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present, expired, and their effective Access Mode; computed from config, credentials, environment, and Clock, never stored (D6, D13, D30).
+- **MCP Tool Catalog** *(derived)*: the set of MCP tools advertised by `gtasks-mcp` — all 13 tools by default or the 5 read-only tools when started in `read-only` Access Mode — computed from static tool definitions and startup Access Mode, never stored (D8, D12, D30, D32).
 
 ### Verbs
 
@@ -245,7 +246,7 @@ for an undecided rule and will change with it.
 
 ### D29. Local `gtasks` CLI command tree and output contract
 
-- **Decided (2026-12-01):** The `gtasks` binary exposes `auth` (`login [--no-browser] [--read-only]`, `status`, `logout`), `lists` (`list`, `get`, `create`, `update`, `delete`), `tasks` (`list`, `get`, `search`, `create`, `update`, `move`, `delete`, `clear`), `--help`, and `--version`. Every operational command supports `--json` for machine-readable JSON on `stdout` (defaulting to clean structured text per D10), rejects unknown commands/flags fast, and writes redacted errors to `stderr` with exit code `1` (I6).
+- **Decided (2026-12-02):** The `gtasks` binary exposes `auth` (`login [--no-browser] [--read-only]`, `status [--read-only]`, `logout`), `lists` (`list`, `get`, `create`, `update`, `delete`), `tasks` (`list`, `get`, `search`, `create`, `update`, `move`, `delete`, `clear`), `--help`, and `--version`. Every operational command supports `--json` for machine-readable JSON on `stdout` (defaulting to clean structured text per D10), rejects unknown commands/flags fast, and writes redacted errors to `stderr` with exit code `1` (I6).
 
 ### D30. Read-only Access Mode, `tasks.readonly` scope, and defense-in-depth mutation guards
 
@@ -254,6 +255,10 @@ for an undecided rule and will change with it.
 ### D31. Task Resource verbs and derived Access Mode in Terminology
 
 - **Decided (2026-12-02):** Add `list task resources` and `read task resource` to Terminology → Verbs (matching the Agent operations on **Task Resource** in `D9` and `D25`), and mark **Access Mode** as *(derived)* in Terminology → Nouns (matching `accessMode` in `src/auth/queries.ts` and `D30`).
+
+### D32. MCP Tool Catalog as a derived noun in Terminology
+
+- **Decided (2026-12-02):** Add **MCP Tool Catalog** *(derived)* to Terminology → Nouns (matching `mcpToolCatalog` in `src/mcp/queries.ts` and `mcp-tool-catalog` in the harness; `D8`, `D12`, `D30`), while treating transport/CLI envelope harness helpers (`mcp-call-tool`, `validate-http-request`, `run-cli`) as protocol/CLI plumbing outside domain Terminology.
 
 ## Undecided Questions
 

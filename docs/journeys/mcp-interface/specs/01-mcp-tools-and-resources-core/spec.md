@@ -10,7 +10,7 @@ Covers [acceptance criteria](../../acceptance-criteria.md) MC-1 (catalog/templat
 Build the pure `src/mcp/` protocol bounded context (13 Terminology-aligned tool definitions with flat
 `additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations, strict argument parsing, Task Resource URI
 formatting/parsing, and composite cursor encode/decode), wire the app-level `src/app/mcp-service.ts` dispatcher linking
-`src/mcp/`, `src/tasklists/`, and `src/tasks/`, and expose harness commands (`list-mcp-tools`, `mcp-call-tool`,
+`src/mcp/`, `src/tasklists/`, and `src/tasks/`, and expose harness commands (`mcp-tool-catalog`, `mcp-call-tool`,
 `list-task-resources`, `read-task-resource`) verified by unit tests and Slice 01 scenario.
 
 **Done when:** the tests below pass, and `scenarios/mcp-interface/01-mcp-tools-and-resources-core.txt` replays cleanly
@@ -26,8 +26,8 @@ formatting/parsing, and composite cursor encode/decode), wire the app-level `src
 
 ## Vocabulary
 
-- **Agent**, **Task List**, **Task**, **Task Status**, **Due Date**, **Assignment Info**, **Task Resource**, **Page**
-- **list/get/create/update/delete task list**, **list/get/search/create/update/move/delete/clear tasks**
+- **Agent**, **Task List**, **Task**, **Task Status**, **Due Date**, **Assignment Info**, **Task Resource**, **MCP Tool Catalog** *(derived)*, **Page**
+- **list/get/create/update/delete task list**, **list/get/search/create/update/move/delete/clear tasks**, **list task resources**, **read task resource**
 
 ## Verbs (`src/mcp/verbs.ts`)
 
@@ -41,7 +41,8 @@ formatting/parsing, and composite cursor encode/decode), wire the app-level `src
 
 | Function | Definition |
 |---|---|
-| `listMcpTools()` | Returns all 13 `McpToolDefinition` objects with flat `additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations (`D8`, `D12`, `D24`) |
+| `mcpToolCatalog(options?)` | Returns the derived **MCP Tool Catalog** — 5 read-only `McpToolDefinition` objects when `options.readOnly === true`, all 13 otherwise — with flat `additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations (`D8`, `D12`, `D24`, `D30`, `D32`) |
+| `isMutatingMcpTool(name)` | Returns `true` iff the MCP tool mutates Google Tasks state (`D30`, `I1`) |
 | `taskResourceTemplate()` | Returns the MCP Resource Template for `gtasks:///lists/{taskListId}/tasks/{taskId}` (`D9`) |
 | `formatTaskResourceUri(taskListId, taskId)` | Formats `gtasks:///lists/<encodedTaskListId>/tasks/<encodedTaskId>` (`D9`) |
 | `encodeResourceCursor(cursor)` | Encodes `{ l, t? }` as opaque base64url JSON (`D25`) |
@@ -50,8 +51,8 @@ formatting/parsing, and composite cursor encode/decode), wire the app-level `src
 
 | Command | Kind | What it does |
 |---|---|---|
-| `list-mcp-tools` | domain | Prints all 13 MCP tool names with their annotations (`ro`, `dest`, `idem`, `open`) |
-| `mcp-call-tool <name> [jsonArgs]` | domain | Parses & dispatches an MCP tool call against the world's `gtasks` mock, printing `[ok]` or `[isError]` followed by clean text |
+| `mcp-tool-catalog [--read-only]` | domain | Prints the derived **MCP Tool Catalog** (5 tools with `--read-only`, 13 otherwise) with annotations (`ro`, `dest`, `idem`, `open`) (`D30`, `D32`) |
+| `mcp-call-tool [--read-only] <name> [jsonArgs]` | domain | Parses & dispatches an MCP tool call against the world's `gtasks` mock, printing `[ok]` or `[isError]` followed by clean text |
 | `list-task-resources [--cursor <c>] [--page-size <n>]` | domain | Calls `listTaskResources` across lists with composite cursor pagination, printing URIs and optional `nextCursor:` |
 | `read-task-resource <uri>` | domain | Parses `gtasks:///lists/<taskListId>/tasks/<taskId>` and reads that single task in O(1), printing `uri:` + clean detail |
 

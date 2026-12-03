@@ -150,6 +150,35 @@ describe('Task error mapping & clean formatting (TK-2, TK-8, D8, D10, D19, I6)',
     });
     const red = mapTaskApiError({ kind: 'http', status: 500, message: 'err Bearer ya29.secret' });
     expect(red.message).toBe('Google Tasks API error: err Bearer [REDACTED]');
+
+    expect(mapTaskApiError({ kind: 'http', status: 400, message: 'bad parent Bearer ya29.tok' })).toEqual({
+      code: 'invalid_request',
+      message: 'Google Tasks API rejected request: bad parent Bearer [REDACTED]',
+    });
+    expect(mapTaskApiError({ kind: 'http', status: 401, message: 'Unauthorized' })).toEqual({
+      code: 'unauthorized',
+      message: 'Unauthorized: Google Tasks API rejected credentials. Run `gtasks auth login` to re-authenticate.',
+    });
+    expect(mapTaskApiError({ kind: 'http', status: 403, message: 'Forbidden' })).toEqual({
+      code: 'forbidden',
+      message: 'Forbidden: insufficient Google Tasks API permissions',
+    });
+    expect(mapTaskApiError({ kind: 'http', status: 429, message: 'Quota exceeded' })).toEqual({
+      code: 'rate_limited',
+      message: 'Rate limited by Google Tasks API: try again later',
+    });
+    expect(mapTaskApiError({ kind: 'timeout', message: 'aborted' })).toEqual({
+      code: 'timeout',
+      message: 'Google Tasks API request timed out after 30s',
+    });
+    expect(mapTaskApiError({ kind: 'parse', message: 'unexpected token Bearer ya29.p' })).toEqual({
+      code: 'upstream_error',
+      message: 'Google Tasks API error: unexpected token Bearer [REDACTED]',
+    });
+    expect(mapTaskApiError({ kind: 'auth', message: 'No OAuth credentials found' })).toEqual({
+      code: 'unauthorized',
+      message: 'No OAuth credentials found',
+    });
   });
 
   it('formats tasks cleanly with webViewLink and assignmentInfo without undefined', () => {

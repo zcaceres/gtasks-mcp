@@ -2,12 +2,12 @@ import { describe, expect, it } from 'bun:test';
 import { createMcpService } from '../app/mcp-service.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { TaskId, TaskListId } from '../shared/types.ts';
-import { encodeResourceCursor, formatTaskResourceUri, listMcpTools, taskResourceTemplate } from './queries.ts';
+import { encodeResourceCursor, formatTaskResourceUri, mcpToolCatalog, taskResourceTemplate } from './queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from './verbs.ts';
 
 describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => {
   it('exposes all 13 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
-    const tools = listMcpTools();
+    const tools = mcpToolCatalog();
     expect(tools.map((t) => t.name)).toEqual([
       'tasklists_list',
       'tasklists_get',
@@ -154,12 +154,53 @@ describe('App-level MCP service dispatch & resource pagination (MC-2..MC-5)', ()
     const createdList = await service.callTool('tasklists_create', { title: 'Books' });
     expect(createdList).toEqual({ isError: false, text: 'created Books (id: list_4)' });
 
+    const fetchedList = await service.callTool('tasklists_get', { taskListId: 'list_4' });
+    expect(fetchedList.isError).toBe(false);
+    expect(fetchedList.text).toContain('title: Books');
+
+    const renamedList = await service.callTool('tasklists_update', { taskListId: 'list_4', title: 'Reading' });
+    expect(renamedList).toEqual({ isError: false, text: 'updated Reading (id: list_4)' });
+
+    const createdTask = await service.callTool('tasks_create', {
+      taskListId: 'list_4',
+      title: 'Read DDD book',
+      due: '2026-07-01',
+    });
+    expect(createdTask).toEqual({ isError: false, text: 'created Read DDD book (id: task_5)' });
+
+    const searched = await service.callTool('tasks_search', { taskListId: 'list_4', query: 'ddd' });
+    expect(searched.isError).toBe(false);
+    expect(searched.text).toContain('Found 1 matching task for "ddd":');
+
+    const moved = await service.callTool('tasks_move', {
+      taskListId: 'list_4',
+      taskId: 'task_5',
+      destinationTasklist: 'list_work',
+    });
+    expect(moved).toEqual({ isError: false, text: 'moved task_5 list=list_work parent=none' });
+
+    const deletedTask = await service.callTool('tasks_delete', { taskListId: 'list_work', taskId: 'task_5' });
+    expect(deletedTask).toEqual({ isError: false, text: 'deleted task_5' });
+
+    const cleared = await service.callTool('tasks_clear', { taskListId: '@default' });
+    expect(cleared).toEqual({ isError: false, text: 'cleared completed tasks from @default' });
+
+    const deletedList = await service.callTool('tasklists_delete', { taskListId: 'list_4' });
+    expect(deletedList).toEqual({ isError: false, text: 'deleted list_4' });
+
     const readRes = await service.readTaskResource('gtasks:///lists/list_work/tasks/task_w1');
     expect(readRes.ok).toBe(true);
     if (readRes.ok) {
       expect(readRes.value.mimeType).toBe('text/plain');
       expect(readRes.value.text).toContain('title: Ship v2 release');
       expect(readRes.value.text).toContain('webViewLink: https://tasks.google.com/task/task_w1');
+    }
+
+    const missingRes = await service.readTaskResource('gtasks:///lists/list_work/tasks/task_missing');
+    expect(missingRes.ok).toBe(false);
+    if (!missingRes.ok) {
+      expect(missingRes.error.code).toBe('not_found');
+      expect(missingRes.error.message).toBe('Task not found: task_missing');
     }
   });
 });

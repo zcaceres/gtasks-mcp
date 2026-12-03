@@ -35,5 +35,5 @@ bun run harness run scenarios/authentication
    - Verify `stat -f '%Lp' ~/.config/gtasks-mcp/credentials.json` (macOS) or `stat -c '%a'` (Linux) prints `600`. [AU-4, I2]
 3. Run `gtasks auth status`.
    - Prints configured/authenticated status, expiry timestamp, and resolved paths without printing any secret or token. [AU-3, I6]
-4. Run `gtasks auth login --no-browser`, open the printed URL manually, and verify credentials refresh cleanly. [AU-4]
+4. Run `gtasks auth login --no-browser`, open the printed URL manually, and verify login completes and saves credentials cleanly. [AU-4]
 5. Run `gtasks auth logout` and verify the credentials file is removed and a second `gtasks auth logout` still succeeds. [AU-9]

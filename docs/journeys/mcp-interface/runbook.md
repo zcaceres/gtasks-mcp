@@ -23,7 +23,7 @@ bun run harness run scenarios/mcp-interface
 
 ## By hand
 
-### 1. MCP Inspector / Desktop Client Smoke Check (after Slice 02 & `cli-and-verification` build `dist/index.js`)
+### 1. MCP Inspector / Desktop Client Smoke Check
 
 1. Start `bun run src/index.ts` (or `node dist/index.js`) from Claude Desktop, Cursor, Gemini CLI, or MCP Inspector with no credentials stored; verify `initialize`, `tools/list` (13 tools), and `resources/templates/list` succeed with zero non-JSON-RPC `stdout` output. [MC-1, MC-6]
 2. Call `tasks_list` before logging in; verify `isError: true` instructs running `gtasks auth login`. [MC-3]

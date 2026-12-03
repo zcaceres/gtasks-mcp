@@ -1,18 +1,18 @@
 import { createMcpService } from '../../src/app/mcp-service.ts';
 import { createAuthRuntime } from '../../src/integrations/oauth/runtime.ts';
-import { listMcpTools } from '../../src/mcp/queries.ts';
+import { mcpToolCatalog } from '../../src/mcp/queries.ts';
 import { err, ok } from '../../src/shared/types.ts';
 import type { Command } from '../command.ts';
 
-export const listMcpToolsCommand: Command = {
+export const mcpToolCatalogCommand: Command = {
   kind: 'domain',
-  usage: 'list-mcp-tools [--read-only]',
-  summary: 'list MCP tools with MCP 2025-11-25 annotations (5 tools with --read-only, 13 otherwise)',
+  usage: 'mcp-tool-catalog [--read-only]',
+  summary: 'inspect derived MCP Tool Catalog with MCP 2025-11-25 annotations (5 tools with --read-only, 13 otherwise)',
   run: async (args) => {
     const readOnly = args.includes('--read-only');
-    if (args.some((arg) => arg !== '--read-only')) return err(`usage: ${listMcpToolsCommand.usage}`);
+    if (args.some((arg) => arg !== '--read-only')) return err(`usage: ${mcpToolCatalogCommand.usage}`);
     return ok(
-      listMcpTools({ readOnly }).map(
+      mcpToolCatalog({ readOnly }).map(
         (t) =>
           `${t.name} [ro=${t.annotations.readOnlyHint} dest=${t.annotations.destructiveHint} idem=${t.annotations.idempotentHint} open=${t.annotations.openWorldHint}]`,
       ),

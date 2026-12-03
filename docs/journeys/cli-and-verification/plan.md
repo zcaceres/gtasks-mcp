@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D4, D7, D8, D10, D13–D29, I4, I6.
+- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D4, D7, D8, D10, D13–D16, D18–D30, I4, I6.
 - Sibling `~/fetch-mcp`: `bun build --target node`, `verify:replay` / `verify:live` multi-form-factor runner pattern.
 - GitHub issues `#6` and `#8`: clean container/Docker ergonomics (`D27`).
 
@@ -52,5 +52,4 @@ _All planned slices for `cli-and-verification` are complete._
 
 ## Deferred
 
-*(None — read-only mode shipped in `read-only-mode` per `D30`.)*
-- Static landing page (`site/`) and GitHub Actions CI/Pages workflows: release wrap-up after `read-only-mode`.
+*(None — read-only mode shipped in `read-only-mode` per `D30`, and the static landing page (`site/`) and GitHub Actions CI/Pages workflows shipped for v2.0.0 per `D3`.)*

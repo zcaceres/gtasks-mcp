@@ -65,15 +65,41 @@ describe('startStreamableHttpServer end-to-end (SH-1..SH-4, D12, D23, D26, I5, I
     });
     expect(sseRes.status).toBe(404);
 
-    // 405 + Allow: POST on GET /mcp (D12, D26)
-    const getRes = await rawHttpRequest({
+    // 405 + Allow: POST on GET and DELETE /mcp (D12, D26)
+    for (const method of ['GET', 'DELETE']) {
+      const disallowed = await rawHttpRequest({
+        port: server.port,
+        method,
+        path: '/mcp',
+        headers: { Host: `127.0.0.1:${server.port}` },
+      });
+      expect(disallowed.status).toBe(405);
+      expect(disallowed.headers.allow).toBe('POST');
+    }
+
+    // Direct JSON response (enableJsonResponse: true) on POST /mcp (SH-4, D26)
+    const rawInit = await rawHttpRequest({
       port: server.port,
-      method: 'GET',
+      method: 'POST',
       path: '/mcp',
-      headers: { Host: `127.0.0.1:${server.port}` },
+      headers: {
+        Host: `127.0.0.1:${server.port}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'raw-probe', version: '1.0.0' },
+        },
+      }),
     });
-    expect(getRes.status).toBe(405);
-    expect(getRes.headers.allow).toBe('POST');
+    expect(rawInit.status).toBe(200);
+    expect(rawInit.headers['content-type']).toContain('application/json');
 
     // 403 on evil Host header (DNS rebinding guard; I5)
     const evilHost = await rawHttpRequest({
@@ -144,6 +170,20 @@ describe('startStreamableHttpServer end-to-end (SH-1..SH-4, D12, D23, D26, I5, I
       const errText =
         Array.isArray(failed.content) && failed.content[0] && 'text' in failed.content[0] ? failed.content[0].text : '';
       expect(errText).toBe('Google Tasks API error: boom Bearer [REDACTED]');
+
+      // Lazy auth error over HTTP without crashing or leaking secrets (SH-4, D23, I6)
+      mock.failNext({
+        kind: 'auth',
+        message: 'No OAuth credentials found. Run `gtasks auth login` first. Bearer ya29.http-auth-leak',
+      });
+      const lazyAuth = await client.callTool({ name: 'tasks_list', arguments: {} });
+      expect(lazyAuth.isError).toBe(true);
+      const authText =
+        Array.isArray(lazyAuth.content) && lazyAuth.content[0] && 'text' in lazyAuth.content[0]
+          ? lazyAuth.content[0].text
+          : '';
+      expect(authText).toContain('gtasks auth login');
+      expect(authText).not.toContain('ya29.http-auth-leak');
     } finally {
       await client.close();
     }

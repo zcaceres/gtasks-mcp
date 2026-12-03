@@ -17,7 +17,7 @@ cleanly (`bun run harness run scenarios/streamable-http/01-http-args-and-dns-reb
 
 ## Scope
 
-**In:** `src/http/{nouns,queries,verbs,http.test}.ts`, `cli/commands/http.ts`, and Slice 01 scenario.
+**In:** `src/http/{nouns,queries,verbs,http.test}.ts`, `src/integrations/mcp/{args,args.test}.ts`, `cli/commands/http.ts`, and Slice 01 scenario.
 
 **Out:** Live Node HTTP server + `@modelcontextprotocol/sdk` `StreamableHTTPServerTransport` + `src/index.ts` `--http`
 wiring (Slice 02).
@@ -41,7 +41,7 @@ wiring (Slice 02).
 
 | Command | Kind | What it does |
 |---|---|---|
-| `validate-http-request <method> <path> [--bound-host <h>] [--bound-port <p>] [--host <h>] [--origin <o>] [--allowed-hosts <csv>] [--allowed-origins <csv>]` | domain | Evaluates `validateHttpRequest` and prints `allow` or `<status> <message>` |
+| `validate-http-request <method> <path> [--bound-host <h>] [--bound-port <p>] [--host <h>] [--origin <o>] [--allowed-hosts <csv>] [--allowed-origins <csv>]` | domain | Evaluates `validateHttpRequest` and prints `allow`, `405 Method Not Allowed (Allow: POST)`, or `<status> <message>` |
 
 ## Placeholders
 
@@ -49,5 +49,5 @@ wiring (Slice 02).
 
 ## Tests
 
-- **Example tests** (`src/http/http.test.ts`): `parseServerArgs` defaults, `--http`, `--host`/`--port` (space and `=` forms), IPv6 `[::1]`, error cases; `validateHttpRequest` for loopback valid/evil `Host`/`Origin`, wrong port, missing `Host`, trailing-slash `Origin`, non-loopback `0.0.0.0` + `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS`, `/sse` `404`, and `GET /mcp` `405` with `Allow: POST`.
+- **Example tests** (`src/integrations/mcp/args.test.ts`, `src/http/http.test.ts`): `parseServerArgs` defaults, `--http`, `--host`/`--port` (space and `=` forms), IPv6 `[::1]`, `--read-only`, error cases; `validateHttpRequest` for loopback valid/evil `Host`/`Origin`, wrong port, missing `Host`, trailing-slash `Origin`, non-loopback `0.0.0.0` + `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS`, `/sse` `404`, and `GET /mcp` `405` with `Allow: POST`.
 - **Scenario:** `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt`.

@@ -19,8 +19,7 @@ cleanly (`bun run harness run scenarios/authentication/02-loopback-authenticate-
 **In:** Pure loopback URL/callback/credential serialization & logout verbs in `src/auth/`, `src/integrations/oauth/mock.ts`,
 `cli/commands/oauth.ts`, `authenticate` and `logout` commands in `cli/commands/auth.ts`, unit tests, and Slice 02 scenario.
 
-**Out:** Read-only login scope (covered by `read-only-mode` per `D30`), proactive token refresh & non-clobbering merge
-(Slice 03), real `google-auth-library` HTTP server & OS filesystem store (Slice 04).
+**Out:** Proactive token refresh & non-clobbering merge (Slice 03), real `google-auth-library` HTTP server & OS filesystem store (Slice 04). (Read-only login scope criteria and enforcement are detailed in `docs/journeys/read-only-mode/` per `D30`.)
 
 ## Vocabulary
 
@@ -49,7 +48,7 @@ cleanly (`bun run harness run scenarios/authentication/02-loopback-authenticate-
 
 | Command | Kind | What it does |
 |---|---|---|
-| `authenticate [--no-browser]` | domain | Resolves config/path, runs loopback flow + code exchange via `oauth` mock, persists `0600` credentials via `fs` mock, prints secret-free confirmation |
+| `authenticate [--no-browser] [--read-only]` | domain | Resolves config/path, runs loopback flow + code exchange via `oauth` mock (using `tasks` or `tasks.readonly` scope per `D30`), persists `0600` credentials via `fs` mock, prints secret-free confirmation |
 | `logout` | domain | Reads stored creds, attempts best-effort revocation via `oauth` mock, always deletes local credentials file via `fs` mock |
 | `oauth fail-callback <state-mismatch\|access_denied\|timeout>` | world | Configures the next loopback callback to fail |
 | `oauth fail-exchange <reason...>` | world | Configures the next token exchange to fail |

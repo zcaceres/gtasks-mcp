@@ -1,7 +1,7 @@
 # Read-Only Mode Slice 02: Defense-in-Depth Enforcement Across MCP & CLI (RO-3, RO-4, I1)
 
 # MCP tools/list advertises only the 5 read-only tools in --read-only mode (RO-3, D30)
-> list-mcp-tools --read-only
+> mcp-tool-catalog --read-only
 tasklists_list [ro=true dest=false idem=true open=true]
 tasklists_get [ro=true dest=false idem=true open=true]
 tasks_list [ro=true dest=false idem=true open=true]

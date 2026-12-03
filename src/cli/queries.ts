@@ -34,7 +34,7 @@ export const formatCliHelp = (): string =>
     '  tasks clear [--list <id>] [--json]',
     '',
     'Global flags:',
-    '  --read-only  Enforce read-only mode (block mutations locally)',
+    '  --read-only  Enforce read-only mode on auth login/status, lists, and tasks (block mutations locally)',
     '  --json       Output machine-readable JSON on stdout',
     '  -h, --help   Show this help message',
     '  -v, --version  Show CLI version',

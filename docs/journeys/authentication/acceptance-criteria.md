@@ -1,8 +1,7 @@
 # Authentication: Acceptance Criteria
 
 How an **Operator** configures OAuth client credentials, how a **CLI User** logs in, checks Auth Status, and logs out,
-and how headless CLI and MCP runs load and refresh OAuth Credentials without ever opening a browser. Built so far as
-the harness ([plan](plan.md)).
+and how headless CLI and MCP runs load and refresh OAuth Credentials without ever opening a browser ([plan](plan.md)).
 
 Rules that hold whichever journey is involved, and the decisions (D#), questions (U#) and invariants (I#) cited here,
 are in [`REQUIREMENTS.md`](../../../REQUIREMENTS.md). These criteria say what the Operator, CLI User, and Agent can do

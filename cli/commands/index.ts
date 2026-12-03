@@ -13,7 +13,7 @@ import { env } from './env.ts';
 import { fs } from './fs.ts';
 import { gtasks } from './gtasks.ts';
 import { validateHttpRequestCommand } from './http.ts';
-import { listMcpToolsCommand, listTaskResourcesCommand, mcpCallToolCommand, readTaskResourceCommand } from './mcp.ts';
+import { listTaskResourcesCommand, mcpCallToolCommand, mcpToolCatalogCommand, readTaskResourceCommand } from './mcp.ts';
 import { oauth } from './oauth.ts';
 import {
   createTaskListCommand,
@@ -57,7 +57,7 @@ export const commands: Readonly<Record<string, Command>> = {
   'update-task': updateTaskCommand,
   'move-task': moveTaskCommand,
   'delete-task': deleteTaskCommand,
-  'list-mcp-tools': listMcpToolsCommand,
+  'mcp-tool-catalog': mcpToolCatalogCommand,
   'mcp-call-tool': mcpCallToolCommand,
   'list-task-resources': listTaskResourcesCommand,
   'read-task-resource': readTaskResourceCommand,

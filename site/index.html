@@ -463,7 +463,7 @@ docker run --rm -i \
               <span class="spec-desc"
                 >Case-insensitive search across <code>title</code> and <code>notes</code> (scoped to
                 <code>@default</code> by default; opt-in <code>allLists: true</code> and
-                <code>includeCompleted: true</code>).</span
+                <code>includeCompleted: true</code>; 20-page / 2,000-task per-list scan cap with truncation note).</span
               >
               <span class="spec-tag">read-only</span>
             </div>
@@ -649,7 +649,7 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
           <div class="spec-list">
             <div class="spec-row">
               <span class="spec-key">--read-only</span>
-              <span class="spec-desc">Accepted by <code>gtasks-mcp</code> (<code>stdio</code> &amp; <code>--http</code>) and <code>gtasks auth|lists|tasks</code>.</span>
+              <span class="spec-desc">Accepted by <code>gtasks-mcp</code> (<code>stdio</code> &amp; <code>--http</code>) and <code>gtasks auth login|status</code>, <code>lists</code>, and <code>tasks</code>.</span>
               <span class="spec-tag">CLI &amp; MCP</span>
             </div>
             <div class="spec-row">
