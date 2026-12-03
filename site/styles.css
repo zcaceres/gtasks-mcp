@@ -436,7 +436,7 @@ pre code {
   flex-shrink: 0;
   border: 2px solid var(--color-ink);
   box-shadow: 6px 6px 0px var(--color-accent);
-  background-color: var(--color-terminal);
+  background-color: var(--color-surface);
   overflow: hidden;
   line-height: 0;
 }
@@ -445,7 +445,7 @@ pre code {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1408 / 768;
+  aspect-ratio: 1376 / 768;
   object-fit: cover;
 }
 
