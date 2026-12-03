@@ -1,5 +1,5 @@
 {
-  "name": "gtasks-mcp",
+  "name": "gtasks",
   "version": "2.0.0",
   "description": "MCP server and CLI for managing Google Tasks lists, tasks, and subtasks",
   "type": "module",

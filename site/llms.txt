@@ -1,10 +1,10 @@
-# Google Tasks MCP (`gtasks-mcp` v2.0.0)
+# Google Tasks MCP (`gtasks` v2.0.0)
 
 > Manage Google Tasks lists, tasks, and subtasks from AI agents or your terminal. Lightweight, agent-friendly MCP server (`gtasks-mcp`, supporting `stdio` and `2025-11-25` Streamable HTTP) and local CLI (`gtasks`) over a shared domain core and minimal Google Tasks API v1 REST client—with safe scoped defaults, calendar due dates, 1-level subtasks, O(1) MCP Task Resources, and defense-in-depth read-only mode. Supports Node.js `>= 22` LTS and Bun.
 
 - Site: https://gtasks.zach.dev
 - Source: https://github.com/zcaceres/gtasks-mcp
-- Package: https://www.npmjs.com/package/gtasks-mcp
+- Package: https://www.npmjs.com/package/gtasks
 - Author: https://zach.dev | X: https://x.com/zachcaceres | GitHub: https://github.com/zcaceres
 - Requirements & Invariants: https://github.com/zcaceres/gtasks-mcp/blob/main/REQUIREMENTS.md
 - README: https://github.com/zcaceres/gtasks-mcp/blob/main/README.md
@@ -16,11 +16,11 @@
 Save your Google Cloud Desktop OAuth client keys file to `~/.config/gtasks-mcp/gcp-oauth.keys.json` (macOS/Linux) or `%APPDATA%\gtasks-mcp\gcp-oauth.keys.json` (Windows), or set `GTASKS_OAUTH_KEYS_PATH` or inline `GTASKS_CLIENT_ID` + `GTASKS_CLIENT_SECRET`, then run:
 
 ```bash
-npx -p gtasks-mcp gtasks auth login
+npx gtasks auth login
 # Headless / remote terminal:
-npx -p gtasks-mcp gtasks auth login --no-browser
+npx gtasks auth login --no-browser
 # Least-privilege read-only scope (https://www.googleapis.com/auth/tasks.readonly):
-npx -p gtasks-mcp gtasks auth login --read-only
+npx gtasks auth login --read-only
 ```
 
 Credentials are stored with `0600` permissions in `~/.config/gtasks-mcp/credentials.json` (or `GTASKS_CREDENTIALS_PATH`). Headless MCP runs proactively refresh tokens without clobbering `refresh_token` and never launch a browser.
@@ -32,7 +32,7 @@ Credentials are stored with `0600` permissions in `~/.config/gtasks-mcp/credenti
   "mcpServers": {
     "gtasks": {
       "command": "npx",
-      "args": ["gtasks-mcp"]
+      "args": ["-y", "-p", "gtasks", "gtasks-mcp"]
     }
   }
 }
@@ -41,7 +41,7 @@ Credentials are stored with `0600` permissions in `~/.config/gtasks-mcp/credenti
 ### 3. MCP Server (Streamable HTTP — `2025-11-25`)
 
 ```bash
-npx gtasks-mcp --http --host 127.0.0.1 --port 3000
+npx -y -p gtasks gtasks-mcp --http --host 127.0.0.1 --port 3000
 ```
 
 - Endpoint: `POST /mcp` (stateless per-request handling; defaults to `127.0.0.1:3000`).
@@ -51,7 +51,7 @@ npx gtasks-mcp --http --host 127.0.0.1 --port 3000
 ### 4. Local CLI (`gtasks`)
 
 ```bash
-npm install -g gtasks-mcp
+npm install -g gtasks
 gtasks auth status
 gtasks lists list
 gtasks tasks list --all-lists
@@ -116,7 +116,7 @@ Activated by `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`false`/`0`, str
 
 ## Breaking Changes in v2.0.0
 
-- Package renamed to `gtasks-mcp` (`gtasks-mcp` + `gtasks` binaries); runtime floor bumped to Node.js `>= 22` LTS or Bun.
+- Published on npm as `gtasks` (`gtasks` CLI + `gtasks-mcp` MCP binaries); runtime floor bumped to Node.js `>= 22` LTS or Bun.
 - 13 namespaced tools (`tasklists_*`, `tasks_*`) replace legacy `list`/`search`/`create`/`update`/`delete`/`clear`; unused `uri` removed from updates.
 - `tasks_list` and `tasks_search` default to `@default`, hide completed tasks (`includeCompleted: false`), and default to `maxResults: 20`.
 - Resource URIs changed to `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template and O(1) reads.

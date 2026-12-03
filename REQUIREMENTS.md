@@ -22,7 +22,7 @@ Where the context came from: briefs, documents, designs, tickets, code, people. 
 something they cover.
 
 - [README.md](README.md): v2.0.0 overview, OAuth 2.0 setup, 13 MCP tools, O(1) Task Resources, CLI usage, Streamable HTTP, read-only mode, Docker, and environment variables.
-- [package.json](package.json): package metadata (`gtasks-mcp` v2.0.0), binaries (`gtasks-mcp`, `gtasks`), scripts, and minimal runtime dependencies (`@modelcontextprotocol/sdk`, `google-auth-library`, `zod`).
+- [package.json](package.json): package metadata (`gtasks` v2.0.0), binaries (`gtasks-mcp`, `gtasks`), scripts, and minimal runtime dependencies (`@modelcontextprotocol/sdk`, `google-auth-library`, `zod`).
 - [src/](src/): Functional DDD implementation (`shared/`, `auth/`, `tasklists/`, `tasks/`, `mcp/`, `http/`, `cli/`, `app/`, `integrations/`, `index.ts`, `cli.ts`) and slim multi-stage Node 22 [Dockerfile](Dockerfile).
 - [site/](site/) & [.github/workflows/](.github/workflows/): static landing page + `llms.txt` deployed to `gtasks.zach.dev` via GitHub Pages and CI workflow.
 - Legacy v0.0.1 archive (preserved in git history prior to `dd/release-v2`): original `@modelcontextprotocol/server-gtasks` implementation, `smithery.yaml`, and old `Dockerfile`.
@@ -106,7 +106,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - **Security & Secret Hygiene:** OAuth Credentials are stored with `0600` permissions, secrets (`clientSecret`, `accessToken`, `refreshToken`, bearer tokens) are always redacted from errors/logs/outputs, and Streamable HTTP validates `Host` and `Origin` headers (`403` on mismatch) to prevent localhost DNS rebinding (D6, D12, I2, I5, I6).
 - **Dependency Minimalism & Vulnerability Posture:** Uses `google-auth-library` + a lightweight typed Google Tasks API v1 REST client over native `fetch` (replacing `googleapis` and `@google-cloud/local-auth`) and upgrades `@modelcontextprotocol/sdk` to latest stable, clearing open Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`) (D4, D11).
 - **Cross-Vendor MCP Conformance:** Conforms to MCP `2025-11-25` across Anthropic (Claude), Google (Gemini), and OpenAI clients with strict `additionalProperties: false` tool schemas, accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, stateless Streamable HTTP on `POST /mcp`, and clean `stdio` `stdout` JSON-RPC hygiene (D1, D12, I3, I5).
-- **Runtime, Toolchain & Distribution:** Built and tested with Bun (`bun test`, `bun build --target node`, committed `bun.lock`, `tsc --noEmit`, Biome, DD harness), emitting Node.js `>= 22` LTS and Bun compatible `dist/` bundles for `gtasks-mcp` v2.0.0 plus a slim multi-stage Node 22 `Dockerfile`, and a static landing page and `llms.txt` in `site/` deployed to `gtasks.zach.dev` without adding runtime dependencies or assets to the npm package (D3, D4, D27).
+- **Runtime, Toolchain & Distribution:** Built and tested with Bun (`bun test`, `bun build --target node`, committed `bun.lock`, `tsc --noEmit`, Biome, DD harness), emitting Node.js `>= 22` LTS and Bun compatible `dist/` bundles for `gtasks` v2.0.0 plus a slim multi-stage Node 22 `Dockerfile`, and a static landing page and `llms.txt` in `site/` deployed to `gtasks.zach.dev` without adding runtime dependencies or assets to the npm package (D3, D4, D27).
 
 ## Invariants
 
@@ -144,7 +144,7 @@ for an undecided rule and will change with it.
 
 ### D3. Breaking v2.0.0 release, package identity, and landing page
 
-- **Decided (2026-11-30):** The decision-driven redesign ships as a breaking `v2.0.0` release under the npm package name `gtasks-mcp` (replacing legacy `@modelcontextprotocol/server-gtasks` v0.0.1), allowing tool names, CLI subcommands, env vars, and schemas to align cleanly with Terminology. A static landing page and `llms.txt` docset authored in `site/` deploys to GitHub Pages at `gtasks.zach.dev` without adding runtime assets or dependencies to the npm package.
+- **Decided (2026-12-03):** The decision-driven redesign ships as a breaking `v2.0.0` release under the npm package name `gtasks` (replacing legacy `@modelcontextprotocol/server-gtasks` v0.0.1; shipping both the `gtasks` CLI binary and the `gtasks-mcp` MCP server binary), allowing tool names, CLI subcommands, env vars, and schemas to align cleanly with Terminology. A static landing page and `llms.txt` docset authored in `site/` deploys to GitHub Pages at `gtasks.zach.dev` without adding runtime assets or dependencies to the npm package.
 
 ### D4. Bun toolchain and Node.js `>= 22` LTS + Bun runtime floor
 

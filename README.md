@@ -2,7 +2,7 @@
 
 ![gtasks mcp logo](https://raw.githubusercontent.com/zcaceres/gtasks-mcp/main/logo.jpg)
 
-[![npm version](https://img.shields.io/npm/v/gtasks-mcp.svg)](https://www.npmjs.com/package/gtasks-mcp)
+[![npm version](https://img.shields.io/npm/v/gtasks.svg)](https://www.npmjs.com/package/gtasks)
 [![docs](https://img.shields.io/badge/docs-gtasks.zach.dev-1A56DB.svg)](https://gtasks.zach.dev)
 
 **Manage Google Tasks lists, tasks, and subtasks from AI agents or your terminal.** A lightweight, agent-friendly MCP server (`gtasks-mcp`, supporting `stdio` and `2025-11-25` Streamable HTTP) and local CLI (`gtasks`) backed by a shared domain core and a minimal Google Tasks API v1 REST client—with safe scoped defaults, calendar due dates, 1-level subtasks, O(1) MCP Task Resources, and defense-in-depth read-only mode. Supports Node.js `>= 22` LTS and Bun.
@@ -19,7 +19,7 @@
 - **Cross-vendor MCP `2025-11-25` conformance:** strict `additionalProperties: false`, flat JSON Schemas, accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, lazy auth on tool/resource calls, and O(1) Task Resources (`gtasks:///lists/<taskListId>/tasks/<taskId>`).
 
 ### Breaking Changes
-- **Package & binary names:** npm package is now `gtasks-mcp` (replacing legacy `@modelcontextprotocol/server-gtasks`), shipping two binaries: `gtasks-mcp` (MCP server) and `gtasks` (CLI).
+- **Package & binary names:** npm package is now `gtasks` (replacing legacy `@modelcontextprotocol/server-gtasks`), shipping two binaries: `gtasks` (CLI) and `gtasks-mcp` (MCP server).
 - **Aligned MCP tool names:** legacy `list`, `search`, `create`, `update`, `delete`, `clear` are replaced by 13 namespaced tools (`tasklists_*` and `tasks_*`). The unused legacy `uri` parameter on task updates is removed.
 - **Scoped `tasks_list` & `tasks_search` defaults:** both now default to the `@default` task list, hide completed tasks by default (`includeCompleted: false`), and cap pages at `maxResults: 20` (pass `allLists: true` to scan every list).
 - **MCP Resource URIs:** changed from `gtasks:///<taskId>` to `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}` for O(1) reads, and `resources/list` omits `nextCursor` on the final page (never returning `null`).
@@ -41,23 +41,23 @@
 ### 2. Authenticate once via the CLI
 
 ```bash
-npx -p gtasks-mcp gtasks auth login
+npx gtasks auth login
 ```
 
 This runs a local `127.0.0.1` loopback OAuth 2.0 flow with PKCE (`S256`) and CSRF `state`, writing credentials with `0600` permissions to `~/.config/gtasks-mcp/credentials.json` (or `GTASKS_CREDENTIALS_PATH`).
 
 ```bash
 # Headless / remote terminal (prints consent URL without auto-opening browser)
-npx -p gtasks-mcp gtasks auth login --no-browser
+npx gtasks auth login --no-browser
 
 # Least-privilege read-only OAuth scope (tasks.readonly)
-npx -p gtasks-mcp gtasks auth login --read-only
+npx gtasks auth login --read-only
 
 # Inspect configuration, Access Mode, and token status (never prints secrets)
-npx -p gtasks-mcp gtasks auth status
+npx gtasks auth status
 
 # Revoke token (best-effort) and remove local credentials
-npx -p gtasks-mcp gtasks auth logout
+npx gtasks auth logout
 ```
 
 Headless MCP servers (`gtasks-mcp` over `stdio` or `--http`) proactively refresh expired access tokens without clobbering your `refresh_token`, and never auto-launch a browser.
@@ -73,7 +73,7 @@ Add to your MCP client configuration (Claude Code, Claude Desktop, Gemini CLI, C
   "mcpServers": {
     "gtasks": {
       "command": "npx",
-      "args": ["gtasks-mcp"]
+      "args": ["-y", "-p", "gtasks", "gtasks-mcp"]
     }
   }
 }
@@ -82,7 +82,7 @@ Add to your MCP client configuration (Claude Code, Claude Desktop, Gemini CLI, C
 Or with Claude Code:
 
 ```bash
-claude mcp add gtasks -- npx gtasks-mcp
+claude mcp add gtasks -- npx -y -p gtasks gtasks-mcp
 ```
 
 ### As a Streamable HTTP MCP server (`2025-11-25`)
@@ -90,7 +90,7 @@ claude mcp add gtasks -- npx gtasks-mcp
 Start the stateless Streamable HTTP server (defaults to `127.0.0.1:3000` on `POST /mcp`):
 
 ```bash
-npx gtasks-mcp --http --host 127.0.0.1 --port 3000
+npx -y -p gtasks gtasks-mcp --http --host 127.0.0.1 --port 3000
 ```
 
 | Flag | Default | Description |
@@ -111,7 +111,7 @@ npx @modelcontextprotocol/inspector --url http://127.0.0.1:3000/mcp
 ### As a local CLI (`gtasks`)
 
 ```bash
-npm install -g gtasks-mcp
+npm install -g gtasks
 gtasks lists list
 gtasks tasks list --all-lists
 gtasks tasks create "Ship v2.0" --due 2026-06-01 --notes "Publish npm package"
