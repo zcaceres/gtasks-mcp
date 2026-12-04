@@ -232,7 +232,7 @@ bun run verify:live                # On-demand live Google Tasks check (uses & d
 ## More MCP & CLI Projects
 
 - **[fetch-mcp](https://fetch.zach.dev)** — SSRF-hardened MCP server and CLI for fetching public web pages and YouTube transcripts.
-- **[markdownify-mcp](https://markdownify.zach.dev)** — Convert PDFs, Office docs, images, audio, web pages, and Git repositories into clean Markdown over MCP.
+- **[markdownify-mcp](https://markdownify.zach.dev)** — Convert PDFs, Office docs, images, audio, web pages, and Git repositories into clean Markdown over MCP or the CLI.
 - **[spotify-cli](https://spotify-cli.zach.dev)** — Control Spotify playback, search tracks, and manage playlists from your AI agent or terminal.
 - **[builtwith-mcp](https://builtwith.zach.dev)** — Query website technology stacks via BuiltWith over MCP or the CLI.
 

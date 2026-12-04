@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Google Tasks MCP — Agent-Friendly MCP Server &amp; CLI</title>
+    <title>Google Tasks MCP — MCP Server &amp; CLI</title>
     <meta
       name="description"
-      content="Manage Google Tasks lists, tasks, and subtasks from AI agents or your terminal. Lightweight MCP server (stdio &amp; 2025-11-25 Streamable HTTP) and local CLI with O(1) Task Resources and defense-in-depth read-only mode."
+      content="Manage Google Tasks lists, tasks, and subtasks from AI agents or your terminal. MCP server (stdio and Streamable HTTP) and local gtasks CLI with read-only mode."
     />
-    <meta property="og:title" content="Google Tasks MCP — Agent-Friendly MCP Server &amp; CLI" />
+    <meta property="og:title" content="Google Tasks MCP — MCP Server &amp; CLI" />
     <meta
       property="og:description"
-      content="Manage Google Tasks lists, tasks, and subtasks via MCP (stdio &amp; Streamable HTTP) or the local gtasks CLI—with scoped defaults, subtasks, O(1) Task Resources, and read-only mode."
+      content="Manage Google Tasks lists, tasks, and subtasks over MCP (stdio and Streamable HTTP) or from the local gtasks CLI."
     />
     <meta property="og:url" content="https://gtasks.zach.dev" />
     <meta property="og:site_name" content="Google Tasks MCP" />
@@ -20,10 +20,10 @@
     <meta property="og:image:width" content="1376" />
     <meta property="og:image:height" content="768" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Google Tasks MCP v2.0" />
+    <meta name="twitter:title" content="Google Tasks MCP" />
     <meta
       name="twitter:description"
-      content="Lightweight Google Tasks MCP server (stdio &amp; Streamable HTTP) and local CLI with 13 tools, O(1) Task Resources, and defense-in-depth read-only mode."
+      content="Google Tasks MCP server (stdio and Streamable HTTP) and local CLI with 13 tools and read-only mode."
     />
     <meta name="twitter:image" content="https://gtasks.zach.dev/assets/logo.jpg" />
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=Pixelify+Sans:wght@700&family=Space+Grotesk:wght@600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Pixelify+Sans:wght@700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./styles.css" />
@@ -66,11 +66,14 @@
         </a>
       </div>
 
-      <nav class="topbar-nav" aria-label="Primary">
-        <a class="topbar-nav-link is-active" href="#overview">Overview</a>
-        <a class="topbar-nav-link" href="#tools">MCP Tools</a>
-        <a class="topbar-nav-link" href="#cli">CLI</a>
-        <a class="topbar-nav-link" href="#security">Security</a>
+      <div class="topbar-actions">
+        <a
+          class="topbar-link"
+          href="https://www.npmjs.com/package/gtasks"
+          target="_blank"
+          rel="noopener noreferrer"
+          >npm: gtasks</a
+        >
         <a
           class="github-pill"
           href="https://github.com/zcaceres/gtasks-mcp"
@@ -85,7 +88,7 @@
           <span class="github-pill-full">zcaceres/gtasks-mcp ↗</span>
           <span class="github-pill-short">GitHub ↗</span>
         </a>
-      </nav>
+      </div>
     </header>
 
     <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
@@ -101,11 +104,7 @@
             </a>
             <a class="sidebar-link" href="#quickstart">
               <span class="sidebar-indicator" aria-hidden="true">›</span>
-              <span>Quickstart &amp; Auth</span>
-            </a>
-            <a class="sidebar-link" href="#clients">
-              <span class="sidebar-indicator" aria-hidden="true">›</span>
-              <span>MCP Clients &amp; Docker</span>
+              <span>Quickstart</span>
             </a>
           </div>
 
@@ -123,21 +122,17 @@
               <span class="sidebar-indicator" aria-hidden="true">›</span>
               <span>Streamable HTTP</span>
             </a>
-            <a class="sidebar-link" href="#readonly">
+            <a class="sidebar-link" href="#security">
               <span class="sidebar-indicator" aria-hidden="true">›</span>
-              <span>Read-Only Mode</span>
+              <span>Read-Only &amp; Security</span>
             </a>
           </div>
 
           <div class="sidebar-group">
-            <span class="sidebar-kicker">SECURITY</span>
-            <a class="sidebar-link" href="#security">
-              <span class="sidebar-indicator" aria-hidden="true">›</span>
-              <span>Security &amp; Env Vars</span>
-            </a>
+            <span class="sidebar-kicker">PROJECT</span>
             <a class="sidebar-link" href="#migration">
               <span class="sidebar-indicator" aria-hidden="true">›</span>
-              <span>v2.0 Migration</span>
+              <span>Upgrading from v0.0.1</span>
             </a>
             <a class="sidebar-link" href="#more-projects">
               <span class="sidebar-indicator" aria-hidden="true">›</span>
@@ -147,13 +142,6 @@
         </div>
 
         <div class="sidebar-footer">
-          <a
-            class="sidebar-ext primary"
-            href="https://github.com/zcaceres/gtasks-mcp"
-            target="_blank"
-            rel="noopener noreferrer"
-            >GitHub Repository ↗</a
-          >
           <a
             class="sidebar-ext"
             href="https://www.npmjs.com/package/gtasks"
@@ -166,24 +154,23 @@
       </aside>
 
       <main class="main-content">
-        <!-- Hero / Overview -->
+        <!-- Overview -->
         <section id="overview" class="hero" data-section>
           <div class="hero-copy">
             <h1 class="hero-title">Manage Google Tasks from AI agents or your terminal.</h1>
             <p class="hero-lead">
-              A lightweight, agent-friendly MCP server (<code>gtasks-mcp</code>, supporting <code>stdio</code> and
-              <code>2025-11-25</code> Streamable HTTP) and local CLI (<code>gtasks</code>) for Google Task Lists, tasks,
-              and 1-level subtasks—with safe scoped defaults, O(1) Task Resources, and defense-in-depth read-only mode.
-              Supports Node.js <code>&gt;= 22</code> LTS and Bun.
+              An MCP server (<code>stdio</code> and Streamable HTTP) and local <code>gtasks</code> CLI for Google
+              Tasks—manage lists, tasks, and subtasks from Claude, Cursor, Gemini, or your shell. Runs on Node.js
+              <code>22+</code> or Bun.
             </p>
             <div class="hero-actions">
-              <a class="btn btn-primary" href="#quickstart">Quickstart Guide</a>
+              <a class="btn btn-primary" href="#quickstart">Quickstart</a>
               <a
                 class="btn btn-secondary"
                 href="https://github.com/zcaceres/gtasks-mcp"
                 target="_blank"
                 rel="noopener noreferrer"
-                >View on GitHub ↗</a
+                >GitHub ↗</a
               >
             </div>
           </div>
@@ -191,50 +178,65 @@
           <div class="hero-banner">
             <img
               src="./assets/logo.jpg"
-              alt="GTasks MCP logo — retro desktop checklist window and terminal illustration"
+              alt="GTasks MCP illustration showing a desktop checklist window and terminal"
               width="1376"
               height="768"
             />
           </div>
         </section>
 
-        <!-- 01 Quickstart & Auth -->
+        <!-- Quickstart -->
         <section id="quickstart" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">01</span>
-              <h2 class="section-title">Quickstart &amp; Auth</h2>
-            </div>
-            <span class="section-meta">Node.js &gt;= 22 LTS or Bun</span>
-          </div>
+          <h2 class="section-title">Quickstart</h2>
           <p class="section-prose">
-            Save your Google Cloud Desktop OAuth keys JSON to <code>~/.config/gtasks-mcp/gcp-oauth.keys.json</code>
-            (or <code>%APPDATA%\gtasks-mcp\gcp-oauth.keys.json</code> on Windows), log in once with
-            <code>gtasks auth login</code>, and connect any MCP client or run the local CLI.
+            Enable the Google Tasks API in Google Cloud Console, create a <strong>Desktop app</strong> OAuth client,
+            and save the keys JSON to <code>~/.config/gtasks-mcp/gcp-oauth.keys.json</code> (or
+            <code>%APPDATA%\gtasks-mcp\gcp-oauth.keys.json</code> on Windows). Then sign in once:
+          </p>
+
+          <div class="terminal-block">
+            <div class="terminal-header">
+              <span class="terminal-label">1. Authenticate once</span>
+              <button class="copy-btn" type="button" data-copy-block>Copy</button>
+            </div>
+            <div class="terminal-body">
+              <pre><code>npx gtasks auth login
+
+# Headless terminal (prints the OAuth URL instead of opening a browser)
+npx gtasks auth login --no-browser
+
+# Read-only OAuth scope (tasks.readonly)
+npx gtasks auth login --read-only</code></pre>
+            </div>
+          </div>
+
+          <p class="section-prose">
+            Credentials are saved to <code>~/.config/gtasks-mcp/credentials.json</code> with <code>0600</code>
+            permissions. Next, connect an MCP client or run the CLI directly:
           </p>
 
           <div class="terminal-block" data-tabs>
             <div class="terminal-header">
-              <div class="tab-list" role="tablist" aria-label="Quickstart form factors">
+              <div class="tab-list" role="tablist" aria-label="Integration options">
                 <button
                   class="tab-btn is-active"
                   type="button"
                   role="tab"
                   aria-selected="true"
-                  data-tab-target="auth"
-                  data-filename="terminal"
+                  data-tab-target="stdio"
+                  data-filename="mcp.json"
                 >
-                  1. OAuth Login
+                  MCP (stdio)
                 </button>
                 <button
                   class="tab-btn"
                   type="button"
                   role="tab"
                   aria-selected="false"
-                  data-tab-target="stdio"
-                  data-filename="mcp.json"
+                  data-tab-target="claude"
+                  data-filename=""
                 >
-                  2. MCP stdio
+                  Claude Code
                 </button>
                 <button
                   class="tab-btn"
@@ -242,9 +244,9 @@
                   role="tab"
                   aria-selected="false"
                   data-tab-target="http"
-                  data-filename="terminal"
+                  data-filename=""
                 >
-                  3. Streamable HTTP
+                  Streamable HTTP
                 </button>
                 <button
                   class="tab-btn"
@@ -252,26 +254,28 @@
                   role="tab"
                   aria-selected="false"
                   data-tab-target="cli"
-                  data-filename="terminal"
+                  data-filename=""
                 >
-                  4. Local CLI
+                  Local CLI
+                </button>
+                <button
+                  class="tab-btn"
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-tab-target="docker"
+                  data-filename=""
+                >
+                  Docker
                 </button>
               </div>
               <div class="terminal-actions">
-                <span class="terminal-filename" data-tab-filename>terminal</span>
+                <span class="terminal-filename" data-tab-filename>mcp.json</span>
                 <button class="copy-btn" type="button" data-copy-block>Copy</button>
               </div>
             </div>
             <div class="terminal-body">
-              <div class="terminal-panel is-active" data-tab-panel="auth">
-                <pre><code># Authenticate once via local 127.0.0.1 loopback OAuth 2.0 (PKCE S256, 0600 credentials)
-npx gtasks auth login
-
-# Optional: print URL without opening a browser, or request least-privilege read-only scope
-npx gtasks auth login --no-browser
-npx gtasks auth login --read-only</code></pre>
-              </div>
-              <div class="terminal-panel" data-tab-panel="stdio">
+              <div class="terminal-panel is-active" data-tab-panel="stdio">
                 <pre><code>{
   "mcpServers": {
     "gtasks": {
@@ -281,113 +285,26 @@ npx gtasks auth login --read-only</code></pre>
   }
 }</code></pre>
               </div>
+              <div class="terminal-panel" data-tab-panel="claude">
+                <pre><code>claude mcp add gtasks -- npx -y gtasks mcp</code></pre>
+              </div>
               <div class="terminal-panel" data-tab-panel="http">
-                <pre><code># Start stateless MCP 2025-11-25 Streamable HTTP on http://127.0.0.1:3000/mcp
-npx -y gtasks mcp --http --host 127.0.0.1 --port 3000</code></pre>
+                <pre><code># Start stateless Streamable HTTP on http://127.0.0.1:3000/mcp
+npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
+
+# Optional: inspect with MCP Inspector
+npx @modelcontextprotocol/inspector --url http://127.0.0.1:3000/mcp</code></pre>
               </div>
               <div class="terminal-panel" data-tab-panel="cli">
-                <pre><code># Install globally or run via npx
-npm install -g gtasks
+                <pre><code>npm install -g gtasks
 gtasks lists list
-gtasks tasks create "Ship v2.0" --due 2026-06-01 --notes "Publish npm package"
+gtasks tasks create "Review quarterly budget" --due 2026-07-15 --notes "Before Friday sync"
 gtasks tasks list --all-lists --json</code></pre>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- 02 MCP Clients & Docker -->
-        <section id="clients" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">02</span>
-              <h2 class="section-title">MCP Clients &amp; Docker</h2>
-            </div>
-            <span class="section-meta">Claude · Gemini · OpenAI · Inspector</span>
-          </div>
-          <p class="section-prose">
-            Works out of the box with Claude Code, Claude Desktop, Gemini CLI, OpenAI, Cursor, MCP Inspector, and slim
-            Node 22 containers.
-          </p>
-
-          <div class="terminal-block" data-tabs>
-            <div class="terminal-header">
-              <div class="tab-list" role="tablist" aria-label="MCP client configurations">
-                <button
-                  class="tab-btn is-active"
-                  type="button"
-                  role="tab"
-                  aria-selected="true"
-                  data-tab-target="claude"
-                  data-filename="terminal"
-                >
-                  Claude Code
-                </button>
-                <button
-                  class="tab-btn"
-                  type="button"
-                  role="tab"
-                  aria-selected="false"
-                  data-tab-target="ro-config"
-                  data-filename="mcp.json (read-only)"
-                >
-                  Read-Only MCP
-                </button>
-                <button
-                  class="tab-btn"
-                  type="button"
-                  role="tab"
-                  aria-selected="false"
-                  data-tab-target="inspector"
-                  data-filename="terminal"
-                >
-                  MCP Inspector
-                </button>
-                <button
-                  class="tab-btn"
-                  type="button"
-                  role="tab"
-                  aria-selected="false"
-                  data-tab-target="docker"
-                  data-filename="terminal"
-                >
-                  Docker
-                </button>
-              </div>
-              <div class="terminal-actions">
-                <span class="terminal-filename" data-tab-filename>terminal</span>
-                <button class="copy-btn" type="button" data-copy-block>Copy</button>
-              </div>
-            </div>
-            <div class="terminal-body">
-              <div class="terminal-panel is-active" data-tab-panel="claude">
-                <pre><code># Register Google Tasks MCP in Claude Code
-claude mcp add gtasks -- npx -y gtasks mcp</code></pre>
-              </div>
-              <div class="terminal-panel" data-tab-panel="ro-config">
-                <pre><code>{
-  "mcpServers": {
-    "gtasks-readonly": {
-      "command": "npx",
-      "args": ["-y", "gtasks", "mcp", "--read-only"],
-      "env": {
-        "GTASKS_READ_ONLY": "true"
-      }
-    }
-  }
-}</code></pre>
-              </div>
-              <div class="terminal-panel" data-tab-panel="inspector">
-                <pre><code># Terminal 1 — launch Streamable HTTP server
-npx -y gtasks mcp --http --port 3000
-
-# Terminal 2 — connect with MCP Inspector
-npx @modelcontextprotocol/inspector --url http://127.0.0.1:3000/mcp</code></pre>
               </div>
               <div class="terminal-panel" data-tab-panel="docker">
                 <pre><code>docker build -t gtasks-mcp .
 
-# stdio mode (mount your config dir read-write for token refresh)
+# Mount your config dir read-write so refreshed tokens persist
 docker run --rm -i \
   -v ~/.config/gtasks-mcp:/home/node/.config/gtasks-mcp \
   gtasks-mcp</code></pre>
@@ -396,56 +313,52 @@ docker run --rm -i \
           </div>
         </section>
 
-        <!-- 03 MCP Tools & Resources -->
+        <!-- MCP Tools & Resources -->
         <section id="tools" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">03</span>
-              <h2 class="section-title">MCP Tools &amp; Resources</h2>
-            </div>
-            <span class="section-meta">13 tools · O(1) Task Resources</span>
-          </div>
+          <h2 class="section-title">MCP Tools &amp; Resources</h2>
           <p class="section-prose">
-            Every tool conforms to MCP <code>2025-11-25</code> with strict <code>additionalProperties: false</code>,
-            flat JSON Schemas for Claude/Gemini/OpenAI, accurate annotations, and lazy credential checks on call.
+            13 tools covering the Google Tasks v1 API, built for MCP <code>2025-11-25</code> with flat JSON Schemas
+            and read-only/destructive annotations for Claude, Gemini, OpenAI, and Cursor.
           </p>
 
-          <h3 class="subsection-kicker">Task Lists (5 Tools)</h3>
+          <h3 class="subsection-kicker">Task Lists</h3>
           <div class="spec-list">
             <div class="spec-row">
               <span class="spec-key">tasklists_list</span>
-              <span class="spec-desc">List task lists with pagination (<code>maxResults</code> 1–100, default 20; <code>pageToken</code>).</span>
+              <span class="spec-desc"
+                >List task lists with pagination (<code>maxResults</code> 1–100, default 20; <code>pageToken</code>).</span
+              >
               <span class="spec-tag">read-only</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasklists_get</span>
-              <span class="spec-desc">Fetch a single task list by <code>taskListId</code> (supports <code>@default</code>).</span>
+              <span class="spec-desc">Get a single task list by <code>taskListId</code> (supports <code>@default</code>).</span>
               <span class="spec-tag">read-only</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasklists_create</span>
-              <span class="spec-desc">Create a new task list (<code>title</code> 1–1,024 chars).</span>
-              <span class="spec-tag">mutation</span>
+              <span class="spec-desc">Create a task list (<code>title</code> 1–1,024 chars).</span>
+              <span class="spec-tag">write</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasklists_update</span>
               <span class="spec-desc">Rename an existing task list (<code>taskListId</code>, <code>title</code>).</span>
-              <span class="spec-tag">mutation</span>
+              <span class="spec-tag">write</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasklists_delete</span>
-              <span class="spec-desc">Delete a task list by <code>taskListId</code> (<code>@default</code> is refused locally).</span>
-              <span class="spec-tag">destructive</span>
+              <span class="spec-desc">Delete a task list by <code>taskListId</code> (deleting <code>@default</code> is blocked locally).</span>
+              <span class="spec-tag is-destructive">destructive</span>
             </div>
           </div>
 
-          <h3 class="subsection-kicker">Tasks &amp; Subtasks (8 Tools)</h3>
+          <h3 class="subsection-kicker">Tasks &amp; Subtasks</h3>
           <div class="spec-list">
             <div class="spec-row">
               <span class="spec-key">tasks_list</span>
               <span class="spec-desc"
-                >List active tasks in <code>@default</code> (default <code>maxResults: 20</code>,
-                <code>includeCompleted: false</code>), or pass <code>taskListId</code>, <code>allLists: true</code>,
+                >List active tasks in <code>@default</code> (<code>maxResults: 20</code>,
+                <code>includeCompleted: false</code>). Supports <code>taskListId</code>, <code>allLists</code>,
                 <code>showAssigned</code>, <code>showDeleted</code>, and <code>dueMin</code>/<code>dueMax</code>.</span
               >
               <span class="spec-tag">read-only</span>
@@ -453,7 +366,7 @@ docker run --rm -i \
             <div class="spec-row">
               <span class="spec-key">tasks_get</span>
               <span class="spec-desc"
-                >Fetch full details for a task (<code>taskId</code>, optional <code>taskListId</code>), including
+                >Fetch a task by <code>taskId</code> (optional <code>taskListId</code>), including
                 <code>webViewLink</code> and <code>assignmentInfo</code>.</span
               >
               <span class="spec-tag">read-only</span>
@@ -461,92 +374,90 @@ docker run --rm -i \
             <div class="spec-row">
               <span class="spec-key">tasks_search</span>
               <span class="spec-desc"
-                >Case-insensitive search across <code>title</code> and <code>notes</code> (scoped to
-                <code>@default</code> by default; opt-in <code>allLists: true</code> and
-                <code>includeCompleted: true</code>; 20-page / 2,000-task per-list scan cap with truncation note).</span
+                >Case-insensitive search across <code>title</code> and <code>notes</code>. Defaults to
+                <code>@default</code> and active tasks; opt in to <code>allLists</code> or
+                <code>includeCompleted</code> (scans up to 2,000 tasks per list).</span
               >
               <span class="spec-tag">read-only</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_create</span>
               <span class="spec-desc"
-                >Create a task or 1-level subtask with calendar due date (<code>YYYY-MM-DD</code>, zero timezone drift),
-                <code>notes</code>, <code>parent</code>, and <code>previous</code>.</span
+                >Create a task or subtask with a calendar due date (<code>YYYY-MM-DD</code>), <code>notes</code>,
+                <code>parent</code>, and <code>previous</code>.</span
               >
-              <span class="spec-tag">mutation</span>
+              <span class="spec-tag">write</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_update</span>
               <span class="spec-desc"
-                >Partial patch update (<code>title</code>, <code>notes</code>, <code>due</code>, <code>status</code>).
-                Pass <code>""</code> or <code>null</code> to clear <code>notes</code>/<code>due</code>; setting
+                >Patch <code>title</code>, <code>notes</code>, <code>due</code>, or <code>status</code>. Pass
+                <code>""</code> or <code>null</code> to clear <code>notes</code> or <code>due</code>; setting
                 <code>status: "needsAction"</code> clears <code>completed</code>.</span
               >
-              <span class="spec-tag">mutation</span>
+              <span class="spec-tag">write</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_move</span>
               <span class="spec-desc"
-                >Reorder a task, nest under <code>parent</code>, place after <code>previous</code>, or move across lists
-                via <code>destinationTasklist</code>.</span
+                >Reorder a task, nest it under <code>parent</code>, place it after <code>previous</code>, or move it to
+                another list with <code>destinationTasklist</code>.</span
               >
-              <span class="spec-tag">mutation</span>
+              <span class="spec-tag">write</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_delete</span>
               <span class="spec-desc">Permanently delete a task (<code>taskId</code>, optional <code>taskListId</code>).</span>
-              <span class="spec-tag">destructive</span>
+              <span class="spec-tag is-destructive">destructive</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_clear</span>
-              <span class="spec-desc">Clear all completed tasks from a list (optional <code>taskListId</code>, default <code>@default</code>).</span>
-              <span class="spec-tag">destructive</span>
+              <span class="spec-desc"
+                >Remove all completed tasks from a list (optional <code>taskListId</code>, defaults to
+                <code>@default</code>).</span
+              >
+              <span class="spec-tag is-destructive">destructive</span>
             </div>
           </div>
 
-          <h3 class="subsection-kicker">MCP Task Resources</h3>
-          <div class="spec-list">
+          <h3 class="subsection-kicker">MCP Resources</h3>
+          <div class="spec-list spec-list--two-col">
             <div class="spec-row">
-              <span class="spec-key">Resource Template</span>
-              <span class="spec-desc"><code>gtasks:///lists/{taskListId}/tasks/{taskId}</code> for O(1) single-call <code>resources/read</code>.</span>
-              <span class="spec-tag">O(1) read</span>
+              <span class="spec-key">Resource URI</span>
+              <span class="spec-desc"
+                ><code>gtasks:///lists/{taskListId}/tasks/{taskId}</code> — fetches a single task directly via
+                <code>resources/read</code>.</span
+              >
             </div>
             <div class="spec-row">
               <span class="spec-key">resources/list</span>
               <span class="spec-desc"
-                >Enumerates active tasks across all lists (20 per page) with an opaque composite cursor and omits
-                <code>nextCursor</code> on the final page.</span
+                >Enumerates active tasks across all lists (20 per page) with cursor pagination.</span
               >
-              <span class="spec-tag">paginated</span>
             </div>
           </div>
         </section>
 
-        <!-- 04 Local CLI -->
+        <!-- Local CLI -->
         <section id="cli" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">04</span>
-              <h2 class="section-title">Local CLI</h2>
-            </div>
-            <span class="section-meta">gtasks &lt;auth|lists|tasks&gt;</span>
-          </div>
+          <h2 class="section-title">Local CLI</h2>
           <p class="section-prose">
-            Run the exact same domain core from your shell or scripts via <code>gtasks</code>. Every operational command
-            prints clean text by default, supports <code>--json</code> for machine-readable JSON on <code>stdout</code>,
-            and writes redacted errors to <code>stderr</code> with exit code <code>1</code>.
+            Use <code>gtasks</code> directly in your terminal or shell scripts. Commands print readable text by default,
+            accept <code>--json</code> for structured output on <code>stdout</code>, and write errors to
+            <code>stderr</code> with exit code <code>1</code>.
           </p>
 
-          <div class="spec-list">
+          <div class="spec-list spec-list--two-col">
             <div class="spec-row">
               <span class="spec-key">gtasks auth</span>
-              <span class="spec-desc"><code>login [--no-browser] [--read-only]</code>, <code>status [--read-only]</code>, and <code>logout</code>.</span>
-              <span class="spec-tag">OAuth 2.0</span>
+              <span class="spec-desc"
+                ><code>login [--no-browser] [--read-only]</code>, <code>status [--read-only]</code>, and
+                <code>logout</code>.</span
+              >
             </div>
             <div class="spec-row">
               <span class="spec-key">gtasks lists</span>
               <span class="spec-desc"><code>list</code>, <code>get</code>, <code>create</code>, <code>update</code>, and <code>delete</code>.</span>
-              <span class="spec-tag">5 commands</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">gtasks tasks</span>
@@ -554,63 +465,64 @@ docker run --rm -i \
                 ><code>list</code>, <code>get</code>, <code>search</code>, <code>create</code>, <code>update</code>,
                 <code>move</code>, <code>delete</code>, and <code>clear</code>.</span
               >
-              <span class="spec-tag">8 commands</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">gtasks mcp</span>
+              <span class="spec-desc"
+                >Start the MCP server (<code>stdio</code> by default, or <code>--http</code>; alias for
+                <code>gtasks-mcp</code>).</span
+              >
             </div>
             <div class="spec-row">
               <span class="spec-key">--json / --read-only</span>
-              <span class="spec-desc">Output structured JSON or enforce local read-only refusal on any <code>lists</code>/<code>tasks</code> call.</span>
-              <span class="spec-tag">global flags</span>
+              <span class="spec-desc"
+                >Global flags for JSON output or blocking mutations on any <code>lists</code> or <code>tasks</code>
+                command.</span
+              >
             </div>
           </div>
 
           <div class="terminal-block">
             <div class="terminal-header">
-              <span class="terminal-filename">CLI examples</span>
+              <span class="terminal-label">Examples</span>
               <button class="copy-btn" type="button" data-copy-block>Copy</button>
             </div>
             <div class="terminal-body">
-              <pre><code># Check auth status &amp; active Access Mode
+              <pre><code># Check credentials and current mode
 gtasks auth status
 
 # List active tasks across all lists as JSON
 gtasks tasks list --all-lists --json
 
-# Create a task with calendar due date, then add a subtask
-gtasks tasks create "Launch v2" --due 2026-06-01 --notes "Check npm + GitHub Pages"
-gtasks tasks create "Smoke test Docker" --parent &lt;taskId&gt;
+# Create a task, then add a subtask under it
+gtasks tasks create "Prepare release notes" --due 2026-07-15 --notes "Include CLI flags"
+gtasks tasks create "Verify Docker image" --parent &lt;taskId&gt;
 
-# Clear optional fields or move a task to another list
+# Clear a due date, mark complete, or move to another list
 gtasks tasks update &lt;taskId&gt; --clear-due --status completed
 gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             </div>
           </div>
         </section>
 
-        <!-- 05 Streamable HTTP -->
+        <!-- Streamable HTTP -->
         <section id="http" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">05</span>
-              <h2 class="section-title">Streamable HTTP</h2>
-            </div>
-            <span class="section-meta">POST /mcp · stateless · DNS-rebinding guard</span>
-          </div>
+          <h2 class="section-title">Streamable HTTP</h2>
           <p class="section-prose">
-            Launch <code>gtasks-mcp --http</code> to serve stateless MCP <code>2025-11-25</code> Streamable HTTP on
-            <code>POST /mcp</code>. Loopback listeners validate both <code>Host</code> and <code>Origin</code> headers
-            (<code>403</code> on mismatch). Unknown paths (including legacy <code>/sse</code>) return <code>404</code>,
-            and non-<code>POST</code> methods return <code>405</code> with <code>Allow: POST</code>.
+            Run <code>gtasks mcp --http</code> (or <code>gtasks-mcp --http</code>) to serve stateless MCP
+            <code>2025-11-25</code> over HTTP at <code>POST /mcp</code>. Loopback binds check <code>Host</code> and
+            <code>Origin</code> headers to prevent DNS-rebinding attacks; non-loopback binds require explicit allowlists.
           </p>
 
           <div class="spec-list">
             <div class="spec-row">
               <span class="spec-key">--http</span>
-              <span class="spec-desc">Enable stateless Streamable HTTP mode instead of default <code>stdio</code>.</span>
-              <span class="spec-tag">default: off</span>
+              <span class="spec-desc">Serve Streamable HTTP instead of <code>stdio</code>.</span>
+              <span class="spec-tag">off</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">--host &lt;addr&gt;</span>
-              <span class="spec-desc">Bind address (requires <code>--http</code>). Non-loopback binds warn on <code>stderr</code>.</span>
+              <span class="spec-desc">Bind address (requires <code>--http</code>). Warns on <code>stderr</code> if non-loopback.</span>
               <span class="spec-tag">127.0.0.1</span>
             </div>
             <div class="spec-row">
@@ -620,189 +532,170 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_ALLOWED_HOSTS</span>
-              <span class="spec-desc">Comma-separated allowed <code>Host</code> values for non-loopback deployments behind a proxy.</span>
-              <span class="spec-tag">non-loopback</span>
+              <span class="spec-desc">Comma-separated <code>Host</code> allowlist when running behind a proxy or non-loopback interface.</span>
+              <span class="spec-tag">optional</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_ALLOWED_ORIGINS</span>
-              <span class="spec-desc">Comma-separated allowed <code>Origin</code> allowlist for browser clients on non-loopback binds.</span>
-              <span class="spec-tag">non-loopback</span>
+              <span class="spec-desc">Comma-separated <code>Origin</code> allowlist for browser clients on non-loopback binds.</span>
+              <span class="spec-tag">optional</span>
             </div>
           </div>
         </section>
 
-        <!-- 06 Read-Only Mode -->
-        <section id="readonly" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">06</span>
-              <h2 class="section-title">Read-Only Mode</h2>
-            </div>
-            <span class="section-meta">Defense-in-depth · OAuth + local guard</span>
-          </div>
+        <!-- Read-Only & Security -->
+        <section id="security" class="doc-section" data-section>
+          <h2 class="section-title">Read-Only Mode &amp; Security</h2>
           <p class="section-prose">
-            Give AI agents safe read-only access to your tasks without risking accidental edits or deletions. Read-only
-            mode layers least-privilege OAuth scopes, MCP tool hiding, and local pre-flight refusal across all three
-            form factors.
+            Restrict agents or scripts to read-only access by passing <code>--read-only</code>, setting
+            <code>GTASKS_READ_ONLY=true</code>, or signing in with <code>gtasks auth login --read-only</code> (which
+            requests only the <code>tasks.readonly</code> OAuth scope). When started read-only, the MCP server hides all
+            8 mutating tools from <code>tools/list</code> and refuses write calls locally before touching Google's API.
           </p>
 
-          <div class="spec-list">
-            <div class="spec-row">
-              <span class="spec-key">--read-only</span>
-              <span class="spec-desc">Accepted by <code>gtasks-mcp</code> (<code>stdio</code> &amp; <code>--http</code>) and <code>gtasks auth login|status</code>, <code>lists</code>, and <code>tasks</code>.</span>
-              <span class="spec-tag">CLI &amp; MCP</span>
+          <div class="terminal-block">
+            <div class="terminal-header">
+              <span class="terminal-filename">mcp.json (read-only)</span>
+              <button class="copy-btn" type="button" data-copy-block>Copy</button>
             </div>
-            <div class="spec-row">
-              <span class="spec-key">GTASKS_READ_ONLY</span>
-              <span class="spec-desc">Strict boolean (<code>true</code>/<code>1</code>/<code>false</code>/<code>0</code>); any invalid value fails fast.</span>
-              <span class="spec-tag">env var</span>
+            <div class="terminal-body">
+              <pre><code>{
+  "mcpServers": {
+    "gtasks-readonly": {
+      "command": "npx",
+      "args": ["-y", "gtasks", "mcp", "--read-only"]
+    }
+  }
+}</code></pre>
             </div>
+          </div>
+
+          <h3 class="subsection-kicker">Defaults &amp; Safeguards</h3>
+          <div class="spec-list spec-list--two-col">
             <div class="spec-row">
-              <span class="spec-key">tasks.readonly Scope</span>
+              <span class="spec-key">Credential files</span>
               <span class="spec-desc"
-                ><code>gtasks auth login --read-only</code> requests only <code>tasks.readonly</code>; stored read-only
-                tokens keep Access Mode <code>read-only</code> automatically.</span
+                >Stored in your OS config directory with <code>0600</code> permissions, outside the npm package
+                directory.</span
               >
-              <span class="spec-tag">OAuth scope</span>
             </div>
             <div class="spec-row">
-              <span class="spec-key">Local Pre-Flight Guard</span>
+              <span class="spec-key">Token refresh</span>
               <span class="spec-desc"
-                >Hides all 8 mutating tools from MCP <code>tools/list</code> when started with <code>--read-only</code>
-                or <code>GTASKS_READ_ONLY=true</code>, and blocks every mutation locally whenever effective Access Mode
-                is <code>read-only</code> (including <code>tasks.readonly</code> credentials).</span
+                >Refreshes access tokens automatically within 60 seconds of expiry without overwriting your saved
+                <code>refresh_token</code>.</span
               >
-              <span class="spec-tag">Invariant I1</span>
             </div>
-          </div>
-        </section>
-
-        <!-- 07 Security & Env Vars -->
-        <section id="security" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">07</span>
-              <h2 class="section-title">Security Model &amp; Env Vars</h2>
-            </div>
-            <span class="section-meta">6 enforced invariants (I1–I6)</span>
-          </div>
-
-          <div class="callout">
-            <div class="callout-body">
-              <div class="callout-heading">
-                <span class="badge-highlight">SECURITY MODEL</span>
-                <h3 class="callout-title">Least privilege, strict redaction, zero surprises.</h3>
-              </div>
-              <p class="callout-text">
-                Credentials stay in owner-only <code>0600</code> files outside the package directory, headless MCP runs
-                never open a browser, tokens are redacted everywhere, and destructive edge cases are guarded locally.
-              </p>
-            </div>
-            <a
-              class="callout-cta"
-              href="https://github.com/zcaceres/gtasks-mcp/blob/main/REQUIREMENTS.md#invariants"
-              target="_blank"
-              rel="noopener noreferrer"
-              >Read Invariants ↗</a
-            >
-          </div>
-
-          <div class="spec-list">
             <div class="spec-row">
-              <span class="spec-key">GTASKS_CLIENT_ID / SECRET</span>
-              <span class="spec-desc">Inline OAuth Desktop credentials (top precedence; fails explicitly if only one is set).</span>
-              <span class="spec-tag">inline auth</span>
+              <span class="spec-key">Secret redaction</span>
+              <span class="spec-desc"
+                >Client secrets, OAuth tokens, and Bearer headers are stripped from errors, CLI output, and MCP
+                responses.</span
+              >
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Headless MCP</span>
+              <span class="spec-desc"
+                >MCP runs never launch a browser on their own and keep <code>stdio</code> <code>stdout</code> strictly
+                JSON-RPC.</span
+              >
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">@default protection</span>
+              <span class="spec-desc"
+                >Attempts to delete the <code>@default</code> task list are rejected locally before calling Google.</span
+              >
+            </div>
+          </div>
+
+          <h3 class="subsection-kicker">Environment Variables</h3>
+          <div class="spec-list spec-list--two-col">
+            <div class="spec-row">
+              <span class="spec-key">GTASKS_CLIENT_ID<br />GTASKS_CLIENT_SECRET</span>
+              <span class="spec-desc"
+                >Inline OAuth Desktop credentials. Takes precedence over key files; fails if only one is set.</span
+              >
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_OAUTH_KEYS_PATH</span>
-              <span class="spec-desc">Explicit path to <code>gcp-oauth.keys.json</code> (no silent fallback if missing or invalid).</span>
-              <span class="spec-tag">keys file</span>
+              <span class="spec-desc"
+                >Custom path to <code>gcp-oauth.keys.json</code>. Fails explicitly if missing or invalid.</span
+              >
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_CREDENTIALS_PATH</span>
-              <span class="spec-desc">Explicit path for stored <code>0600</code> OAuth credentials (default: OS config dir).</span>
-              <span class="spec-tag">0600 tokens</span>
+              <span class="spec-desc">Custom path for stored OAuth credentials (overrides the OS config directory).</span>
             </div>
             <div class="spec-row">
-              <span class="spec-key">Secret Redaction</span>
-              <span class="spec-desc">Client secrets, access/refresh tokens, and Bearer tokens are always redacted from errors and output (<code>I6</code>).</span>
-              <span class="spec-tag">redacted</span>
+              <span class="spec-key">GTASKS_READ_ONLY</span>
+              <span class="spec-desc"
+                >Enable read-only mode via env var (accepts <code>true</code>, <code>1</code>, <code>false</code>, or
+                <code>0</code>; other values fail fast).</span
+              >
             </div>
             <div class="spec-row">
-              <span class="spec-key">Refresh Safety</span>
-              <span class="spec-desc">Proactive refresh within 60s of expiry merges onto stored credentials without clobbering <code>refresh_token</code> (<code>I2</code>).</span>
-              <span class="spec-tag">non-clobber</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-key">@default Guard</span>
-              <span class="spec-desc">Attempts to delete <code>@default</code> are refused locally before hitting Google Tasks API (<code>I4</code>).</span>
-              <span class="spec-tag">guarded</span>
+              <span class="spec-key">GTASKS_API_BASE_URL</span>
+              <span class="spec-desc"
+                >Optional API base URL override for local testing (<code>https://</code> or loopback
+                <code>http://127.0.0.1</code> / <code>localhost</code> only).</span
+              >
             </div>
           </div>
         </section>
 
-        <!-- 08 Migration -->
+        <!-- Upgrading from v0.0.1 -->
         <section id="migration" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">08</span>
-              <h2 class="section-title">v2.0 Migration Guide</h2>
-            </div>
-            <span class="section-meta">Upgrading from v0.0.1</span>
-          </div>
+          <h2 class="section-title">Upgrading from v0.0.1</h2>
           <p class="section-prose">
-            Version <code>2.0.0</code> is a ground-up breaking rewrite replacing legacy
-            <code>@modelcontextprotocol/server-gtasks</code> with a minimal dependency tree, clean tool names, and full
-            Google Tasks API v1 coverage.
+            <code>v2.0.0</code> replaces the legacy <code>@modelcontextprotocol/server-gtasks</code> package with a
+            smaller dependency tree, namespaced tools, and a local CLI. Key breaking changes:
           </p>
 
-          <div class="spec-list">
+          <div class="spec-list spec-list--two-col">
             <div class="spec-row">
-              <span class="spec-key">Package &amp; Binaries</span>
-              <span class="spec-desc">Published on npm as <code>gtasks</code> shipping <code>gtasks</code> (CLI + <code>gtasks mcp</code> alias) and <code>gtasks-mcp</code> (MCP).</span>
-              <span class="spec-tag">renamed</span>
-            </div>
-            <div class="spec-row">
-              <span class="spec-key">13 Namespaced Tools</span>
+              <span class="spec-key">Package &amp; binaries</span>
               <span class="spec-desc"
-                ><code>list</code>/<code>search</code>/<code>create</code>/<code>update</code>/<code>delete</code>/<code>clear</code>
-                replaced by <code>tasklists_*</code> and <code>tasks_*</code>; unused <code>uri</code> param removed.</span
+                >Now published as <code>gtasks</code> on npm, providing <code>gtasks</code> (CLI +
+                <code>gtasks mcp</code>) and <code>gtasks-mcp</code>. Requires Node.js <code>&gt;= 22</code> or Bun.</span
               >
-              <span class="spec-tag">breaking</span>
             </div>
             <div class="spec-row">
-              <span class="spec-key">Scoped Defaults</span>
+              <span class="spec-key">Tool names</span>
+              <span class="spec-desc"
+                >Legacy <code>list</code>, <code>search</code>, <code>create</code>, <code>update</code>,
+                <code>delete</code>, and <code>clear</code> are now 13 namespaced <code>tasklists_*</code> and
+                <code>tasks_*</code> tools. The unused <code>uri</code> update param was removed.</span
+              >
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">List &amp; search defaults</span>
               <span class="spec-desc"
                 ><code>tasks_list</code> and <code>tasks_search</code> default to <code>@default</code>,
-                <code>includeCompleted: false</code>, and <code>maxResults: 20</code> (opt in via <code>allLists: true</code>).</span
+                <code>includeCompleted: false</code>, and <code>maxResults: 20</code>. Pass <code>allLists: true</code>
+                to scan every list.</span
               >
-              <span class="spec-tag">safer</span>
             </div>
             <div class="spec-row">
-              <span class="spec-key">O(1) Resource URIs</span>
-              <span class="spec-desc">Changed from <code>gtasks:///&lt;taskId&gt;</code> to <code>gtasks:///lists/&lt;taskListId&gt;/tasks/&lt;taskId&gt;</code>.</span>
-              <span class="spec-tag">O(1)</span>
+              <span class="spec-key">Resource URIs</span>
+              <span class="spec-desc"
+                >Changed from <code>gtasks:///&lt;taskId&gt;</code> to
+                <code>gtasks:///lists/&lt;taskListId&gt;/tasks/&lt;taskId&gt;</code>.</span
+              >
             </div>
             <div class="spec-row">
-              <span class="spec-key">OS Config Directory</span>
-              <span class="spec-desc">Move <code>gcp-oauth.keys.json</code> to <code>~/.config/gtasks-mcp/</code> (or set <code>GTASKS_OAUTH_KEYS_PATH</code>) and run <code>gtasks auth login</code>.</span>
-              <span class="spec-tag">Node 22+</span>
+              <span class="spec-key">Config directory</span>
+              <span class="spec-desc"
+                >Move <code>gcp-oauth.keys.json</code> to <code>~/.config/gtasks-mcp/</code> (or set
+                <code>GTASKS_OAUTH_KEYS_PATH</code>) and re-authenticate with <code>gtasks auth login</code>.</span
+              >
             </div>
           </div>
         </section>
 
-        <!-- 09 More Projects -->
+        <!-- More Projects -->
         <section id="more-projects" class="doc-section" data-section>
-          <div class="section-header">
-            <div class="section-title-group">
-              <span class="section-num">09</span>
-              <h2 class="section-title">More Projects</h2>
-            </div>
-            <span class="section-meta">MCP servers &amp; agent CLIs by zach.dev</span>
-          </div>
-          <p class="section-prose">
-            Other MCP servers and agent-friendly command-line tools I build and maintain.
-          </p>
+          <h2 class="section-title">More Projects</h2>
+          <p class="section-prose">Other MCP servers and CLI tools I build and maintain.</p>
 
           <div class="spec-list">
             <a
@@ -825,9 +718,10 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             >
               <span class="spec-key">markdownify-mcp ↗</span>
               <span class="spec-desc"
-                >Convert PDFs, Office docs, images, audio, web pages, and Git repositories into clean Markdown over MCP.</span
+                >Convert PDFs, Office docs, images, audio, web pages, and Git repositories into clean Markdown over MCP
+                or the CLI.</span
               >
-              <span class="spec-tag">MCP server</span>
+              <span class="spec-tag">MCP · CLI</span>
             </a>
             <a
               class="spec-row spec-row-link"

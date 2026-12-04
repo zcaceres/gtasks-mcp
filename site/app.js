@@ -8,7 +8,7 @@
     for (const btn of buttons) {
       btn.addEventListener('click', () => {
         const target = btn.getAttribute('data-tab-target');
-        const filename = btn.getAttribute('data-filename');
+        const filename = btn.getAttribute('data-filename') ?? '';
         for (const b of buttons) {
           const active = b === btn;
           b.classList.toggle('is-active', active);
@@ -17,7 +17,7 @@
         for (const panel of panels) {
           panel.classList.toggle('is-active', panel.getAttribute('data-tab-panel') === target);
         }
-        if (filenameEl && filename) {
+        if (filenameEl) {
           filenameEl.textContent = filename;
         }
       });
@@ -37,7 +37,7 @@
       try {
         await navigator.clipboard.writeText(text);
         window.clearTimeout(resetTimer);
-        btn.textContent = 'Copied!';
+        btn.textContent = 'Copied';
         btn.classList.add('is-copied');
         resetTimer = window.setTimeout(() => {
           btn.textContent = defaultLabel;
@@ -84,20 +84,10 @@
   // Scroll-spy active section highlighting
   const sections = Array.from(document.querySelectorAll('[data-section]'));
   const sidebarLinks = Array.from(document.querySelectorAll('.sidebar-link'));
-  const topLinks = Array.from(document.querySelectorAll('.topbar-nav-link'));
 
   const setActive = (id) => {
     for (const link of sidebarLinks) {
       link.classList.toggle('is-active', link.getAttribute('href') === `#${id}`);
-    }
-    for (const link of topLinks) {
-      const target = link.getAttribute('href');
-      const active =
-        target === `#${id}` ||
-        (target === '#overview' && (id === 'overview' || id === 'quickstart' || id === 'clients')) ||
-        (target === '#tools' && (id === 'tools' || id === 'http' || id === 'readonly')) ||
-        (target === '#security' && (id === 'security' || id === 'migration'));
-      link.classList.toggle('is-active', active);
     }
   };
 
