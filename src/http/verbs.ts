@@ -89,7 +89,11 @@ export const validateHttpRequest = (req: HttpRequestMeta, config: HttpAllowlist)
   const hostPort = parsedHostUrl.port || '80';
 
   if (boundLoopback) {
-    if (!isLoopbackHost(hostName) || hostPort !== expectedPort) {
+    // Loopback binds always accept loopback Hosts; GTASKS_ALLOWED_HOSTS adds names a local reverse proxy
+    // (e.g. `tailscale serve`) forwards with its own Host, without widening the bind address.
+    const loopbackOk = isLoopbackHost(hostName) && hostPort === expectedPort;
+    const allowlisted = (config.allowedHosts ?? []).some((entry) => hostMatchesAllowedEntry(rawHost, hostName, entry));
+    if (!loopbackOk && !allowlisted) {
       return err({ status: 403, message: `Forbidden Host header: "${rawHost}"` });
     }
   } else if (config.allowedHosts && config.allowedHosts.length > 0) {
@@ -113,7 +117,12 @@ export const validateHttpRequest = (req: HttpRequestMeta, config: HttpAllowlist)
 
     const originHost = normalizeHost(new URL(normalizedOrigin).hostname);
     if (boundLoopback) {
-      if (!isLoopbackHost(originHost)) {
+      const allowedSet = new Set(
+        (config.allowedOrigins ?? [])
+          .map((entry) => normalizeOriginEntry(entry))
+          .filter((v): v is string => v !== undefined),
+      );
+      if (!isLoopbackHost(originHost) && !allowedSet.has(normalizedOrigin)) {
         return err({ status: 403, message: `Forbidden Origin header: "${rawOrigin}"` });
       }
     } else if (config.allowedOrigins && config.allowedOrigins.length > 0) {

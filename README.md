@@ -100,7 +100,7 @@ npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 | `--port <n>` | `3000` | Listen port `1`–`65535` (requires `--http`) |
 | `--read-only` | *(off)* | Hide mutating tools from `tools/list` and refuse all mutations locally |
 
-Loopback listeners validate `Host` and `Origin` headers against loopback hosts (`403` on mismatch to block DNS rebinding). Unknown paths (including legacy `/sse`) return `404`, and non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds warn on `stderr` and honor `GTASKS_ALLOWED_HOSTS` / `GTASKS_ALLOWED_ORIGINS`.
+Loopback listeners validate `Host` and `Origin` headers against loopback hosts (`403` on mismatch to block DNS rebinding). Unknown paths (including legacy `/sse`) return `404`, and non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds warn on `stderr` and honor `GTASKS_ALLOWED_HOSTS` / `GTASKS_ALLOWED_ORIGINS`. Loopback binds also accept the `Host`/`Origin` values listed there, so a local reverse proxy such as `tailscale serve` can forward its own hostname without widening the bind address.
 
 Connect with MCP Inspector:
 
