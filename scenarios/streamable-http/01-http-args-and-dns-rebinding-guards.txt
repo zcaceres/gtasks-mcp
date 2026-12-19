@@ -23,6 +23,19 @@ allow
 > validate-http-request POST /mcp --host 127.0.0.1:3000 --origin https://evil.example
 403 Forbidden Origin header: "https://evil.example"
 
+# A loopback bind behind a local reverse proxy also accepts the listed Host and Origin, still accepting loopback (SH-2, D46, I5)
+> validate-http-request POST /mcp --host box.tail.ts.net --origin https://box.tail.ts.net --allowed-hosts box.tail.ts.net --allowed-origins https://box.tail.ts.net
+allow
+
+> validate-http-request POST /mcp --host 127.0.0.1:3000 --origin http://localhost:5173 --allowed-hosts box.tail.ts.net --allowed-origins https://box.tail.ts.net
+allow
+
+> validate-http-request POST /mcp --host evil.example --allowed-hosts box.tail.ts.net
+403 Forbidden Host header: "evil.example"
+
+> validate-http-request POST /mcp --host box.tail.ts.net --origin https://evil.example --allowed-hosts box.tail.ts.net --allowed-origins https://box.tail.ts.net
+403 Forbidden Origin header: "https://evil.example"
+
 # Non-loopback binding enforces GTASKS_ALLOWED_HOSTS and fails closed on unlisted browser Origins (SH-2, D26, I5)
 > validate-http-request POST /mcp --bound-host 0.0.0.0 --bound-port 3000 --host tasks.internal:3000 --origin https://evil.example
 403 Forbidden Origin header: "https://evil.example"

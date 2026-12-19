@@ -204,8 +204,8 @@ All errors are redacted and written to `stderr` with exit code `1`.
 | `GTASKS_OAUTH_KEYS_PATH` | Explicit path to `gcp-oauth.keys.json` (fails explicitly if missing or malformed; overrides OS config dir) |
 | `GTASKS_CREDENTIALS_PATH` | Explicit path to stored OAuth `credentials.json` (overrides OS config dir) |
 | `GTASKS_READ_ONLY` | Strict boolean (`true`/`1`/`false`/`0`) enabling read-only mode; fails fast on invalid values |
-| `GTASKS_ALLOWED_HOSTS` | Comma-separated allowed `Host` values for non-loopback `--http` deployments |
-| `GTASKS_ALLOWED_ORIGINS` | Comma-separated allowed `Origin` values for non-loopback `--http` deployments |
+| `GTASKS_ALLOWED_HOSTS` | Comma-separated allowed `Host` values for `--http`: required for non-loopback deployments, and added to the loopback values on a loopback bind behind a local reverse proxy |
+| `GTASKS_ALLOWED_ORIGINS` | Comma-separated allowed `Origin` values for `--http`: required for browser clients of non-loopback deployments, and added to the loopback values on a loopback bind behind a local reverse proxy |
 | `GTASKS_API_BASE_URL` | Optional Google Tasks API base URL override (restricted to `https://` or loopback `http://127.0.0.1` / `http://localhost` for offline replay testing) |
 
 ## Security & Reliability

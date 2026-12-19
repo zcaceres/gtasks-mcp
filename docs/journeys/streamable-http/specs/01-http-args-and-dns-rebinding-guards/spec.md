@@ -26,7 +26,7 @@ wiring (Slice 02).
 
 | Function | Rule | Error |
 |---|---|---|
-| `validateHttpRequest(req, config)` | Checks path === `/mcp` (`404`), validates `Host` and optional `Origin` for loopback & non-loopback bindings (`403`; `I5`, `D26`), then checks method === `POST` (`405` with `Allow: POST`) | `404 Not Found` / `403 Forbidden Host header: "<h>"` / `403 Forbidden Origin header: "<o>"` / `405 Method Not Allowed` |
+| `validateHttpRequest(req, config)` | Checks path === `/mcp` (`404`), validates `Host` and optional `Origin` for loopback & non-loopback bindings, a loopback bind also accepting listed entries (`403`; `I5`, `D26`, `D46`), then checks method === `POST` (`405` with `Allow: POST`) | `404 Not Found` / `403 Forbidden Host header: "<h>"` / `403 Forbidden Origin header: "<o>"` / `405 Method Not Allowed` |
 
 ## Queries (`src/http/queries.ts`)
 
@@ -49,5 +49,5 @@ wiring (Slice 02).
 
 ## Tests
 
-- **Example tests** (`src/integrations/mcp/args.test.ts`, `src/http/http.test.ts`): `parseServerArgs` defaults, `--http`, `--host`/`--port` (space and `=` forms), IPv6 `[::1]`, `--read-only`, error cases; `validateHttpRequest` for loopback valid/evil `Host`/`Origin`, wrong port, missing `Host`, trailing-slash `Origin`, non-loopback `0.0.0.0` + `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS`, `/sse` `404`, and `GET /mcp` `405` with `Allow: POST`.
+- **Example tests** (`src/integrations/mcp/args.test.ts`, `src/http/http.test.ts`): `parseServerArgs` defaults, `--http`, `--host`/`--port` (space and `=` forms), IPv6 `[::1]`, `--read-only`, error cases; `validateHttpRequest` for loopback valid/evil `Host`/`Origin`, loopback plus allowlisted proxy `Host`/`Origin` (`D46`), wrong port, missing `Host`, trailing-slash `Origin`, non-loopback `0.0.0.0` + `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS`, `/sse` `404`, and `GET /mcp` `405` with `Allow: POST`.
 - **Scenario:** `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt`.

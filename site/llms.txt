@@ -51,7 +51,7 @@ npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 
 - Endpoint: `POST /mcp` (stateless; defaults to `127.0.0.1:3000`).
 - Flags: `--http`, `--host <addr>` (requires `--http`), `--port <1..65535>` (requires `--http`), `--read-only`.
-- Guards: Loopback binds validate `Host` and `Origin` headers (`403` on mismatch). Unknown paths (including `/sse`) return `404`; non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds use `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS`.
+- Guards: Loopback binds validate `Host` and `Origin` headers (`403` on mismatch). Unknown paths (including `/sse`) return `404`; non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds use `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS`; loopback binds also accept the entries listed there, for a local reverse proxy.
 
 ### 4. Local CLI (`gtasks`)
 
@@ -106,7 +106,7 @@ Enable read-only mode via `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`fa
 - `GTASKS_OAUTH_KEYS_PATH`: Explicit path to `gcp-oauth.keys.json` (fails explicitly if missing or invalid).
 - `GTASKS_CREDENTIALS_PATH`: Explicit path to `credentials.json` (overrides OS config dir).
 - `GTASKS_READ_ONLY`: Strict boolean (`true`/`1`/`false`/`0`) enabling read-only mode.
-- `GTASKS_ALLOWED_HOSTS` / `GTASKS_ALLOWED_ORIGINS`: Comma-separated allowlists for non-loopback `--http` binds.
+- `GTASKS_ALLOWED_HOSTS` / `GTASKS_ALLOWED_ORIGINS`: Comma-separated allowlists for `--http` binds (on a loopback bind they add to the loopback values, for a local reverse proxy).
 - `GTASKS_API_BASE_URL`: Optional API base URL override (`https://` or loopback `http://127.0.0.1` / `http://localhost` only).
 
 ## Security Defaults
