@@ -543,7 +543,7 @@ describe('Task Tree (D36)', () => {
       'Home (id: l1)',
       '- [ ] Task a (id: a, due: 2026-02-01)',
       '  - [x] Task a1 (id: a1, parent: a)',
-      '(stopped after 2000 tasks)',
+      '(stopped after 20 pages)',
       'Empty (id: l2)',
       'No tasks found.',
     ]);

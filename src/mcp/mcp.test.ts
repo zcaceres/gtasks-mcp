@@ -296,3 +296,37 @@ describe('Task lists by title (D35)', () => {
     expect(listCalls).toBe(0);
   });
 });
+
+describe('Paging caps (D20, D36)', () => {
+  it('stops tasks_tree after 20 pages even when Google keeps sending empty pages with a next token', async () => {
+    const mock = createGTasksMock();
+    mock.endlessEmptyPages();
+    let pages = 0;
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTasks: async (query) => {
+          pages += 1;
+          return mock.listTasks(query);
+        },
+      },
+    });
+    const tree = await service.callTool('tasks_tree', { taskListId: 'list_work' });
+    expect(pages).toBe(20);
+    expect(tree).toMatchObject({
+      isError: false,
+      structured: { taskLists: [{ taskList: { id: 'list_work' }, tasks: [], truncated: true }] },
+    });
+    expect(tree.text).toContain('(stopped after 20 pages)');
+
+    pages = 0;
+    const searched = await service.callTool('tasks_search', { query: 'x', taskListId: 'list_work' });
+    expect(pages).toBe(20);
+    expect(searched).toMatchObject({ isError: false, structured: { truncated: true } });
+
+    pages = 0;
+    const indented = await service.callTool('tasks_indent', { taskListId: 'list_work', taskId: 'task_w1' });
+    expect(pages).toBe(20);
+    expect(indented.isError).toBe(true);
+  });
+});

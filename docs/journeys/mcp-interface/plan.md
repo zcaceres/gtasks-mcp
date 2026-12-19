@@ -33,7 +33,7 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
 
 | System | What we need from it | World commands |
 |---|---|---|
-| `gtasks` | Existing mock & REST client for all 5 `tasklists` and 7 `tasks` endpoints | `gtasks fail-next <status> [detail...]`, `gtasks clear-lists` |
+| `gtasks` | Existing mock & REST client for all 5 `tasklists` and 7 `tasks` endpoints | `gtasks fail-next <status> [detail...]`, `gtasks clear-lists`, `gtasks endless-pages` (D20, D36) |
 | `mcp` | `@modelcontextprotocol/sdk` `Server` + `StdioServerTransport` (Slice 02; reusable in `streamable-http`) | *(tested via SDK in-memory transport & real `stdio` subprocess)* |
 
 ## Slices

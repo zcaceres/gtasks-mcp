@@ -200,7 +200,7 @@ export const formatTaskTree = (
     lines.push(`${section.taskList.title} (id: ${section.taskList.id})`);
     if (section.nodes.length === 0) lines.push('No tasks found.');
     for (const node of section.nodes) walk(node, 0);
-    if (section.truncated) lines.push(`(stopped after ${MAX_SEARCH_SCAN_PAGES * MAX_TASKS_RESULTS} tasks)`);
+    if (section.truncated) lines.push(`(stopped after ${MAX_SEARCH_SCAN_PAGES} pages)`);
   }
   return lines;
 };

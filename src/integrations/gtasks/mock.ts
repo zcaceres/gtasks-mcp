@@ -72,6 +72,8 @@ export type GTasksMock = {
   readonly clearTasks: ClearTasksPort;
   readonly failNext: (error: GTasksApiError) => void;
   readonly clearLists: () => void;
+  /** From now on every tasks.list page is empty yet names a next page, as a misbehaving server might (D20, D36). */
+  readonly endlessEmptyPages: () => void;
 };
 
 const defaultListFixtures = (): MutableTaskList[] => [
@@ -176,6 +178,7 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
   let nextListSeq = 4;
   let nextTaskSeq = 5;
   let nextError: GTasksApiError | undefined;
+  let emptyPagesForever = false;
 
   const consumeError = (): GTasksApiError | undefined => {
     const failure = nextError;
@@ -279,6 +282,7 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       const offsetRes = parseOffset(query.pageToken);
       if (!offsetRes.ok) return offsetRes;
       const offset = offsetRes.value;
+      if (emptyPagesForever) return ok({ items: [], nextPageToken: `page_${offset + query.maxResults}` });
 
       const filtered = tasks.filter((t) => {
         if (t.taskListId !== list.id) return false;
@@ -505,6 +509,10 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
     clearLists: (): void => {
       lists = [];
       tasks = [];
+    },
+
+    endlessEmptyPages: (): void => {
+      emptyPagesForever = true;
     },
   };
 };

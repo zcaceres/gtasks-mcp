@@ -40,3 +40,19 @@ Cannot combine allLists with taskListId
 [ok]
 Work (id: list_work)
 - [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+
+# Empty pages that keep naming a next page stop after 20 pages, saying so (D36, D20)
+> gtasks endless-pages
+every tasks.list page is now empty with a next page token
+
+> mcp-call-tool tasks_tree {"taskListId":"list_work"}
+[ok]
+Work (id: list_work)
+No tasks found.
+(stopped after 20 pages)
+
+# Search stops at the same cap (D20)
+> mcp-call-tool tasks_search {"query":"ship","taskListId":"list_work"}
+[ok]
+No tasks matching "ship".
+Note: Search reached the 20-page (2,000-task) per-list scan limit; additional tasks were not scanned.
