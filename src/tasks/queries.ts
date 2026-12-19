@@ -1,4 +1,5 @@
 import {
+  type AllListsPosition,
   type AssignmentInfo,
   MAX_SEARCH_SCAN_PAGES,
   MAX_TASKS_RESULTS,
@@ -26,6 +27,39 @@ const formatTaskSummary = (task: Task, includeListId = false): string => {
 };
 
 /** Formats a TaskPage into clean structured text lines (D10). */
+/** Marks a page token from an all-lists read (D61), so one from a single list is never taken for it. */
+export const ALL_LISTS_PAGE_TOKEN_PREFIX = 'al1.';
+
+/**
+ * The filters an all-lists page token belongs to (D61): every filter but maxResults, so a caller cannot change
+ * them half-way and get a mix of two reads.
+ */
+export const allListsFilterKey = (filters: Readonly<Record<string, unknown>>): string => {
+  const { maxResults: _ignored, kind: _kind, resume: _resume, ...rest } = filters;
+  const text = JSON.stringify(
+    Object.keys(rest)
+      .sort()
+      .map((key) => [key, rest[key]]),
+  );
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+};
+
+/** The page token that resumes an all-lists read at `position` (D61). Opaque to callers. */
+export const allListsPageToken = (position: AllListsPosition, filterKey: string): string =>
+  ALL_LISTS_PAGE_TOKEN_PREFIX +
+  Buffer.from(
+    JSON.stringify({
+      l: position.taskListId,
+      ...(position.pageToken !== undefined ? { t: position.pageToken } : {}),
+      f: filterKey,
+    }),
+  ).toString('base64url');
+
 export const formatTaskPage = (
   page: TaskPage,
   options: { readonly includeListId?: boolean } = {},
@@ -95,8 +129,19 @@ export const formatSearchResult = (
           `Found ${result.items.length} matching ${result.items.length === 1 ? 'task' : 'tasks'} for "${result.query}":`,
           ...result.items.map((item) => formatTaskSummary(item, options.includeListId ?? false)),
         ];
-  if (result.truncated === true) {
-    lines.push(SEARCH_TRUNCATION_NOTE);
+  switch (result.truncated) {
+    case undefined:
+      break;
+    case 'scan-cap':
+      lines.push(SEARCH_TRUNCATION_NOTE);
+      break;
+    case 'max-results':
+      lines.push(
+        `Note: Search stopped at maxResults=${result.items.length} matches; other tasks were not searched. Raise maxResults or narrow the query to see more.`,
+      );
+      break;
+    default:
+      return result.truncated satisfies never;
   }
   return lines;
 };

@@ -50,8 +50,43 @@ Found 4 tasks:
 > list-tasks --all-lists --list list_work
 error: Cannot combine allLists with taskListId
 
+# --all-lists pages through every task in every list, never stopping silently (TK-1, D61)
+> list-tasks --all-lists --max-results 3
+Found 3 tasks:
+- [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
+- [ ] Check pantry (id: task_3, list: list_default, parent: task_1)
+- [ ] Ship v2 release (id: task_w1, list: list_work, due: 2026-01-15)
+nextPageToken: al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
+
+> list-tasks --all-lists --max-results 3 --page-token al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
+Found 1 task:
+- [ ] Oat milk (id: task_g1, list: list_groceries)
+
+# A page can stop inside a list: the next one goes on from there (D61)
+> list-tasks --all-lists --max-results 1
+Found 1 task:
+- [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
+nextPageToken: al1.eyJsIjoibGlzdF9kZWZhdWx0IiwidCI6InBhZ2VfMSIsImYiOiIyMjgwMWQ0OSJ9
+
+> list-tasks --all-lists --max-results 1 --page-token al1.eyJsIjoibGlzdF9kZWZhdWx0IiwidCI6InBhZ2VfMSIsImYiOiIyMjgwMWQ0OSJ9
+Found 1 task:
+- [ ] Check pantry (id: task_3, list: list_default, parent: task_1)
+nextPageToken: al1.eyJsIjoibGlzdF93b3JrIiwiZiI6IjIyODAxZDQ5In0
+
+> list-tasks --all-lists --max-results 1 --page-token al1.eyJsIjoibGlzdF93b3JrIiwiZiI6IjIyODAxZDQ5In0
+Found 1 task:
+- [ ] Ship v2 release (id: task_w1, list: list_work, due: 2026-01-15)
+nextPageToken: al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
+
+# A page token only goes back to the read that made it, with the same filters (D61)
+> list-tasks --all-lists --include-completed --page-token al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
+error: pageToken was made with other filters: send the same filters as the first page
+
+> list-tasks --page-token al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
+error: This pageToken is from an allLists=true read: pass allLists=true
+
 > list-tasks --all-lists --page-token page_1
-error: Cannot combine allLists with pageToken
+error: This pageToken is not from an allLists=true read: drop allLists, or start again without pageToken
 
 # Get task surfaces webViewLink and Assignment Info cleanly without undefined or [object Object] (TK-2, D8, D10)
 > get-task task_1

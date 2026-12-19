@@ -218,7 +218,7 @@ for an undecided rule and will change with it.
 
 ### D22. `move task` and `allLists` combination rules
 
-- **Decided (2026-12-01):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` or `pageToken` is refused locally.
+- **Decided (2026-12-01):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` is refused locally; how `allLists: true` pages is D61.
 
 ### D23. Lazy MCP credential resolution on tool and resource calls
 
@@ -267,6 +267,13 @@ for an undecided rule and will change with it.
 ### D44. `.` and `..` are never ids
 
 - **Decided (2026-12-19):** A `taskListId`, `taskId`, `parent`, `previous` or `destinationTasklist` that is `.` or `..` after trimming is refused locally as `invalid_request` before any Google Tasks API call, on every tool, CLI command and Task Resource URI (percent-encoded `%2E` forms included), because a URL collapses such a path segment into another path. Ids that merely contain dots, and `@default`, are unaffected; no other character rule is added, as Google's id format is not published. As a second guard, the REST client (`D19`) never sends a request whose path holds such a segment.
+
+### D61. Every read says when it stopped before the end
+
+- **Decided (2026-12-19):** No read stops silently.
+  - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any task is left unread. Paging on until there is none reads every task of every list once.
+  - That token is opaque. It carries the Task List to go on in, that list's own page token, and a key of the filters. It is accepted only back with `allLists: true` and the same filters (`maxResults` may change). A single-list token is refused with `allLists: true`, and an all-lists token without it. If the Task List it points to is gone, the read is refused, so the caller starts again.
+  - `search tasks` reports `truncated` whenever it stopped with tasks left unsearched, and says why (`stoppedBy`). That is either the per-list scan cap (D20) or `maxResults` matches found while tasks or lists were left unread. It says so in the text too.
 
 ## Undecided Questions
 

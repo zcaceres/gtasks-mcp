@@ -1,6 +1,8 @@
+import { z } from 'zod';
 import { redactSecrets } from '../shared/redact.ts';
 import { err, type GTasksApiError, ok, type Result, TaskId, TaskListId } from '../shared/types.ts';
 import {
+  type AllListsPosition,
   type ClearTasksRequest,
   type CreateTaskRequest,
   DEFAULT_TASKS_LIST_ID,
@@ -19,6 +21,7 @@ import {
   type UpdateTaskPatch,
   type UpdateTaskRequest,
 } from './nouns.ts';
+import { ALL_LISTS_PAGE_TOKEN_PREFIX, allListsFilterKey } from './queries.ts';
 
 /**
  * Why a trimmed id (task list, task, parent, previous, destination) is refused: blank, or a "." or ".." path
@@ -148,10 +151,6 @@ export const validateListTasksRequest = (input: {
   if (allLists && input.taskListId !== undefined) {
     return err({ code: 'invalid_request', message: 'Cannot combine allLists with taskListId' });
   }
-  if (allLists && input.pageToken !== undefined) {
-    return err({ code: 'invalid_request', message: 'Cannot combine allLists with pageToken' });
-  }
-
   const maxResults = input.maxResults ?? DEFAULT_TASKS_MAX_RESULTS;
   if (!Number.isInteger(maxResults) || maxResults < 1 || maxResults > MAX_TASKS_RESULTS) {
     return err({
@@ -210,7 +209,17 @@ export const validateListTasksRequest = (input: {
   };
 
   if (allLists) {
-    return ok({ kind: 'all-lists', ...filters });
+    const filterKey = allListsFilterKey(filters);
+    if (pageToken === undefined) return ok({ kind: 'all-lists', ...filters });
+    const resume = parseAllListsPageToken(pageToken, filterKey);
+    if (!resume.ok) return resume;
+    return ok({ kind: 'all-lists', ...filters, resume: resume.value });
+  }
+  if (pageToken?.startsWith(ALL_LISTS_PAGE_TOKEN_PREFIX) === true) {
+    return err({
+      code: 'invalid_request',
+      message: 'This pageToken is from an allLists=true read: pass allLists=true',
+    });
   }
 
   return ok({
@@ -218,6 +227,33 @@ export const validateListTasksRequest = (input: {
     taskListId,
     ...filters,
     ...(pageToken !== undefined ? { pageToken } : {}),
+  });
+};
+
+const allListsTokenSchema = z.object({ l: z.string().min(1), t: z.string().min(1).optional(), f: z.string() });
+
+/** Reads back a page token from an all-lists read (D61), refusing one from another read or with other filters. */
+const parseAllListsPageToken = (token: string, filterKey: string): Result<AllListsPosition, TaskError> => {
+  const refused = (message: string): Result<AllListsPosition, TaskError> => err({ code: 'invalid_request', message });
+  if (!token.startsWith(ALL_LISTS_PAGE_TOKEN_PREFIX)) {
+    return refused('This pageToken is not from an allLists=true read: drop allLists, or start again without pageToken');
+  }
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(Buffer.from(token.slice(ALL_LISTS_PAGE_TOKEN_PREFIX.length), 'base64url').toString('utf8'));
+  } catch {
+    return refused('pageToken is not valid');
+  }
+  const parsed = allListsTokenSchema.safeParse(decoded);
+  if (!parsed.success) return refused('pageToken is not valid');
+  if (parsed.data.f !== filterKey) {
+    return refused('pageToken was made with other filters: send the same filters as the first page');
+  }
+  const idRefused = refuseId(parsed.data.l, 'taskListId');
+  if (idRefused !== undefined) return refused('pageToken is not valid');
+  return ok({
+    taskListId: TaskListId(parsed.data.l),
+    ...(parsed.data.t !== undefined ? { pageToken: parsed.data.t } : {}),
   });
 };
 

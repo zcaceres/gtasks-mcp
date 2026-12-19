@@ -224,6 +224,6 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
     calls = 0;
     const jsonOut = await runCliCommand(['tasks', 'search', 'needle', '--json'], { auth, gtasks: pagedGTasks });
     expect(jsonOut.exitCode).toBe(0);
-    expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true });
+    expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true, stoppedBy: 'scan-cap' });
   });
 });

@@ -101,7 +101,7 @@ const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
   {
     name: 'tasks_list',
     description:
-      'List Google Tasks in @default (or a specific list, or allLists=true). Hides completed tasks by default (maxResults=20).',
+      'List Google Tasks in @default (or a specific list, or allLists=true). Hides completed tasks by default (maxResults=20). Pages: while nextPageToken is present, more tasks are left; pass it back as pageToken with the same arguments.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -111,7 +111,8 @@ const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
         },
         allLists: {
           type: 'boolean',
-          description: 'Set true to list tasks across all task lists. Cannot combine with taskListId or pageToken.',
+          description:
+            'Set true to list tasks across all task lists, list by list. Pages like a single list: follow nextPageToken to read every task. Cannot combine with taskListId.',
         },
         includeCompleted: {
           type: 'boolean',
@@ -133,7 +134,7 @@ const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
         },
         pageToken: {
           type: 'string',
-          description: 'Opaque page token from a previous tasks_list call.',
+          description: 'Opaque nextPageToken from a previous tasks_list call with the same arguments.',
         },
         dueMin: {
           type: 'string',
