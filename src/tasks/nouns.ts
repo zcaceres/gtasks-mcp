@@ -12,6 +12,9 @@ export type TaskStatus = 'needsAction' | 'completed';
 /** Normalized RFC 3339 calendar-date midnight UTC Due Date (`YYYY-MM-DDT00:00:00.000Z`, D10). */
 export type DueDate = string;
 
+/** A Task's Deadline: a calendar date `YYYY-MM-DD`, distinct from its Due Date (D41). */
+export type Deadline = string;
+
 export type AssignmentInfo = {
   readonly surfaceType?: string;
   readonly linkToTask?: string;
@@ -37,6 +40,7 @@ export type Task = {
   readonly notes?: string;
   readonly status: TaskStatus;
   readonly due?: DueDate;
+  readonly deadline?: Deadline;
   readonly completed?: string;
   readonly parent?: TaskId;
   readonly position?: string;
@@ -124,6 +128,7 @@ export type CreateTaskRequest = {
   readonly title: string;
   readonly notes?: string;
   readonly due?: DueDate;
+  readonly deadline?: Deadline;
   readonly parent?: TaskId;
   readonly previous?: TaskId;
 };
@@ -132,6 +137,7 @@ export type UpdateTaskPatch = {
   readonly title?: string;
   readonly notes?: string | null;
   readonly due?: DueDate | null;
+  readonly deadline?: Deadline | null;
   readonly status?: TaskStatus;
   readonly completed?: null;
 };

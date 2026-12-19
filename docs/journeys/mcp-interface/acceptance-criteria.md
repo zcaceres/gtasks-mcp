@@ -141,3 +141,13 @@ Scenario: Restructure tasks and subtasks
   Then it and its subtasks are completed, and a second call is refused (D39)
   And every one of these tools is refused in read-only mode (D30, I1)
 ```
+
+```gherkin
+@MC-3 @D10 @D41
+Scenario: Set and clear a task's deadline
+  When the Agent calls tasks_create with due "2026-04-01" and deadline "2026-04-15"
+  Then tasks_get shows both dates (D41)
+  When the Agent calls tasks_update with deadline ""
+  Then the deadline is cleared and due is kept (D10, D41)
+  And a deadline that is not a calendar date is refused (D41)
+```

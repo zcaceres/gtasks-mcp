@@ -27,6 +27,7 @@ const TASK_PROPERTIES: Readonly<Record<string, McpOutputSchemaNode>> = {
   notes: STR,
   status: { type: 'string', enum: ['needsAction', 'completed'] },
   due: STR,
+  deadline: { type: 'string', description: 'Deadline as a calendar date YYYY-MM-DD (distinct from due).' },
   completed: STR,
   parent: { type: 'string', description: 'ID of the parent task when this is a subtask.' },
   position: STR,
@@ -436,6 +437,11 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
           type: 'string',
           description: 'Optional calendar due date (YYYY-MM-DD or ISO 8601 date).',
         },
+        deadline: {
+          type: 'string',
+          description:
+            'Optional deadline date (YYYY-MM-DD): when the task must be done by, distinct from due (when it is planned). Not allowed on recurring tasks.',
+        },
         parent: {
           type: 'string',
           description: 'Optional parent task ID to create a subtask.',
@@ -476,6 +482,10 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
         due: {
           type: 'string',
           description: 'Updated calendar due date (YYYY-MM-DD or ISO 8601). Pass empty string "" to clear.',
+        },
+        deadline: {
+          type: 'string',
+          description: 'Updated deadline date (YYYY-MM-DD), distinct from due. Pass empty string "" to clear.',
         },
         status: {
           type: 'string',

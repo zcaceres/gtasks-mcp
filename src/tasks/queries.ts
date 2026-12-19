@@ -23,6 +23,7 @@ const formatTaskSummary = (task: Task, includeListId = false): string => {
   const meta: string[] = [`id: ${task.id}`];
   if (includeListId) meta.push(`list: ${task.taskListId}`);
   if (task.due) meta.push(`due: ${task.due.slice(0, 10)}`);
+  if (task.deadline) meta.push(`deadline: ${task.deadline}`);
   if (task.parent) meta.push(`parent: ${task.parent}`);
   return `- [${check}] ${task.title} (${meta.join(', ')})`;
 };
@@ -89,6 +90,7 @@ export const formatTaskDetail = (task: Task): readonly string[] => {
     `status: ${task.status}`,
   ];
   if (task.due !== undefined) lines.push(`due: ${task.due.slice(0, 10)}`);
+  if (task.deadline !== undefined) lines.push(`deadline: ${task.deadline}`);
   if (task.notes !== undefined) lines.push(`notes: ${task.notes}`);
   if (task.completed !== undefined) lines.push(`completed: ${task.completed}`);
   if (task.parent !== undefined) lines.push(`parent: ${task.parent}`);

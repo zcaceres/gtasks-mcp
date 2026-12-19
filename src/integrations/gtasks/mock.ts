@@ -46,6 +46,7 @@ type MutableTask = {
   notes?: string;
   status: TaskStatus;
   due?: string;
+  deadline?: string;
   completed?: string;
   parent?: TaskId;
   position: string;
@@ -160,6 +161,7 @@ const toTask = (entry: MutableTask): Task => ({
   updated: entry.updated,
   ...(entry.notes !== undefined ? { notes: entry.notes } : {}),
   ...(entry.due !== undefined ? { due: entry.due } : {}),
+  ...(entry.deadline !== undefined ? { deadline: entry.deadline } : {}),
   ...(entry.completed !== undefined ? { completed: entry.completed } : {}),
   ...(entry.parent !== undefined ? { parent: entry.parent } : {}),
   ...(entry.hidden !== undefined ? { hidden: entry.hidden } : {}),
@@ -344,6 +346,7 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
         updated: now().toISOString(),
         ...(request.notes !== undefined ? { notes: request.notes } : {}),
         ...(request.due !== undefined ? { due: request.due } : {}),
+        ...(request.deadline !== undefined ? { deadline: request.deadline } : {}),
         ...(request.parent !== undefined ? { parent: request.parent } : {}),
       };
       if (request.previous !== undefined) {
@@ -392,6 +395,13 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
         found.status = patch.status;
         if (patch.status === 'completed' && found.completed === undefined) {
           found.completed = now().toISOString();
+        }
+      }
+      if (patch.deadline !== undefined) {
+        if (patch.deadline === null) {
+          delete found.deadline;
+        } else {
+          found.deadline = patch.deadline;
         }
       }
       if (patch.completed === null) {

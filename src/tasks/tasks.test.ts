@@ -11,6 +11,7 @@ import {
 } from './queries.ts';
 import {
   mapTaskApiError,
+  parseDeadline,
   parseDueDate,
   parseTaskOutline,
   planCompleteTree,
@@ -348,7 +349,7 @@ describe('Create, Update, Move & Delete tasks validation (TK-4..TK-7, D10, D21, 
     expect(emptyUpdate.ok).toBe(false);
     if (!emptyUpdate.ok) {
       expect(emptyUpdate.error.message).toBe(
-        'At least one field (title, notes, due, or status) must be provided to update a task',
+        'At least one field (title, notes, due, deadline, or status) must be provided to update a task',
       );
     }
 
@@ -631,5 +632,23 @@ describe('Subtask plans (D37-D40)', () => {
     });
     const tooMany = Array.from({ length: 51 }, (_, i) => `Task ${i}`).join('\n');
     expect(parseTaskOutline(tooMany).ok).toBe(false);
+  });
+});
+
+describe('Deadline (D41)', () => {
+  it('parses a calendar date and refuses anything else', () => {
+    expect(parseDeadline('2026-03-27')).toEqual({ ok: true, value: '2026-03-27' });
+    expect(parseDeadline('2026-03-27T15:00:00Z')).toEqual({ ok: true, value: '2026-03-27' });
+    expect(parseDeadline('2026-02-30')).toMatchObject({
+      ok: false,
+      error: { message: 'Invalid deadline "2026-02-30": expected YYYY-MM-DD or ISO 8601 date' },
+    });
+  });
+
+  it('sets and clears a deadline on create and update', () => {
+    const created = validateCreateTaskRequest({ title: 'Report', deadline: '2026-03-27' });
+    expect(created.ok && created.value.deadline).toBe('2026-03-27');
+    const cleared = validateUpdateTaskRequest({ taskId: 't1', deadline: '' });
+    expect(cleared.ok && cleared.value.patch).toEqual({ deadline: null });
   });
 });

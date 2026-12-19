@@ -165,6 +165,7 @@ export type McpToolCall =
         readonly title: string;
         readonly notes?: string;
         readonly due?: string;
+        readonly deadline?: string;
         readonly parent?: string;
         readonly previous?: string;
       };
@@ -177,6 +178,7 @@ export type McpToolCall =
         readonly title?: string;
         readonly notes?: string | null;
         readonly due?: string | null;
+        readonly deadline?: string | null;
         readonly status?: 'needsAction' | 'completed';
       };
     }

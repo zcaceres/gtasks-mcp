@@ -47,9 +47,10 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **OAuth Client Config:** Google OAuth 2.0 client credentials (`clientId`, `clientSecret`, optional `redirectUri`) loaded from `GTASKS_OAUTH_KEYS_PATH`, inline `GTASKS_CLIENT_ID`/`GTASKS_CLIENT_SECRET`, or the OS user config directory (D6).
 - **OAuth Credentials:** persisted user OAuth tokens (`accessToken`, `refreshToken`, `expiryDate`, `scope`) stored with `0600` permissions in the OS user config directory or `GTASKS_CREDENTIALS_PATH` (D6).
 - **Task List:** a named collection of Google Tasks (`id`, `title`, `updated`, `selfLink`), including the user's non-deletable `@default` list (D2, D8).
-- **Task:** a Google Tasks item belonging to a Task List (`id`, `taskListId`, `title`, `notes`, `status`, `due`, `completed`, `parent`, `position`, `hidden`, `deleted`, `links`, `webViewLink`, `assignmentInfo`, `updated`, `etag`) (D2, D8).
+- **Task:** a Google Tasks item belonging to a Task List (`id`, `taskListId`, `title`, `notes`, `status`, `due`, `deadline`, `completed`, `parent`, `position`, `hidden`, `deleted`, `links`, `webViewLink`, `assignmentInfo`, `updated`, `etag`) (D2, D8).
 - **Task Status:** `"needsAction"` or `"completed"` (D2, D8).
 - **Due Date:** a calendar date (`YYYY-MM-DD`, accepting an ISO 8601 date prefix without local-timezone drift) normalized to `YYYY-MM-DDT00:00:00.000Z` for Google Tasks API v1 (D10).
+- **Deadline:** the calendar date (`YYYY-MM-DD`) by which a Task must be done, distinct from its Due Date (when it is planned); Google Tasks API v1 sends it as `deadline.date` (D41).
 - **Assignment Info:** read-only origin metadata for tasks assigned from external Google Workspace surfaces (Google Docs `driveResourceInfo` or Google Chat `spaceInfo`) (D2).
 - **Task Resource:** an MCP Resource addressing a Task via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Task Tree** *(derived)*: the Tasks of a Task List as an outline, each top-level Task with its subtasks nested under it in position order; computed from listed Tasks, never stored (D36).
@@ -311,6 +312,10 @@ for an undecided rule and will change with it.
 ### D40. `tasks_create_many`: create Tasks from a Task Outline
 
 - **Decided (2026-12-19):** `tasks_create_many` creates the Tasks of a **Task Outline** in order in one Task List: a line indented by any whitespace is a subtask of the top-level line above it, a leading `- `, `* `, `• ` or `[ ] ` is dropped, blank lines are skipped. At most `50` Tasks per call (`MAX_CREATE_MANY_TASKS`); the whole outline is checked before anything is created. Creates are never retried (`D33`); on a failure it stops, says what was created, and creates nothing after it. Structured Content is `{ tasks }`, each with its `subtasks` (`D34`). Not idempotent.
+
+### D41. Task Deadline
+
+- **Decided (2026-12-19):** Google Tasks API v1 (discovery revision `20261215`) has a `deadline` field, `{ date: { year, month, day } }`, separate from `due`. A Task carries it as a **Deadline** (`YYYY-MM-DD`), shown in text and Structured Content (`D34`) when set. `tasks_create` takes an optional `deadline`; `tasks_update` sets it, or clears it with `""` or `null` (sent to Google as `{}`), as `D10` does for `due`. Dates are parsed like Due Dates (`D10`). Google refuses a deadline on a recurring Task; that error is passed through (`D19`). The CLI has no deadline flag yet.
 
 ## Undecided Questions
 

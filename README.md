@@ -157,8 +157,8 @@ Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `
 | `tasks_get` | Yes | No | Get full details for a single task (`taskId`, optional `taskListId`), including `webViewLink` and `assignmentInfo` |
 | `tasks_search` | Yes | No | Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`; scans up to 20 pages / 2,000 tasks per list and appends a truncation note if more remain) |
 | `tasks_tree` | Yes | No | A task list as an indented outline, subtasks under their parent (`taskListId`/`taskListTitle` or `allLists`, `includeCompleted`; reads up to 2,000 tasks per list) |
-| `tasks_create` | No | No | Create a task or subtask (`title`, optional `taskListId`, `notes`, calendar `due` `YYYY-MM-DD`, `parent`, `previous`) |
-| `tasks_update` | No | No | Partial patch update (`taskId`, optional `taskListId`, `title`, `notes`, `due`, `status`; pass `""` or `null` to clear `notes`/`due`; setting `status: "needsAction"` clears `completed`) |
+| `tasks_create` | No | No | Create a task or subtask (`title`, optional `taskListId`, `notes`, calendar `due` `YYYY-MM-DD`, `deadline` `YYYY-MM-DD`, `parent`, `previous`) |
+| `tasks_update` | No | No | Partial patch update (`taskId`, optional `taskListId`, `title`, `notes`, `due`, `deadline`, `status`; pass `""` or `null` to clear `notes`/`due`/`deadline`; setting `status: "needsAction"` clears `completed`) |
 | `tasks_move` | No | No | Reorder a task, nest under `parent`, position after `previous`, or move across lists via `destinationTasklist` |
 | `tasks_delete` | No | Yes | Permanently delete a task (`taskId`, optional `taskListId`) |
 | `tasks_clear` | No | Yes | Clear all completed tasks from a task list (optional `taskListId`, default `@default`) |

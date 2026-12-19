@@ -80,3 +80,33 @@ Task task_5 and its subtasks are already completed
 > mcp-call-tool --read-only tasks_indent {"taskId":"task_1"}
 [isError]
 Read-only mode is active: mutating operation "tasks_indent" is refused.
+
+# A deadline is a calendar date distinct from due; set on create, cleared with "" (D41)
+> mcp-call-tool tasks_create {"taskListTitle":"Work","title":"File taxes","due":"2026-04-01","deadline":"2026-04-15"}
+[ok]
+created File taxes (id: task_9)
+> mcp-call-tool tasks_get {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+title: File taxes
+id: task_9
+taskListId: list_work
+status: needsAction
+due: 2026-04-01
+deadline: 2026-04-15
+webViewLink: https://tasks.google.com/task/task_9
+updated: 2026-01-05T09:00:00.000Z
+> mcp-call-tool tasks_update {"taskListTitle":"Work","taskId":"task_9","deadline":""}
+[ok]
+updated File taxes (id: task_9)
+> mcp-call-tool tasks_get {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+title: File taxes
+id: task_9
+taskListId: list_work
+status: needsAction
+due: 2026-04-01
+webViewLink: https://tasks.google.com/task/task_9
+updated: 2026-01-05T09:00:00.000Z
+> mcp-call-tool tasks_update {"taskListTitle":"Work","taskId":"task_9","deadline":"April 15"}
+[isError]
+Invalid deadline "April 15": expected YYYY-MM-DD or ISO 8601 date

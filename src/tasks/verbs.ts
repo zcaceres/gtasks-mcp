@@ -7,6 +7,7 @@ import {
   type CreateTaskRequest,
   DEFAULT_TASKS_LIST_ID,
   DEFAULT_TASKS_MAX_RESULTS,
+  type Deadline,
   type DeleteTaskRequest,
   type DueDate,
   type GetTaskRequest,
@@ -96,6 +97,15 @@ export const parseDueDate = (raw: string): Result<DueDate, TaskError> => {
   }
 
   return ok(`${yearStr}-${monthStr}-${dayStr}T00:00:00.000Z`);
+};
+
+/** Parses a Deadline (YYYY-MM-DD or ISO 8601 prefix) into a calendar date (D41). */
+export const parseDeadline = (raw: string): Result<Deadline, TaskError> => {
+  const parsed = parseDueDate(raw);
+  if (!parsed.ok) {
+    return err({ code: 'invalid_request', message: `Invalid deadline "${raw}": expected YYYY-MM-DD or ISO 8601 date` });
+  }
+  return ok(parsed.value.slice(0, 10));
 };
 
 const parseFilterTimestamp = (
@@ -335,6 +345,7 @@ export const validateCreateTaskRequest = (input: {
   readonly title: string;
   readonly notes?: string;
   readonly due?: string;
+  readonly deadline?: string;
   readonly parent?: string;
   readonly previous?: string;
 }): Result<CreateTaskRequest, TaskError> => {
@@ -367,6 +378,13 @@ export const validateCreateTaskRequest = (input: {
     due = parsedDue.value;
   }
 
+  let deadline: Deadline | undefined;
+  if (input.deadline !== undefined) {
+    const parsed = parseDeadline(input.deadline);
+    if (!parsed.ok) return parsed;
+    deadline = parsed.value;
+  }
+
   let parent: TaskId | undefined;
   if (input.parent !== undefined) {
     const trimmed = input.parent.trim();
@@ -388,6 +406,7 @@ export const validateCreateTaskRequest = (input: {
     title,
     ...(input.notes !== undefined ? { notes: input.notes } : {}),
     ...(due !== undefined ? { due } : {}),
+    ...(deadline !== undefined ? { deadline } : {}),
     ...(parent !== undefined ? { parent } : {}),
     ...(previous !== undefined ? { previous } : {}),
   });
@@ -399,6 +418,7 @@ export const validateUpdateTaskRequest = (input: {
   readonly title?: string;
   readonly notes?: string | null;
   readonly due?: string | null;
+  readonly deadline?: string | null;
   readonly status?: TaskStatus;
 }): Result<UpdateTaskRequest, TaskError> => {
   const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
@@ -409,10 +429,16 @@ export const validateUpdateTaskRequest = (input: {
   const taskTrimmedRefused = refuseId(taskTrimmed, 'taskId');
   if (taskTrimmedRefused !== undefined) return err(taskTrimmedRefused);
 
-  if (input.title === undefined && input.notes === undefined && input.due === undefined && input.status === undefined) {
+  if (
+    input.title === undefined &&
+    input.notes === undefined &&
+    input.due === undefined &&
+    input.deadline === undefined &&
+    input.status === undefined
+  ) {
     return err({
       code: 'invalid_request',
-      message: 'At least one field (title, notes, due, or status) must be provided to update a task',
+      message: 'At least one field (title, notes, due, deadline, or status) must be provided to update a task',
     });
   }
 
@@ -456,10 +482,22 @@ export const validateUpdateTaskRequest = (input: {
     }
   }
 
+  let deadline: Deadline | null | undefined;
+  if (input.deadline !== undefined) {
+    if (input.deadline === null || input.deadline === '') {
+      deadline = null;
+    } else {
+      const parsed = parseDeadline(input.deadline);
+      if (!parsed.ok) return parsed;
+      deadline = parsed.value;
+    }
+  }
+
   const patch: UpdateTaskPatch = {
     ...(title !== undefined ? { title } : {}),
     ...(notes !== undefined ? { notes } : {}),
     ...(due !== undefined ? { due } : {}),
+    ...(deadline !== undefined ? { deadline } : {}),
     ...(input.status !== undefined ? { status: input.status } : {}),
     ...(input.status === 'needsAction' ? { completed: null } : {}),
   };

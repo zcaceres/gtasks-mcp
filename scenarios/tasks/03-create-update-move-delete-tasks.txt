@@ -62,7 +62,7 @@ updated: 2026-01-05T09:00:00.000Z
 
 # Empty update is refused locally (TK-5, D21)
 > update-task task_5
-error: At least one field (title, notes, due, or status) must be provided to update a task
+error: At least one field (title, notes, due, deadline, or status) must be provided to update a task
 
 # Move task: refuse self-parent locally, un-nest subtask to top-level, and move across lists (TK-6, D22)
 > move-task task_5 --parent task_5

@@ -90,6 +90,7 @@ const toolSchemas = {
       title: z.string(),
       notes: z.string().optional(),
       due: z.string().optional(),
+      deadline: z.string().optional(),
       parent: z.string().optional(),
       previous: z.string().optional(),
     })
@@ -101,6 +102,7 @@ const toolSchemas = {
       title: z.string().optional(),
       notes: z.union([z.string(), z.null()]).optional(),
       due: z.union([z.string(), z.null()]).optional(),
+      deadline: z.union([z.string(), z.null()]).optional(),
       status: z.enum(['needsAction', 'completed']).optional(),
     })
     .strict(),
@@ -375,6 +377,7 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
           ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}),
           ...(d.notes !== undefined ? { notes: d.notes } : {}),
           ...(d.due !== undefined ? { due: d.due } : {}),
+          ...(d.deadline !== undefined ? { deadline: d.deadline } : {}),
           ...(d.parent !== undefined ? { parent: d.parent } : {}),
           ...(d.previous !== undefined ? { previous: d.previous } : {}),
         },
@@ -397,6 +400,7 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
           ...(d.title !== undefined ? { title: d.title } : {}),
           ...(d.notes !== undefined ? { notes: d.notes } : {}),
           ...(d.due !== undefined ? { due: d.due } : {}),
+          ...(d.deadline !== undefined ? { deadline: d.deadline } : {}),
           ...(d.status !== undefined ? { status: d.status } : {}),
         },
       });
