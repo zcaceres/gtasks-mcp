@@ -204,9 +204,9 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-01):** `list task lists` defaults to `maxResults: 20`, validates integer bounds `1`–`100` and non-blank `pageToken`, and omits `nextPageToken` when no further page exists. `create task list` and `update task list` trim leading/trailing whitespace on `title`, rejecting blank titles and titles exceeding `1,024` characters locally before calling Google Tasks API. `get task list`, `update task list`, and `delete task list` reject blank `taskListId`, and `delete task list` refuses literal `@default` locally before calling the API (I4).
 
-### D19. Single-attempt Google Tasks REST client contract
+### D19. Google Tasks REST client contract
 
-- **Decided (2026-12-01):** The shared Google Tasks API v1 REST client (`D11`) uses single-attempt native `fetch` calls with a `30s` timeout (no automatic retries), parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
+- **Decided (2026-12-01):** The shared Google Tasks API v1 REST client (`D11`) uses native `fetch` calls with a `30s` timeout per attempt, retrying only the transient failures `D33` allows, parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
 
 ### D20. Scoped `search tasks` defaults, matching rules, and per-list scan cap
 
@@ -274,6 +274,10 @@ for an undecided rule and will change with it.
   - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any task is left unread. Paging on until there is none reads every task of every list once.
   - That token is opaque. It carries the Task List to go on in, that list's own page token, and a key of the filters. It is accepted only back with `allLists: true` and the same filters (`maxResults` may change). A single-list token is refused with `allLists: true`, and an all-lists token without it. If the Task List it points to is gone, the read is refused, so the caller starts again.
   - `search tasks` reports `truncated` whenever it stopped with tasks left unsearched, and says why (`stoppedBy`). That is either the per-list scan cap (D20) or `maxResults` matches found while tasks or lists were left unread. It says so in the text too.
+
+### D33. Bounded retries for transient Google Tasks API failures
+
+- **Decided (2026-12-19):** The REST client (`D19`) retries a failed attempt at most `3` times. Rate limits (`429`, or `403` with reason `rateLimitExceeded`/`userRateLimitExceeded` or status `RESOURCE_EXHAUSTED`) are retried for every method, waiting for `Retry-After` when Google sends it (capped at `30s`). `5xx` and network failures are retried only for `GET`, `PATCH` and `DELETE`, and timeouts only for `GET`, so a `POST` (create, move, clear) that may have reached Google is never repeated. Without `Retry-After`, the wait is full-jitter exponential backoff from `500ms`, capped at `8s`. Other errors are returned at once. The last attempt's typed, redacted error is returned (`I6`).
 
 ## Undecided Questions
 

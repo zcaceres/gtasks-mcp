@@ -48,7 +48,7 @@ a scenario that runs it.
    ([spec](specs/01-list-and-get-task-lists/spec.md), `scenarios/task-lists/01-list-and-get-task-lists.txt`)
 2. **02 — Create, Update & Delete Task Lists.** Added `validateCreateTaskListRequest`, `validateUpdateTaskListRequest`, `validateDeleteTaskListRequest` (`@default` guard `I4`, 1,024-char title guard `D18`), mock mutations, and harness commands (`create-task-list`, `update-task-list`, `delete-task-list`). Covers TL-3, TL-4, TL-5, TL-6.
    ([spec](specs/02-create-update-delete-task-lists/spec.md), `scenarios/task-lists/02-create-update-delete-task-lists.txt`)
-3. **03 — Google Tasks REST Adapter (`tasklists`).** Implemented lightweight native-`fetch` `src/integrations/gtasks/client.ts` (`30s` single-attempt timeout, Zod edge response parsing, typed HTTP error mapping, secret redaction `I6`) for all 5 `tasklists` endpoints with real local `127.0.0.1` HTTP integration tests. Covers live REST conformance for TL-1–TL-6.
+3. **03 — Google Tasks REST Adapter (`tasklists`).** Implemented lightweight native-`fetch` `src/integrations/gtasks/client.ts` (`30s` timeout per attempt with bounded retries `D33`, Zod edge response parsing, typed HTTP error mapping, secret redaction `I6`) for all 5 `tasklists` endpoints with real local `127.0.0.1` HTTP integration tests. Covers live REST conformance for TL-1–TL-6.
    ([spec](specs/03-google-tasks-rest-adapter/spec.md))
 
 ### Next

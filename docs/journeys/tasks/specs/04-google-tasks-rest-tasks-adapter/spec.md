@@ -10,7 +10,7 @@ Covers [acceptance criteria](../../acceptance-criteria.md) TK-1–TK-8 over real
 
 Extend `src/integrations/gtasks/client.ts` with all 7 Google Tasks API v1 `tasks` REST endpoints (`list`, `get`,
 `insert`, `patch`, `move`, `delete`, `clear`), using native `fetch`, strict Zod edge parsing (including `webViewLink`,
-`assignmentInfo`, and `links`), `30s` single-attempt timeouts (`D11`, `D19`), and secret redaction (`I6`).
+`assignmentInfo`, and `links`), `30s` timeouts per attempt with bounded retries (`D11`, `D19`, `D33`), and secret redaction (`I6`).
 
 **Done when:** all tests in `src/integrations/gtasks/client.test.ts` pass against a local `127.0.0.1` mock HTTP
 server, plus `bun run lint`, `bun run typecheck`, `bun test`, and `bun run harness run scenarios` are green.
