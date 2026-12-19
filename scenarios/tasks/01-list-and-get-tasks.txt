@@ -73,6 +73,13 @@ webViewLink: https://docs.google.com/document/d/doc_1
 assignmentInfo: surface=DOCUMENT driveFileId=doc_1 link=https://docs.google.com/document/d/doc_1
 updated: 2026-01-05T08:07:00.000Z
 
+# A "." or ".." id is refused locally, before a URL could collapse it into another path (D44)
+> get-task .. --list list_work
+error: taskId must not be ".."
+
+> list-tasks --list ..
+error: taskListId must not be ".."
+
 # Missing task/list and upstream failure redaction (TK-2, TK-8, D19, I6)
 > get-task task_missing
 error: Task not found: task_missing

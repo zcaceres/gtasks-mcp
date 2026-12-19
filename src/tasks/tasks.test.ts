@@ -414,3 +414,59 @@ describe('Create, Update, Move & Delete tasks validation (TK-4..TK-7, D10, D21, 
     if (!blankDeleteList.ok) expect(blankDeleteList.error.message).toBe('taskListId must not be blank');
   });
 });
+describe('Dot-segment ids (D44)', () => {
+  const refused = (res: {
+    readonly ok: boolean;
+    readonly error?: { readonly code: string; readonly message: string };
+  }) => (res.ok ? undefined : res.error);
+
+  it('refuses "." and ".." as task list and task ids on every verb', () => {
+    for (const dot of ['.', '..', ' .. ']) {
+      const field = dot.trim();
+      expect(refused(validateListTasksRequest({ taskListId: dot }))).toEqual({
+        code: 'invalid_request',
+        message: `taskListId must not be "${field}"`,
+      });
+      expect(refused(validateGetTaskRequest({ taskListId: dot, taskId: 't_1' }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateGetTaskRequest({ taskId: dot }))?.message).toBe(`taskId must not be "${field}"`);
+      expect(refused(validateSearchTasksRequest({ query: 'x', taskListId: dot }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateClearTasksRequest({ taskListId: dot }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateCreateTaskRequest({ taskListId: dot, title: 'x' }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateCreateTaskRequest({ title: 'x', parent: dot }))?.message).toBe(
+        `parent must not be "${field}"`,
+      );
+      expect(refused(validateCreateTaskRequest({ title: 'x', previous: dot }))?.message).toBe(
+        `previous must not be "${field}"`,
+      );
+      expect(refused(validateUpdateTaskRequest({ taskId: dot, title: 'x' }))?.message).toBe(
+        `taskId must not be "${field}"`,
+      );
+      expect(refused(validateMoveTaskRequest({ taskId: 't_1', destinationTasklist: dot }))?.message).toBe(
+        `destinationTasklist must not be "${field}"`,
+      );
+      expect(refused(validateMoveTaskRequest({ taskId: 't_1', parent: dot }))?.message).toBe(
+        `parent must not be "${field}"`,
+      );
+      expect(refused(validateMoveTaskRequest({ taskId: 't_1', previous: dot }))?.message).toBe(
+        `previous must not be "${field}"`,
+      );
+      expect(refused(validateDeleteTaskRequest({ taskListId: dot, taskId: 't_1' }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+    }
+  });
+
+  it('keeps @default and ids that merely contain dots', () => {
+    expect(validateGetTaskRequest({ taskId: 'a.b' }).ok).toBe(true);
+    expect(validateGetTaskRequest({ taskListId: '...', taskId: '.x' }).ok).toBe(true);
+    expect(validateClearTasksRequest({ taskListId: '@default' }).ok).toBe(true);
+  });
+});

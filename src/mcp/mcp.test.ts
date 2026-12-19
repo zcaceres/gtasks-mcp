@@ -68,6 +68,11 @@ describe('Task Resource URI & composite cursor parsing (MC-4, MC-5, D9, D25)', (
       'gtasks:///lists/list_1/tasks/',
       'gtasks:///lists/list_1/tasks/task_1?extra=1',
       'gtasks:///lists/list_1/other/task_1',
+      // Dot segments, raw or percent-encoded (D44).
+      'gtasks:///lists/../tasks/task_1',
+      'gtasks:///lists/list_1/tasks/.',
+      'gtasks:///lists/%2E%2E/tasks/task_1',
+      'gtasks:///lists/list_1/tasks/%2e',
     ]) {
       const res = parseTaskResourceUri(bad);
       expect(res.ok).toBe(false);

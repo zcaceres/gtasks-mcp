@@ -264,6 +264,10 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-18):** A server bound to loopback behind a local reverse proxy (such as `tailscale serve`) receives the proxy's own `Host`. On a loopback bind, `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS` add to the loopback `Host`/`Origin` values `D26` accepts, rather than replacing them, so the proxy's hostname is accepted without widening the bind address. Entries match as they do on a non-loopback bind: a `Host` entry without a port matches that hostname on any port, one with a port matches exactly; an `Origin` entry matches its exact `scheme://host[:port]`. With neither variable set, a loopback bind accepts only loopback values (`I5`).
 
+### D44. `.` and `..` are never ids
+
+- **Decided (2026-12-19):** A `taskListId`, `taskId`, `parent`, `previous` or `destinationTasklist` that is `.` or `..` after trimming is refused locally as `invalid_request` before any Google Tasks API call, on every tool, CLI command and Task Resource URI (percent-encoded `%2E` forms included), because a URL collapses such a path segment into another path. Ids that merely contain dots, and `@default`, are unaffected; no other character rule is added, as Google's id format is not published. As a second guard, the REST client (`D19`) never sends a request whose path holds such a segment.
+
 ## Undecided Questions
 
 *(None — all open questions have been resolved.)*

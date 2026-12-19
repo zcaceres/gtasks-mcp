@@ -20,6 +20,18 @@ import {
   type UpdateTaskRequest,
 } from './nouns.ts';
 
+/**
+ * Why a trimmed id (task list, task, parent, previous, destination) is refused: blank, or a "." or ".." path
+ * segment a URL would collapse (D18, D22, D44). Undefined when it is usable.
+ */
+const refuseId = (trimmed: string, field: string): TaskError | undefined => {
+  if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };
+  if (trimmed === '.' || trimmed === '..') {
+    return { code: 'invalid_request', message: `${field} must not be "${trimmed}"` };
+  }
+  return undefined;
+};
+
 const ISO_DATE_PREFIX_RE =
   /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})?)?$/;
 const RFC3339_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
@@ -151,9 +163,8 @@ export const validateListTasksRequest = (input: {
   let taskListId: TaskListId = TaskListId(DEFAULT_TASKS_LIST_ID);
   if (input.taskListId !== undefined) {
     const trimmed = input.taskListId.trim();
-    if (trimmed.length === 0) {
-      return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-    }
+    const trimmedRefused = refuseId(trimmed, 'taskListId');
+    if (trimmedRefused !== undefined) return err(trimmedRefused);
     taskListId = TaskListId(trimmed);
   }
 
@@ -216,13 +227,11 @@ export const validateGetTaskRequest = (input: {
 }): Result<GetTaskRequest, TaskError> => {
   const listRaw = input.taskListId ?? DEFAULT_TASKS_LIST_ID;
   const listTrimmed = listRaw.trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
   const taskTrimmed = input.taskId.trim();
-  if (taskTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
-  }
+  const taskTrimmedRefused = refuseId(taskTrimmed, 'taskId');
+  if (taskTrimmedRefused !== undefined) return err(taskTrimmedRefused);
   return ok({ taskListId: TaskListId(listTrimmed), taskId: TaskId(taskTrimmed) });
 };
 
@@ -258,9 +267,8 @@ export const validateSearchTasksRequest = (input: {
 
   const listRaw = input.taskListId ?? DEFAULT_TASKS_LIST_ID;
   const listTrimmed = listRaw.trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
 
   return ok({
     kind: 'single-list',
@@ -276,9 +284,8 @@ export const validateClearTasksRequest = (input: {
 }): Result<ClearTasksRequest, TaskError> => {
   const listRaw = input.taskListId ?? DEFAULT_TASKS_LIST_ID;
   const listTrimmed = listRaw.trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
   return ok({ taskListId: TaskListId(listTrimmed) });
 };
 
@@ -291,9 +298,8 @@ export const validateCreateTaskRequest = (input: {
   readonly previous?: string;
 }): Result<CreateTaskRequest, TaskError> => {
   const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
 
   const title = input.title.trim();
   if (title.length === 0) {
@@ -323,18 +329,16 @@ export const validateCreateTaskRequest = (input: {
   let parent: TaskId | undefined;
   if (input.parent !== undefined) {
     const trimmed = input.parent.trim();
-    if (trimmed.length === 0) {
-      return err({ code: 'invalid_request', message: 'parent must not be blank' });
-    }
+    const trimmedRefused = refuseId(trimmed, 'parent');
+    if (trimmedRefused !== undefined) return err(trimmedRefused);
     parent = TaskId(trimmed);
   }
 
   let previous: TaskId | undefined;
   if (input.previous !== undefined) {
     const trimmed = input.previous.trim();
-    if (trimmed.length === 0) {
-      return err({ code: 'invalid_request', message: 'previous must not be blank' });
-    }
+    const trimmedRefused = refuseId(trimmed, 'previous');
+    if (trimmedRefused !== undefined) return err(trimmedRefused);
     previous = TaskId(trimmed);
   }
 
@@ -357,14 +361,12 @@ export const validateUpdateTaskRequest = (input: {
   readonly status?: TaskStatus;
 }): Result<UpdateTaskRequest, TaskError> => {
   const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
 
   const taskTrimmed = input.taskId.trim();
-  if (taskTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
-  }
+  const taskTrimmedRefused = refuseId(taskTrimmed, 'taskId');
+  if (taskTrimmedRefused !== undefined) return err(taskTrimmedRefused);
 
   if (input.title === undefined && input.notes === undefined && input.due === undefined && input.status === undefined) {
     return err({
@@ -436,30 +438,26 @@ export const validateMoveTaskRequest = (input: {
   readonly previous?: string;
 }): Result<MoveTaskRequest, TaskError> => {
   const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
 
   const taskTrimmed = input.taskId.trim();
-  if (taskTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
-  }
+  const taskTrimmedRefused = refuseId(taskTrimmed, 'taskId');
+  if (taskTrimmedRefused !== undefined) return err(taskTrimmedRefused);
 
   let destinationTasklist: TaskListId | undefined;
   if (input.destinationTasklist !== undefined) {
     const trimmed = input.destinationTasklist.trim();
-    if (trimmed.length === 0) {
-      return err({ code: 'invalid_request', message: 'destinationTasklist must not be blank' });
-    }
+    const trimmedRefused = refuseId(trimmed, 'destinationTasklist');
+    if (trimmedRefused !== undefined) return err(trimmedRefused);
     destinationTasklist = TaskListId(trimmed);
   }
 
   let parent: TaskId | undefined;
   if (input.parent !== undefined) {
     const trimmed = input.parent.trim();
-    if (trimmed.length === 0) {
-      return err({ code: 'invalid_request', message: 'parent must not be blank' });
-    }
+    const trimmedRefused = refuseId(trimmed, 'parent');
+    if (trimmedRefused !== undefined) return err(trimmedRefused);
     if (trimmed === taskTrimmed) {
       return err({ code: 'invalid_request', message: 'Cannot move a task under itself as parent' });
     }
@@ -469,9 +467,8 @@ export const validateMoveTaskRequest = (input: {
   let previous: TaskId | undefined;
   if (input.previous !== undefined) {
     const trimmed = input.previous.trim();
-    if (trimmed.length === 0) {
-      return err({ code: 'invalid_request', message: 'previous must not be blank' });
-    }
+    const trimmedRefused = refuseId(trimmed, 'previous');
+    if (trimmedRefused !== undefined) return err(trimmedRefused);
     previous = TaskId(trimmed);
   }
 
@@ -489,13 +486,11 @@ export const validateDeleteTaskRequest = (input: {
   readonly taskId: string;
 }): Result<DeleteTaskRequest, TaskError> => {
   const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
-  if (listTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
   const taskTrimmed = input.taskId.trim();
-  if (taskTrimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskId must not be blank' });
-  }
+  const taskTrimmedRefused = refuseId(taskTrimmed, 'taskId');
+  if (taskTrimmedRefused !== undefined) return err(taskTrimmedRefused);
   return ok({ taskListId: TaskListId(listTrimmed), taskId: TaskId(taskTrimmed) });
 };
 

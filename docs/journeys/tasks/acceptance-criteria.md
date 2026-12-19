@@ -53,6 +53,11 @@ Scenario: Get a single task surfacing webViewLink and assignmentInfo cleanly
   When the actor gets that task by taskListId and taskId
   Then all set fields are formatted cleanly without undefined or [object Object] (D10)
   And missing tasks return a typed not_found error (D19)
+
+@TK-2 @D44
+Scenario: Refuse "." and ".." as ids
+  When the actor passes "." or ".." as taskListId, taskId, parent, previous, or destinationTasklist to any task verb
+  Then the verb refuses locally before calling Google Tasks API (D44)
 ```
 
 ## 3. Search Tasks

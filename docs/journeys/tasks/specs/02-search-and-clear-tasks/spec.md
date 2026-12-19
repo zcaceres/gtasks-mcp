@@ -26,8 +26,8 @@ default `@default`; `D2`, `D8`).
 
 | Function | Rule | Error |
 |---|---|---|
-| `validateSearchTasksRequest(input)` | Requires non-blank `query`, defaults to `@default`, `includeCompleted: false`, `maxResults: 20` (`1`–`100`); refuses `allLists: true` with explicit `taskListId` (D20) | `Search query must not be blank` / `Cannot combine allLists with taskListId` / `taskListId must not be blank` / `maxResults must be an integer between 1 and 100` |
-| `validateClearTasksRequest(input)` | Defaults `taskListId` to `@default`, rejects blank `taskListId` (D2, D8) | `taskListId must not be blank` |
+| `validateSearchTasksRequest(input)` | Requires non-blank `query`, defaults to `@default`, `includeCompleted: false`, `maxResults: 20` (`1`–`100`); refuses `allLists: true` with explicit `taskListId` (D20) | `Search query must not be blank` / `Cannot combine allLists with taskListId` / `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D44) / `maxResults must be an integer between 1 and 100` |
+| `validateClearTasksRequest(input)` | Defaults `taskListId` to `@default`, rejects blank `taskListId` (D2, D8) | `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D44) |
 
 ## Queries (`src/tasks/queries.ts`)
 
