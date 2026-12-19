@@ -1,4 +1,4 @@
-import { createMcpService, type McpAccounts } from '../../src/app/mcp-service.ts';
+import { beforeEachGoogleCall, createMcpService, type McpAccounts } from '../../src/app/mcp-service.ts';
 import { createAuthRuntime } from '../../src/integrations/oauth/runtime.ts';
 import { mcpToolCatalog } from '../../src/mcp/queries.ts';
 import { err, ok } from '../../src/shared/types.ts';
@@ -62,11 +62,24 @@ export const mcpCallToolCommand: Command = {
             `Account "${name}" not found. Available: ${['default', ...world.gtasksAccounts.keys()].join(', ')}. Run \`gtasks auth login --account ${name}\` to add it.`,
           );
         }
-        return ok(createMcpService({ gtasks: other, ...(flagReadOnly ? { readOnly: true } : {}), getAccessMode }));
+        return ok(
+          createMcpService({
+            gtasks: other,
+            now: world.clock.now,
+            ...(flagReadOnly ? { readOnly: true } : {}),
+            getAccessMode,
+          }),
+        );
       },
     };
+    // Google's latency, played on the world clock: each call moves it on before answering (D45).
+    const gtasks = beforeEachGoogleCall(world.gtasks, () => {
+      world.clock.advance({ ms: world.gtasksLatency.ms });
+      return undefined;
+    });
     const service = createMcpService({
-      gtasks: world.gtasks,
+      gtasks,
+      now: world.clock.now,
       ...(flagReadOnly ? { readOnly: true } : {}),
       getAccessMode,
       accounts,

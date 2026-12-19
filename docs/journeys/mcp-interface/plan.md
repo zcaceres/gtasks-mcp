@@ -33,7 +33,7 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
 
 | System | What we need from it | World commands |
 |---|---|---|
-| `gtasks` | Existing mock & REST client for all 5 `tasklists` and 7 `tasks` endpoints | `gtasks fail-next <status> [detail...]`, `gtasks clear-lists`, `gtasks endless-pages` (D20, D36) |
+| `gtasks` | Existing mock & REST client for all 5 `tasklists` and 7 `tasks` endpoints | `gtasks fail-next <status> [detail...]`, `gtasks clear-lists`, `gtasks endless-pages` (D20, D36), `gtasks slow <seconds>s` (D45) |
 | `mcp` | `@modelcontextprotocol/sdk` `Server` + `StdioServerTransport` (Slice 02; reusable in `streamable-http`) | *(tested via SDK in-memory transport & real `stdio` subprocess)* |
 
 ## Slices
@@ -51,6 +51,8 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
    (`scenarios/mcp-interface/04-subtask-tools.txt`)
 5. **05 — Several accounts.** `accounts_list`, the `account` argument on every tool (`src/app/mcp-service.ts`), Account names and paths in `src/auth/`, `--account` on the CLI. Covers MC-10 (`D43`).
    (`scenarios/mcp-interface/05-accounts.txt`)
+6. **06 — Tool call deadline.** `MCP_TOOL_CALL_DEADLINE_MS` and `toolCallDeadlinePassed` / `toolCallDeadlineMessage` in `src/mcp/`, checked before each Google Tasks API call by `beforeEachGoogleCall` in `src/app/mcp-service.ts`; world command `gtasks slow <seconds>s`. Covers MC-11 (`D45`).
+   (`scenarios/mcp-interface/06-tool-call-deadline.txt`)
 
 ### Next
 

@@ -2,6 +2,7 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 import {
   MCP_RESOURCE_TEMPLATE_URI,
   MCP_RESOURCE_URI_PREFIX,
+  MCP_TOOL_CALL_DEADLINE_MS,
   type McpOutputSchemaNode,
   type McpToolDefinition,
   type McpToolName,
@@ -789,3 +790,11 @@ export const encodeResourceCursor = (cursor: ResourceCursor): string => {
   const payload = cursor.t !== undefined ? { l: cursor.l, t: cursor.t } : { l: cursor.l };
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 };
+
+/** Whether a tool call started at `startedAt` may no longer call Google Tasks API at `now` (D45). */
+export const toolCallDeadlinePassed = (startedAt: Date, now: Date): boolean =>
+  now.getTime() - startedAt.getTime() >= MCP_TOOL_CALL_DEADLINE_MS;
+
+/** What a tool call stopped by its deadline says, naming how many Google Tasks API calls it made (D45). */
+export const toolCallDeadlineMessage = (googleCalls: number): string =>
+  `Stopped: this tool call reached its ${MCP_TOOL_CALL_DEADLINE_MS / 1000}s limit after ${googleCalls} Google Tasks API call(s) and sent nothing more`;

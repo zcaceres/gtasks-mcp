@@ -115,6 +115,8 @@ export const mapTaskListApiError = (error: GTasksApiError, taskListId?: string):
         code: 'timeout',
         message: 'Google Tasks API request timed out after 30s',
       };
+    case 'deadline':
+      return { code: 'timeout', message: error.message };
     case 'network':
     case 'parse':
       return {

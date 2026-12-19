@@ -23,6 +23,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 8. **Outline a Task List.** Call `tasks_tree` for one list or every list and get each top-level task with its subtasks under it, as text and Structured Content (`D34`, `D36`).
 9. **Restructure Subtasks.** Indent and outdent a task, move a task with its subtasks to another list, complete a task with its subtasks, and create several tasks with subtasks from an outline (`D37`, `D38`, `D39`, `D40`), and restore a deleted task (`D42`).
 10. **Use Several Accounts.** List the signed-in accounts and act on a named one with `account`, `default` otherwise (`D43`).
+11. **Stop a Long Tool Call.** A tool call that keeps calling Google Tasks API past its deadline stops and says how far it got (`D45`).
 
 ## 1. Initialize & Discover Tools and Resource Template
 
@@ -175,4 +176,15 @@ Scenario: Act on another signed-in account
   When "work" signs in and the Agent calls tasks_create with account "work"
   Then the task is created in work's "My Tasks", not default's (D43)
   And a malformed account name is refused, and read-only mode refuses mutations for every account (D30, D43, I1)
+```
+
+```gherkin
+@MC-11 @D39 @D45
+Scenario: A tool call stops calling Google Tasks API once its deadline has passed
+  Given each Google Tasks API call takes 70 seconds
+  When the Agent calls tasks_tree with allLists true
+  Then the tool returns isError naming how many Google Tasks API calls it made (D45)
+  When the Agent calls tasks_complete_tree for a task with an open subtask
+  Then the subtask is completed, and the error says so and names the task still open (D39, D45)
+  And the next tool call has its own deadline (D45)
 ```

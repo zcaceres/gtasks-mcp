@@ -11,10 +11,17 @@ import {
   type TaskResourceItem,
   type TaskResourcePage,
 } from '../mcp/nouns.ts';
-import type { McpService } from '../mcp/ports.ts';
-import { encodeResourceCursor, formatTaskResourceUri, isMutatingMcpTool, taskListTitleArgs } from '../mcp/queries.ts';
+import type { McpService, Now } from '../mcp/ports.ts';
+import {
+  encodeResourceCursor,
+  formatTaskResourceUri,
+  isMutatingMcpTool,
+  taskListTitleArgs,
+  toolCallDeadlineMessage,
+  toolCallDeadlinePassed,
+} from '../mcp/queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from '../mcp/verbs.ts';
-import { err, ok, type Result, type TaskId, type TaskListId } from '../shared/types.ts';
+import { err, type GTasksApiError, ok, type Result, type TaskId, type TaskListId } from '../shared/types.ts';
 import type { TaskList } from '../tasklists/nouns.ts';
 import type {
   CreateTaskListPort,
@@ -95,6 +102,8 @@ export type CreateMcpServiceOptions = {
   readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
   /** The other signed-in Accounts; without it only `default` exists (D43). */
   readonly accounts?: McpAccounts;
+  /** The clock a tool call's deadline is measured on (D45); the real clock when left out. */
+  readonly now?: Now;
 };
 
 /** How the service reaches other Accounts (D43): which exist, and a service acting as one of them. */
@@ -132,11 +141,61 @@ const mapErrorCode = (code: string): McpError['code'] => {
   return 'upstream_error';
 };
 
+type GoogleCall<A extends unknown[], T> = (...args: A) => Promise<Result<T, GTasksApiError>>;
+
+/** A Google Tasks API call that first asks `before` whether it may go ahead; a returned error is answered instead. */
+const guarded =
+  <A extends unknown[], T>(call: GoogleCall<A, T>, before: () => GTasksApiError | undefined): GoogleCall<A, T> =>
+  async (...args: A): Promise<Result<T, GTasksApiError>> => {
+    const stop = before();
+    return stop !== undefined ? err(stop) : call(...args);
+  };
+
+/** Every Google Tasks API port, each asking `before` whether it may go ahead. */
+export const beforeEachGoogleCall = (
+  ports: GTasksClientPorts,
+  before: () => GTasksApiError | undefined,
+): GTasksClientPorts => ({
+  listTaskLists: guarded(ports.listTaskLists, before),
+  getTaskList: guarded(ports.getTaskList, before),
+  createTaskList: guarded(ports.createTaskList, before),
+  updateTaskList: guarded(ports.updateTaskList, before),
+  deleteTaskList: guarded(ports.deleteTaskList, before),
+  listTasks: guarded(ports.listTasks, before),
+  getTask: guarded(ports.getTask, before),
+  createTask: guarded(ports.createTask, before),
+  updateTask: guarded(ports.updateTask, before),
+  moveTask: guarded(ports.moveTask, before),
+  deleteTask: guarded(ports.deleteTask, before),
+  clearTasks: guarded(ports.clearTasks, before),
+});
+
 /**
  * App-level MCP dispatcher linking `src/mcp/`, `src/tasklists/`, and `src/tasks/` over port interfaces.
- * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server.
+ * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server. Each tool call gets its own deadline
+ * (D45), checked before every Google Tasks API call it makes; resources make one bounded call per list.
  */
 export const createMcpService = (options: CreateMcpServiceOptions): McpService => {
+  const now: Now = options.now ?? (() => new Date());
+  const service = createUnguardedMcpService(options);
+  return {
+    ...service,
+    callTool: (name: string, rawArgs: unknown): Promise<McpToolResult> => {
+      const startedAt = now();
+      let googleCalls = 0;
+      const gtasks = beforeEachGoogleCall(options.gtasks, () => {
+        if (toolCallDeadlinePassed(startedAt, now())) {
+          return { kind: 'deadline', message: toolCallDeadlineMessage(googleCalls) };
+        }
+        googleCalls += 1;
+        return undefined;
+      });
+      return createUnguardedMcpService({ ...options, gtasks }).callTool(name, rawArgs);
+    },
+  };
+};
+
+const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService => {
   const { gtasks } = options;
   const defaultPageSize = options.defaultResourcePageSize ?? DEFAULT_RESOURCE_PAGE_SIZE;
 

@@ -238,7 +238,7 @@ All errors are redacted and written to `stderr` with exit code `1`.
 - **Credential Hygiene:** Stored credentials are written atomically with owner-only `0600` permissions (in `0700` parent dirs), token refresh merges onto existing credentials without clobbering `refresh_token`, and all tokens/client secrets/bearer headers are redacted from errors, CLI output, and MCP responses.
 - **No Surprises on Startup:** Headless MCP servers never open a browser and keep `stdio` `stdout` strictly JSON-RPC clean.
 - **Local Safety Guards:** `@default` task list deletion is blocked locally, read-only mode refuses all 8 mutations locally before calling the API, and Streamable HTTP blocks DNS-rebinding `Host`/`Origin` mismatches with `403`.
-- **Predictable Network Calls:** Direct REST v1 calls over native `fetch` with a `30s` timeout per attempt, up to 3 retries for rate limits and transient failures (never repeating a `POST` that may have reached Google), and strict Zod response validation.
+- **Predictable Network Calls:** Direct REST v1 calls over native `fetch` with a `30s` timeout per attempt, up to 3 retries for rate limits and transient failures (never repeating a `POST` that may have reached Google), and strict Zod response validation. One MCP tool call stops calling Google after `120s` and says how far it got.
 
 ## Development
 

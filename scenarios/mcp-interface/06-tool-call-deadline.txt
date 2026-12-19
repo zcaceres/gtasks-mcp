@@ -1,0 +1,25 @@
+# MCP Interface: one tool call stops calling Google Tasks API after 120s (D45)
+
+# Each Google Tasks API call takes 70s: a read over every list stops before its 4th call (D45)
+> gtasks slow 70s
+each gtasks call now takes 70s
+
+> mcp-call-tool tasks_tree {"allLists":true}
+[isError]
+Stopped: this tool call reached its 120s limit after 2 Google Tasks API call(s) and sent nothing more
+
+# A multi-step tool says what it finished before the deadline stopped it (D45, D39)
+> mcp-call-tool tasks_complete_tree {"taskId":"task_1"}
+[isError]
+Completed 1 task(s), then failed: Stopped: this tool call reached its 120s limit after 2 Google Tasks API call(s) and sent nothing more. Still open: Buy milk (id: task_1).
+
+# Each call has its own 120s; the subtask it completed stays completed (D45, D39)
+> mcp-call-tool tasks_get {"taskId":"task_3"}
+[ok]
+title: Check pantry
+id: task_3
+taskListId: list_default
+status: completed
+completed: 2026-01-05T09:04:40.000Z
+parent: task_1
+updated: 2026-01-05T09:04:40.000Z

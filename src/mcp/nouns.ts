@@ -3,6 +3,8 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 export const MCP_RESOURCE_URI_PREFIX = 'gtasks:///lists/' as const;
 export const MCP_RESOURCE_TEMPLATE_URI = 'gtasks:///lists/{taskListId}/tasks/{taskId}' as const;
 export const DEFAULT_RESOURCE_PAGE_SIZE = 20;
+/** The longest one MCP tool call may keep calling Google Tasks API: checked before each call (D45). */
+export const MCP_TOOL_CALL_DEADLINE_MS = 120_000;
 
 export const MCP_TOOL_NAMES = [
   'tasklists_list',

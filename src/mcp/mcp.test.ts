@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { createMcpService } from '../app/mcp-service.ts';
+import { createClockMock } from '../integrations/clock/mock.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { TaskId, TaskListId } from '../shared/types.ts';
 import { encodeResourceCursor, formatTaskResourceUri, mcpToolCatalog, taskResourceTemplate } from './queries.ts';
@@ -329,5 +330,54 @@ describe('Paging caps (D20, D36)', () => {
     const indented = await service.callTool('tasks_indent', { taskListId: 'list_work', taskId: 'task_w1' });
     expect(pages).toBe(20);
     expect(indented.isError).toBe(true);
+  });
+});
+
+describe('Tool call deadline (D45)', () => {
+  const limit = 'Stopped: this tool call reached its 120s limit';
+
+  it('stops a fanned-out read between Google calls once 120s have passed, naming how far it got', async () => {
+    const clock = createClockMock();
+    const mock = createGTasksMock();
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTasks: async (query) => {
+          clock.advance({ ms: 70_000 });
+          return mock.listTasks(query);
+        },
+      },
+      now: clock.now,
+    });
+    // tasklists.list at 0s, list 1 at 0s, list 2 at 70s; list 3 would start at 140s.
+    const tree = await service.callTool('tasks_tree', { allLists: true });
+    expect(tree).toEqual({
+      isError: true,
+      text: `${limit} after 3 Google Tasks API call(s) and sent nothing more`,
+    });
+  });
+
+  it('says what a multi-step tool finished before the deadline stopped it', async () => {
+    const clock = createClockMock();
+    const mock = createGTasksMock();
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        updateTask: async (request) => {
+          clock.advance({ ms: 130_000 });
+          return mock.updateTask(request);
+        },
+      },
+      now: clock.now,
+    });
+    const done = await service.callTool('tasks_complete_tree', { taskId: 'task_1' });
+    expect(done).toEqual({
+      isError: true,
+      text: `Completed 1 task(s), then failed: ${limit} after 2 Google Tasks API call(s) and sent nothing more. Still open: Buy milk (id: task_1).`,
+    });
+
+    // The next call has its own 120s.
+    const again = await service.callTool('tasks_get', { taskId: 'task_1' });
+    expect(again.isError).toBe(false);
   });
 });

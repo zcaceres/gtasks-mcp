@@ -22,4 +22,6 @@ export type GTasksApiError =
   | { readonly kind: 'http'; readonly status: number; readonly message: string }
   | { readonly kind: 'timeout'; readonly message: string }
   | { readonly kind: 'network'; readonly message: string }
-  | { readonly kind: 'parse'; readonly message: string };
+  | { readonly kind: 'parse'; readonly message: string }
+  /** Not sent: the caller's own time limit had passed before this call (D45). */
+  | { readonly kind: 'deadline'; readonly message: string };

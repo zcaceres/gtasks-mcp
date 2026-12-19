@@ -88,7 +88,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
 | OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D5, D6, D26, D28, D30, D46 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
-| Clock | Token expiry checks and request timeouts | D6 |
+| Clock | Token expiry checks, request timeouts, and MCP tool call deadlines | D6, D45 |
 
 ## Functional Requirements
 
@@ -326,6 +326,10 @@ for an undecided rule and will change with it.
 ### D43. Several Google accounts
 
 - **Decided (2026-12-19):** One installation can hold several signed-in **Accounts**. `default` keeps today's credentials file (`GTASKS_CREDENTIALS_PATH` or `<configDir>/credentials.json`, `D14`), so existing setups need no change. A named Account (1-32 lowercase letters, digits, `-` or `_`, starting with a letter or digit) stores its OAuth Credentials in `<configDir>/accounts/<name>.json` with the same `0600` rules (`I2`); the OAuth Client Config is shared. Every `gtasks` command takes `--account <name>` (`auth login`/`status`/`logout` included; `auth status` then shows `account`), and login hints in errors name the Account. Every MCP tool takes an optional `account`; a call without it uses `default`. A read-only MCP tool `accounts_list` returns the Accounts with stored credentials (`default` first when signed in), as `{ accounts: [{ name, isDefault }] }` (`D34`). An unknown or malformed `account` is refused without a Google Tasks API call, naming the available ones and the login command. Each Account has its own Access Mode from its own scope (`D30`); `--read-only` and `GTASKS_READ_ONLY` apply to all (`I1`). MCP Resources (`D9`) use `default` only. Accounts are not linked to Google email addresses: the `tasks` scope cannot read them.
+
+### D45. One MCP tool call stops calling Google Tasks API after `120s`
+
+- **Decided (2026-12-19):** Every MCP tool call has a `120s` deadline (`MCP_TOOL_CALL_DEADLINE_MS`), measured on the Clock from when the call starts. It is checked before each Google Tasks API call the tool makes (title lookups included, `D35`); once it has passed, no further call is sent and the tool returns `isError: true` naming how many Google Tasks API calls it made. A call already in flight is not cut short: it keeps its own timeout and retries (`D19`, `D33`). A tool that changes several Tasks says what it finished, as `D38`, `D39` and `D40` already do on any failure; nothing is rolled back. Each tool call, including one for another Account (`D43`), has its own deadline. MCP Resources and the CLI have none.
 
 ## Undecided Questions
 
