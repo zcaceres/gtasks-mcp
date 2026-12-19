@@ -99,6 +99,16 @@ export const parseDueDate = (raw: string): Result<DueDate, TaskError> => {
   return ok(`${yearStr}-${monthStr}-${dayStr}T00:00:00.000Z`);
 };
 
+/** Undelete (D42): restore a deleted Task by patching `deleted: false`. */
+export const validateUndeleteTaskRequest = (input: {
+  readonly taskListId?: string;
+  readonly taskId: string;
+}): Result<UpdateTaskRequest, TaskError> => {
+  const validated = validateGetTaskRequest(input);
+  if (!validated.ok) return validated;
+  return ok({ ...validated.value, patch: { deleted: false } });
+};
+
 /** Parses a Deadline (YYYY-MM-DD or ISO 8601 prefix) into a calendar date (D41). */
 export const parseDeadline = (raw: string): Result<Deadline, TaskError> => {
   const parsed = parseDueDate(raw);

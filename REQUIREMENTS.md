@@ -11,7 +11,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 - **Authentication:** an Operator configures OAuth Client Config, a CLI User logs in via loopback OAuth, checks Auth Status, and logs out, and headless CLI/MCP runs load and refresh OAuth Credentials ([acceptance criteria](docs/journeys/authentication/acceptance-criteria.md)).
 - **Task Lists:** an Agent or CLI User lists, retrieves, creates, updates, and deletes Google Task Lists while guarding `@default` ([acceptance criteria](docs/journeys/task-lists/acceptance-criteria.md)).
 - **Tasks:** an Agent or CLI User lists, retrieves, searches, creates, updates, moves, deletes, and clears Google Tasks with safe defaults, calendar due dates, and 1-level subtasks ([acceptance criteria](docs/journeys/tasks/acceptance-criteria.md)).
-- **MCP Interface:** an Agent connects over MCP `stdio` (`2025-11-25`), discovers and invokes all 19 tools and Task Resources with lazy auth and cross-vendor schema conformance ([acceptance criteria](docs/journeys/mcp-interface/acceptance-criteria.md)).
+- **MCP Interface:** an Agent connects over MCP `stdio` (`2025-11-25`), discovers and invokes all 20 tools and Task Resources with lazy auth and cross-vendor schema conformance ([acceptance criteria](docs/journeys/mcp-interface/acceptance-criteria.md)).
 - **Streamable HTTP:** an Operator starts `gtasks-mcp --http` on `POST /mcp` and an Agent invokes tools and Task Resources statelessly under DNS-rebinding `Host`/`Origin` guards ([acceptance criteria](docs/journeys/streamable-http/acceptance-criteria.md)).
 - **CLI & Verification:** a CLI User runs `gtasks auth|lists|tasks` with clean text or `--json`, and an Operator builds `dist/` + slim Node 22 `Dockerfile` and verifies all three Form Factors offline and on demand ([acceptance criteria](docs/journeys/cli-and-verification/acceptance-criteria.md)).
 - **Read-Only Mode:** an Operator or CLI User enables `read-only` Access Mode (`GTASKS_READ_ONLY`, `--read-only`, or `tasks.readonly` OAuth scope), hiding mutating MCP tools and refusing all mutations locally before calling Google Tasks API ([acceptance criteria](docs/journeys/read-only-mode/acceptance-criteria.md)).
@@ -55,13 +55,14 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Task Resource:** an MCP Resource addressing a Task via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Task Tree** *(derived)*: the Tasks of a Task List as an outline, each top-level Task with its subtasks nested under it in position order; computed from listed Tasks, never stored (D36).
 - **Indent** / **Outdent:** make a top-level Task the last subtask of the open top-level Task above it / make a subtask a top-level Task right after its parent; Google Tasks nests one level (D37).
+- **Undelete:** restore a deleted Task that Google Tasks has not yet purged (D42).
 - **Task Outline:** text giving several Tasks to create in order, one title per line, an indented line being a subtask of the line above it (D40).
 - **Page:** a bounded slice of Task Lists, Tasks, or Task Resources paired with an optional opaque next-page cursor (D2, D7, D9).
 - **Structured Content:** the JSON object a successful MCP tool call returns beside its text (`structuredContent`), whose shape each tool declares in its `outputSchema`: Task Lists and Tasks as their nouns' fields, plus the page token or search flags the text shows (D34).
 - **Form Factor:** one of the three supported interfaces (`cli`, `mcp-stdio`, `mcp-http`) (D1).
 - **Access Mode** *(derived)*: `"read-only"` or `"read-write"`, computed from `--read-only`, `GTASKS_READ_ONLY`, and stored OAuth Credentials scope, never stored (D30, D31, I1).
 - **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present, expired, and their effective Access Mode; computed from config, credentials, environment, and Clock, never stored (D6, D13, D30).
-- **MCP Tool Catalog** *(derived)*: the set of MCP tools advertised by `gtasks-mcp` — all 19 tools by default or the 6 read-only tools when started in `read-only` Access Mode — computed from static tool definitions and startup Access Mode, never stored (D8, D12, D30, D32).
+- **MCP Tool Catalog** *(derived)*: the set of MCP tools advertised by `gtasks-mcp` — all 20 tools by default or the 6 read-only tools when started in `read-only` Access Mode — computed from static tool definitions and startup Access Mode, never stored (D8, D12, D30, D32).
 
 ### Verbs
 
@@ -170,7 +171,7 @@ for an undecided rule and will change with it.
 
 ### D8. Terminology-aligned v2 tool names, CLI binaries, and legacy quirk removal
 
-- **Decided (2026-12-03):** Ship two binaries — `gtasks` (local CLI with `auth`, `lists`, `tasks`, and `mcp` subcommands, where `gtasks mcp` aliases `gtasks-mcp` so `npx -y gtasks mcp` works directly) and `gtasks-mcp` (MCP server for `stdio` and `--http`) — and 14 Terminology-aligned MCP tools: `tasklists_list`, `tasklists_get`, `tasklists_create`, `tasklists_update`, `tasklists_delete`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree` (`D36`), `tasks_create`, `tasks_update`, `tasks_move`, `tasks_delete`, `tasks_clear`, `tasks_indent`, `tasks_outdent` (`D37`), `tasks_move_tree` (`D38`), `tasks_complete_tree` (`D39`), `tasks_create_many` (`D40`). Drop the unused legacy `uri` parameter from `tasks_update`, allow explicit clearing of optional fields (`notes`, `due`), fix `tasks_search` match count reporting (`#33`), and surface `webViewLink` (`#36`) and `assignmentInfo`.
+- **Decided (2026-12-03):** Ship two binaries — `gtasks` (local CLI with `auth`, `lists`, `tasks`, and `mcp` subcommands, where `gtasks mcp` aliases `gtasks-mcp` so `npx -y gtasks mcp` works directly) and `gtasks-mcp` (MCP server for `stdio` and `--http`) — and 14 Terminology-aligned MCP tools: `tasklists_list`, `tasklists_get`, `tasklists_create`, `tasklists_update`, `tasklists_delete`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree` (`D36`), `tasks_create`, `tasks_update`, `tasks_move`, `tasks_delete`, `tasks_clear`, `tasks_indent`, `tasks_outdent` (`D37`), `tasks_move_tree` (`D38`), `tasks_complete_tree` (`D39`), `tasks_create_many` (`D40`), `tasks_undelete` (`D42`). Drop the unused legacy `uri` parameter from `tasks_update`, allow explicit clearing of optional fields (`notes`, `due`), fix `tasks_search` match count reporting (`#33`), and surface `webViewLink` (`#36`) and `assignmentInfo`.
 
 ### D9. MCP Resource URIs, Resource Template, and composite cursor pagination
 
@@ -315,7 +316,11 @@ for an undecided rule and will change with it.
 
 ### D41. Task Deadline
 
-- **Decided (2026-12-19):** Google Tasks API v1 (discovery revision `20261215`) has a `deadline` field, `{ date: { year, month, day } }`, separate from `due`. A Task carries it as a **Deadline** (`YYYY-MM-DD`), shown in text and Structured Content (`D34`) when set. `tasks_create` takes an optional `deadline`; `tasks_update` sets it, or clears it with `""` or `null` (sent to Google as `{}`), as `D10` does for `due`. Dates are parsed like Due Dates (`D10`). Google refuses a deadline on a recurring Task; that error is passed through (`D19`). The CLI has no deadline flag yet.
+- **Decided (2026-12-19):** Google Tasks API v1 (discovery revision `20261215`) has a `deadline` field, `{ date: { year, month, day } }`, separate from `due`. A Task carries it as a **Deadline** (`YYYY-MM-DD`), shown in text and Structured Content (`D34`) when set. `tasks_create` takes an optional `deadline`; `tasks_update` sets it, or clears it with `""` or `null` (sent to Google as `deadline: null`: `tasks.patch` ignores an empty `{}`, checked live), as `D10` does for `due`. Dates are parsed like Due Dates (`D10`). Google refuses a deadline on a recurring Task; that error is passed through (`D19`). The CLI has no deadline flag yet.
+
+### D42. `tasks_undelete`
+
+- **Decided (2026-12-19):** Google Tasks keeps a deleted Task flagged `deleted: true` until it purges it, and `tasks.patch` with `deleted: false` restores it (checked live on 2026-12-19). `tasks_undelete` restores one Task by id; it does not restore its subtasks. An agent finds the id with `tasks_list` `showDeleted: true`, where deleted Tasks are marked `deleted`. A Task Google no longer has is refused as not found, saying it may have been purged. Restoring a Task that is not deleted changes nothing, so it is idempotent. Structured Content is `{ task }` (`D34`); it is mutating (`I1`, `D30`).
 
 ## Undecided Questions
 

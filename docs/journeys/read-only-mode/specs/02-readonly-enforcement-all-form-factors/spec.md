@@ -27,7 +27,7 @@ Enforce invariant **`I1`** across all three Form Factors (`cli`, `mcp-stdio`, `m
 
 | Function | Definition |
 |---|---|
-| `mcpToolCatalog(options?)` | Returns the 6 read-only tools when `options.readOnly === true`, or all 19 tools otherwise (`D8`, `D30`, `D32`) |
+| `mcpToolCatalog(options?)` | Returns the 6 read-only tools when `options.readOnly === true`, or all 20 tools otherwise (`D8`, `D30`, `D32`) |
 | `isMutatingMcpTool(name)` | Returns `true` iff `name` is one of the 8 mutating tools (`tasklists_{create,update,delete}`, `tasks_{create,update,move,delete,clear}`) (`D30`, `I1`) |
 
 ## Harness

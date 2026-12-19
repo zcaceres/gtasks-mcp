@@ -66,7 +66,7 @@ gtasks tasks list --json
 
 ## MCP Tools (14)
 
-All 19 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
+All 20 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
 
 ### Task Lists (5)
 
@@ -91,6 +91,7 @@ All 19 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 - `tasks_outdent`: Make a subtask a top-level task right after its former parent (`taskId`).
 - `tasks_move_tree`: Move a top-level task with its subtasks to another list (`taskId`, `destinationTasklist`, optional `previous`).
 - `tasks_complete_tree`: Complete a task and all its open subtasks (`taskId`).
+- `tasks_undelete`: Restore a deleted task until Google purges it (`taskId`; find it with `tasks_list` `showDeleted: true`).
 - `tasks_create_many`: Create up to 50 tasks in order from an outline; indented lines become subtasks (`outline`).
 
 ## MCP Resources

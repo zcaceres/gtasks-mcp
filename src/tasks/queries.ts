@@ -25,6 +25,7 @@ const formatTaskSummary = (task: Task, includeListId = false): string => {
   if (task.due) meta.push(`due: ${task.due.slice(0, 10)}`);
   if (task.deadline) meta.push(`deadline: ${task.deadline}`);
   if (task.parent) meta.push(`parent: ${task.parent}`);
+  if (task.deleted === true) meta.push('deleted');
   return `- [${check}] ${task.title} (${meta.join(', ')})`;
 };
 

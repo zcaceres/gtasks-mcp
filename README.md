@@ -137,7 +137,7 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 
 ## MCP Tools (14)
 
-All 19 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
+All 20 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
 
 Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `tasks_move` takes `destinationTasklistTitle` instead of `destinationTasklist`): an exact title match ignoring case and surrounding spaces. A title that matches no list, or several, is refused with the candidates listed.
 
@@ -166,6 +166,7 @@ Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `
 | `tasks_outdent` | No | No | Make a subtask a top-level task right after its former parent (`taskId`) |
 | `tasks_move_tree` | No | No | Move a top-level task with its subtasks to another list, keeping order (`taskId`, `destinationTasklist`/`destinationTasklistTitle`, optional `previous`) |
 | `tasks_complete_tree` | No | No | Complete a task and all its open subtasks (`taskId`) |
+| `tasks_undelete` | No | No | Restore a deleted task until Google purges it (`taskId`; find it with `tasks_list` `showDeleted: true`) |
 | `tasks_create_many` | No | No | Create up to 50 tasks in order from an outline, indented lines becoming subtasks (`outline`) |
 
 ## MCP Resources

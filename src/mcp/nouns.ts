@@ -24,6 +24,7 @@ export const MCP_TOOL_NAMES = [
   'tasks_move_tree',
   'tasks_complete_tree',
   'tasks_create_many',
+  'tasks_undelete',
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -207,6 +208,7 @@ export type McpToolCall =
       readonly args: OneTaskArgs & { readonly destinationTasklist: string; readonly previous?: string };
     }
   | { readonly tool: 'tasks_complete_tree'; readonly args: OneTaskArgs }
+  | { readonly tool: 'tasks_undelete'; readonly args: OneTaskArgs }
   | { readonly tool: 'tasks_create_many'; readonly args: { readonly taskListId?: string; readonly outline: string } };
 
 /** Structured Content: the JSON object a successful tool call returns beside its text (D34). */

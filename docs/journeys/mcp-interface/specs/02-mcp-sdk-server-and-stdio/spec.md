@@ -36,7 +36,7 @@ tests verifying `stdout` JSON-RPC hygiene and lazy unauthenticated startup).
 ## Tests
 
 - **In-memory SDK transport tests** (`src/integrations/mcp/server.test.ts`): full `Client` ↔ `Server` handshake over
-  `InMemoryTransport` covering `tools/list` (19 tools), `resources/templates/list`, `tools/call` (tasklists, tasks,
+  `InMemoryTransport` covering `tools/list` (20 tools), `resources/templates/list`, `tools/call` (tasklists, tasks,
   `isError` on `@default` delete & unknown tool & lazy auth failure), `resources/list` composite pagination omitting
   final `nextCursor`, and O(1) `resources/read`.
 - **Real `stdio` subprocess test** (`src/integrations/mcp/server.test.ts`): spawns `bun run src/index.ts` with an empty

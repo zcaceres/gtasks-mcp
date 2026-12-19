@@ -110,3 +110,26 @@ updated: 2026-01-05T09:00:00.000Z
 > mcp-call-tool tasks_update {"taskListTitle":"Work","taskId":"task_9","deadline":"April 15"}
 [isError]
 Invalid deadline "April 15": expected YYYY-MM-DD or ISO 8601 date
+
+# A deleted task can be restored until Google purges it; it shows again in listings (D42)
+> mcp-call-tool tasks_delete {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+deleted task_9
+> mcp-call-tool tasks_list {"taskListTitle":"Work","showDeleted":true,"includeCompleted":true}
+[ok]
+Found 3 tasks:
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+- [ ] Write report (id: task_8)
+- [ ] File taxes (id: task_9, due: 2026-04-01, deleted)
+> mcp-call-tool tasks_undelete {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+restored File taxes (id: task_9)
+> mcp-call-tool tasks_list {"taskListTitle":"Work"}
+[ok]
+Found 3 tasks:
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+- [ ] Write report (id: task_8)
+- [ ] File taxes (id: task_9, due: 2026-04-01)
+> mcp-call-tool tasks_undelete {"taskListTitle":"Work","taskId":"task_missing"}
+[isError]
+Task not found: task_missing. Google may have purged it, or the task list is wrong.

@@ -138,6 +138,8 @@ export type UpdateTaskPatch = {
   readonly notes?: string | null;
   readonly due?: DueDate | null;
   readonly deadline?: Deadline | null;
+  /** `false` restores a deleted Task (D42). */
+  readonly deleted?: false;
   readonly status?: TaskStatus;
   readonly completed?: null;
 };

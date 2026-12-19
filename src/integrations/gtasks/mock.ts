@@ -369,10 +369,12 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       if (!list) {
         return err({ kind: 'http', status: 404, message: `Task list not found: ${request.taskListId}` });
       }
-      const found = tasks.find((t) => t.taskListId === list.id && t.id === request.taskId && !t.deleted);
+      const restoring = request.patch.deleted === false;
+      const found = tasks.find((t) => t.taskListId === list.id && t.id === request.taskId && (restoring || !t.deleted));
       if (!found) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${request.taskId}` });
       }
+      if (restoring) delete found.deleted;
       const { patch } = request;
       if (patch.title !== undefined) {
         found.title = patch.title;
@@ -474,7 +476,10 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       if (!exists) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${taskId}` });
       }
-      tasks = tasks.filter((t) => !(t.taskListId === list.id && (t.id === taskId || t.parent === taskId)));
+      // Google keeps a deleted Task (with its subtasks) flagged `deleted` until it is purged (D42).
+      for (const t of tasks) {
+        if (t.taskListId === list.id && (t.id === taskId || t.parent === taskId)) t.deleted = true;
+      }
       return ok(undefined);
     },
 

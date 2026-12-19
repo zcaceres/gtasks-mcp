@@ -137,6 +137,7 @@ const toolSchemas = {
     })
     .strict(),
   tasks_complete_tree: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
+  tasks_undelete: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
   tasks_create_many: z.object({ taskListId: z.string().optional(), outline: z.string() }).strict(),
 } as const;
 
@@ -208,7 +209,7 @@ export const decodeResourceCursor = (raw: string): Result<ResourceCursor, McpErr
   });
 };
 
-/** Strictly parses an incoming MCP tool invocation against the 19 canonical schemas (D8, D12, D24). */
+/** Strictly parses an incoming MCP tool invocation against the 20 canonical schemas (D8, D12, D24). */
 export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpToolCall, McpError> => {
   if (!isMcpToolName(name)) {
     return err({ code: 'unknown_tool', message: `Unknown tool: ${name}` });
@@ -460,7 +461,8 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
     }
     case 'tasks_indent':
     case 'tasks_outdent':
-    case 'tasks_complete_tree': {
+    case 'tasks_complete_tree':
+    case 'tasks_undelete': {
       const parsed = toolSchemas[name].safeParse(argsInput);
       if (!parsed.success) {
         return err({
@@ -475,7 +477,9 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
           ? { tool: name, args }
           : name === 'tasks_outdent'
             ? { tool: name, args }
-            : { tool: name, args },
+            : name === 'tasks_complete_tree'
+              ? { tool: name, args }
+              : { tool: name, args },
       );
     }
     case 'tasks_move_tree': {

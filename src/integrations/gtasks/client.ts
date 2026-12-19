@@ -234,13 +234,16 @@ const fromWireDeadline = (raw: z.infer<typeof taskWireSchema>['deadline']): stri
   return `${pad(date.year, 4)}-${pad(date.month, 2)}-${pad(date.day, 2)}`;
 };
 
-/** A calendar date `YYYY-MM-DD` as Google's `Deadline`; `null` clears it with `{}` (D41). */
+/**
+ * A calendar date `YYYY-MM-DD` as Google's `Deadline`; `null` stays `null`, which is what clears it on `tasks.patch`
+ * (an empty `{}` is ignored there, checked live 2026-12-19) (D41).
+ */
 const toWireDeadline = (
   deadline: string | null,
-): { readonly date?: { readonly year: number; readonly month: number; readonly day: number } } => {
-  if (deadline === null) return {};
+): { readonly date: { readonly year: number; readonly month: number; readonly day: number } } | null => {
+  if (deadline === null) return null;
   const [year, month, day] = deadline.split('-').map((part) => Number.parseInt(part, 10));
-  if (year === undefined || month === undefined || day === undefined) return {};
+  if (year === undefined || month === undefined || day === undefined) return null;
   return { date: { year, month, day } };
 };
 

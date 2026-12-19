@@ -159,6 +159,7 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
     },
     required: ['task', 'subtasks'],
   },
+  tasks_undelete: ONE_TASK_OUTPUT,
   tasks_complete_tree: {
     type: 'object',
     properties: {
@@ -647,6 +648,21 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
   },
+  {
+    name: 'tasks_undelete',
+    description:
+      'Restore a deleted task (find its id with tasks_list showDeleted: true). Works until Google purges it; restores that one task only, not its subtasks.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the deleted task to restore.' },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
 ];
 
 const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
@@ -673,6 +689,7 @@ const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasks_move_tree: [LIST_TITLE, DESTINATION_TITLE],
   tasks_complete_tree: [LIST_TITLE],
   tasks_create_many: [LIST_TITLE],
+  tasks_undelete: [LIST_TITLE],
 };
 
 const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], string>> = {
@@ -724,7 +741,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 19 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 20 otherwise) (D8, D12, D24, D30, D32). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 

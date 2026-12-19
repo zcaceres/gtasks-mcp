@@ -332,7 +332,7 @@ describe('createGTasksRestClient — tasks (TK-1..TK-8, D7, D8, D10, D11, D19, D
       title: 'Updated title',
       notes: null,
       due: null,
-      deadline: {},
+      deadline: null,
       status: 'needsAction',
       completed: null,
     });

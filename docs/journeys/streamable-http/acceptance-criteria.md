@@ -74,6 +74,6 @@ Scenario: Reject unknown paths with 404 and non-POST methods on /mcp with 405 Al
 Scenario: Execute MCP 2025-11-25 initialize, tools, and resources statelessly over Streamable HTTP
   Given gtasks-mcp is running in --http mode on a loopback port
   When an Agent connects via MCP StreamableHTTPClientTransport to POST /mcp
-  Then initialize, tools/list (19 tools), tools/call, resources/templates/list, resources/list, and resources/read all succeed with application/json responses and zero stdout pollution (D1, D12, D26, I3)
+  Then initialize, tools/list (20 tools), tools/call, resources/templates/list, resources/list, and resources/read all succeed with application/json responses and zero stdout pollution (D1, D12, D26, I3)
   And lazy auth or upstream errors return redacted isError results without crashing or launching a browser (D23, I3, I6)
 ```
