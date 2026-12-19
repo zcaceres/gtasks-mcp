@@ -12,6 +12,11 @@ import {
 import {
   mapTaskApiError,
   parseDueDate,
+  parseTaskOutline,
+  planCompleteTree,
+  planIndent,
+  planMoveTree,
+  planOutdent,
   validateClearTasksRequest,
   validateCreateTaskRequest,
   validateDeleteTaskRequest,
@@ -554,5 +559,77 @@ describe('Task Tree (D36)', () => {
     });
     expect(validateTaskTreeRequest({ allLists: true, taskListId: 'x' }).ok).toBe(false);
     expect(validateTaskTreeRequest({ taskListId: ' ' }).ok).toBe(false);
+  });
+});
+
+describe('Subtask plans (D37-D40)', () => {
+  const t = (id: string, position: string, extra: Partial<Pick<Task, 'parent' | 'status'>> = {}): Task => ({
+    id: TaskId(id),
+    taskListId: TaskListId('l1'),
+    title: `Task ${id}`,
+    status: extra.status ?? 'needsAction',
+    position,
+    ...(extra.parent !== undefined ? { parent: extra.parent } : {}),
+  });
+  const list = [
+    t('a', '001'),
+    t('a1', '001', { parent: TaskId('a') }),
+    t('a2', '002', { parent: TaskId('a') }),
+    t('done', '002', { status: 'completed' }),
+    t('b', '003'),
+    t('c', '004'),
+  ];
+
+  it('indents under the open task above, after its last subtask, skipping completed tasks', () => {
+    expect(planIndent(list, TaskId('b'))).toEqual({ ok: true, value: { parent: TaskId('a'), previous: TaskId('a2') } });
+    expect(planIndent(list, TaskId('c'))).toEqual({ ok: true, value: { parent: TaskId('b') } });
+  });
+
+  it('refuses to indent a subtask, a task with subtasks, the first task, or a missing task', () => {
+    expect(planIndent(list, TaskId('a1')).ok).toBe(false);
+    expect(planIndent(list, TaskId('a'))).toMatchObject({
+      ok: false,
+      error: { message: expect.stringContaining('has subtasks') },
+    });
+    expect(planIndent([t('x', '001')], TaskId('x'))).toMatchObject({ ok: false, error: { code: 'invalid_request' } });
+    expect(planIndent(list, TaskId('zz'))).toMatchObject({ ok: false, error: { code: 'not_found' } });
+  });
+
+  it('outdents a subtask to right after its parent, and refuses a top-level task', () => {
+    expect(planOutdent(list, TaskId('a2'))).toEqual({ ok: true, value: { previous: TaskId('a') } });
+    expect(planOutdent(list, TaskId('b')).ok).toBe(false);
+  });
+
+  it('plans a tree move for a top-level task only, with its subtasks in order', () => {
+    const plan = planMoveTree(list, TaskId('a'));
+    expect(plan.ok && plan.value.map((x) => x.id)).toEqual([TaskId('a1'), TaskId('a2')]);
+    expect(planMoveTree(list, TaskId('a1')).ok).toBe(false);
+  });
+
+  it('completes open subtasks first, then the task, and refuses when all are done', () => {
+    const withDone = [...list, t('a3', '003', { parent: TaskId('a'), status: 'completed' })];
+    const plan = planCompleteTree(withDone, TaskId('a'));
+    expect(plan.ok && plan.value.map((x) => x.id)).toEqual([TaskId('a1'), TaskId('a2'), TaskId('a')]);
+    expect(planCompleteTree(list, TaskId('done')).ok).toBe(false);
+  });
+
+  it('parses an outline: indented lines are subtasks, bullets dropped, blanks skipped', () => {
+    expect(parseTaskOutline('- Groceries\n    - Milk\n\t[ ] Eggs\n\n* Call plumber\n')).toEqual({
+      ok: true,
+      value: [
+        { title: 'Groceries', subtasks: ['Milk', 'Eggs'] },
+        { title: 'Call plumber', subtasks: [] },
+      ],
+    });
+  });
+
+  it('refuses an empty outline, a leading indented line, and more than 50 tasks', () => {
+    expect(parseTaskOutline('  \n')).toMatchObject({ ok: false, error: { message: 'Outline has no tasks' } });
+    expect(parseTaskOutline('  orphan\nTop')).toMatchObject({
+      ok: false,
+      error: { message: 'Outline line 1 is indented but has no task above it' },
+    });
+    const tooMany = Array.from({ length: 51 }, (_, i) => `Task ${i}`).join('\n');
+    expect(parseTaskOutline(tooMany).ok).toBe(false);
   });
 });

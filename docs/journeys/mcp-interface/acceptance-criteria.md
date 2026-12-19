@@ -13,7 +13,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 
 ## Steps
 
-1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 14 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
+1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 19 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
 2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output plus Structured Content (`D34`) and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
 3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, Structured Content (`D34`), `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
 4. **List Task Resources with Composite Cursor.** Enumerate active **Task Resources** across all lists using an opaque composite cursor, omitting `nextCursor` on the last page and rejecting malformed cursors (`D9`, `D25`).
@@ -21,12 +21,13 @@ invariants it cites. Scenarios that share an id make up one criterion.
 6. **Cross-Vendor MCP `2025-11-25` Conformance.** Verify flat `additionalProperties: false` schemas, accurate tool annotations, unknown-tool / invalid-argument handling, lazy auth errors, and `stdio` `stdout` JSON-RPC hygiene across Claude, Gemini, and OpenAI constraints (`D12`, `D23`, `D24`, `I3`, `I6`).
 7. **Name Task Lists by Title.** Pass `taskListTitle` (or `destinationTasklistTitle` on `tasks_move`) in place of an id, with unknown, ambiguous and doubled-up arguments refused (`D35`, `I1`).
 8. **Outline a Task List.** Call `tasks_tree` for one list or every list and get each top-level task with its subtasks under it, as text and Structured Content (`D34`, `D36`).
+9. **Restructure Subtasks.** Indent and outdent a task, move a task with its subtasks to another list, complete a task with its subtasks, and create several tasks with subtasks from an outline (`D37`, `D38`, `D39`, `D40`).
 
 ## 1. Initialize & Discover Tools and Resource Template
 
 ```gherkin
 @MC-1 @D1 @D8 @D9 @D12 @D23 @I3
-Scenario: Initialize over stdio without credentials, list 14 tools, and list Task Resource Template
+Scenario: Initialize over stdio without credentials, list 19 tools, and list Task Resource Template
   Given no OAuth Credentials are stored on disk
   When an Agent starts gtasks-mcp over stdio and sends initialize, tools/list, and resources/templates/list
   Then stdout emits only valid JSON-RPC frames and no interactive browser OAuth flow is launched (I3)
@@ -123,4 +124,20 @@ Scenario: Read a task list as an outline
   Then "Pay rent" is shown in place, or every task list gets its own section (D36)
   And Structured Content nests each task's subtasks under it (D34)
   And tasks_tree stays available in read-only mode (D30)
+```
+
+```gherkin
+@MC-9 @D30 @D37 @D38 @D39 @D40 @I1
+Scenario: Restructure tasks and subtasks
+  Given "Work" has top-level tasks "Plan offsite" and "Write report"
+  When the Agent calls tasks_create_many with an outline indenting "Book venue" and "Send invites" under "Plan offsite"
+  Then they are created in order as its subtasks (D40)
+  When the Agent indents "Write report", then outdents it
+  Then it becomes the last subtask of "Plan offsite", then a top-level task right after it (D37)
+  And indenting "Plan offsite", which has subtasks, or a subtask, is refused (D37)
+  When the Agent calls tasks_move_tree for "Plan offsite" to "Groceries"
+  Then it arrives with its subtasks nested in order (D38)
+  When the Agent calls tasks_complete_tree for "Plan offsite"
+  Then it and its subtasks are completed, and a second call is refused (D39)
+  And every one of these tools is refused in read-only mode (D30, I1)
 ```

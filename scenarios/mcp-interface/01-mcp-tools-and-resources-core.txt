@@ -16,6 +16,11 @@ tasks_update [ro=false dest=false idem=true open=true]
 tasks_move [ro=false dest=false idem=true open=true]
 tasks_delete [ro=false dest=true idem=true open=true]
 tasks_clear [ro=false dest=true idem=true open=true]
+tasks_indent [ro=false dest=false idem=true open=true]
+tasks_outdent [ro=false dest=false idem=true open=true]
+tasks_move_tree [ro=false dest=false idem=true open=true]
+tasks_complete_tree [ro=false dest=false idem=true open=true]
+tasks_create_many [ro=false dest=false idem=false open=true]
 
 # Invoke tasklists_* tools and enforce @default delete guard & strict arguments (MC-2, D8, D10, D12, I4)
 > mcp-call-tool tasklists_list

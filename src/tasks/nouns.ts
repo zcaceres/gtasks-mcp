@@ -181,3 +181,12 @@ export type TaskTreeNode = {
 export type TaskTreeRequest =
   | { readonly kind: 'single-list'; readonly taskListId: TaskListId; readonly includeCompleted: boolean }
   | { readonly kind: 'all-lists'; readonly includeCompleted: boolean };
+
+/** Most tasks one `tasks_create_many` call creates, subtasks included (D40). */
+export const MAX_CREATE_MANY_TASKS = 50;
+
+/** Where `tasks_indent` puts a task: under the top-level task above it, after that task's last subtask (D37). */
+export type IndentPlan = { readonly parent: TaskId; readonly previous?: TaskId };
+
+/** One top-level task of a `tasks_create_many` outline, with its subtasks' titles in order (D40). */
+export type OutlineItem = { readonly title: string; readonly subtasks: readonly string[] };

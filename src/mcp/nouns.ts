@@ -19,6 +19,11 @@ export const MCP_TOOL_NAMES = [
   'tasks_move',
   'tasks_delete',
   'tasks_clear',
+  'tasks_indent',
+  'tasks_outdent',
+  'tasks_move_tree',
+  'tasks_complete_tree',
+  'tasks_create_many',
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -192,10 +197,21 @@ export type McpToolCall =
   | {
       readonly tool: 'tasks_clear';
       readonly args: { readonly taskListId?: string };
-    };
+    }
+  | { readonly tool: 'tasks_indent'; readonly args: OneTaskArgs }
+  | { readonly tool: 'tasks_outdent'; readonly args: OneTaskArgs }
+  | {
+      readonly tool: 'tasks_move_tree';
+      readonly args: OneTaskArgs & { readonly destinationTasklist: string; readonly previous?: string };
+    }
+  | { readonly tool: 'tasks_complete_tree'; readonly args: OneTaskArgs }
+  | { readonly tool: 'tasks_create_many'; readonly args: { readonly taskListId?: string; readonly outline: string } };
 
 /** Structured Content: the JSON object a successful tool call returns beside its text (D34). */
 export type McpStructuredContent = Readonly<Record<string, unknown>>;
+
+/** Arguments of the tools that act on one task by id (D37, D39). */
+type OneTaskArgs = { readonly taskListId?: string; readonly taskId: string };
 
 export type McpToolResult =
   | { readonly isError: false; readonly text: string; readonly structured: McpStructuredContent }

@@ -20,7 +20,7 @@ hygiene requirement over the real MCP SDK `Server` ↔ `Client` protocol (`D9`, 
 **In:** `src/integrations/mcp/conformance.test.ts` verifying:
 - Tool names (`^[a-zA-Z0-9_-]{1,64}$`, unique, exact 14 canonical names) and descriptions.
 - Flat JSON Schema constraints (`type: "object"`, `additionalProperties: false`, zero `$ref`/`$defs`/`oneOf`/`anyOf`/`allOf`/`not`, zero array/nullable union `type` fields, valid `required` & `enum` declarations; `D12`, `D24`).
-- Exact MCP `2025-11-25` annotation matrix (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) across all 14 tools (`D12`).
+- Exact MCP `2025-11-25` annotation matrix (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) across all 19 tools (`D12`).
 - Protocol resilience over `InMemoryTransport`: unknown tools, extra keys on every tool, missing required params, `tasks_update` accepting both `""` and `null`, secret redaction (`I6`), and `resources/list` never returning `nextCursor: null` (`D9`).
 
 **Out:** Streamable HTTP transport (`streamable-http` journey).

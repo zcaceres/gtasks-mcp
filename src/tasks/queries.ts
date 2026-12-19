@@ -201,3 +201,7 @@ export const formatTaskTree = (
   }
   return lines;
 };
+
+/** The subtasks of a task among the tasks read, in position order (D36, D38). */
+export const subtasksOf = (tasks: readonly Task[], taskId: string): readonly Task[] =>
+  tasks.filter((task) => task.parent === taskId && task.id !== taskId && task.deleted !== true).sort(byPosition);

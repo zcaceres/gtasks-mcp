@@ -148,6 +148,38 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
     properties: { cleared: { type: 'object', properties: { taskListId: STR }, required: ['taskListId'] } },
     required: ['cleared'],
   },
+  tasks_indent: ONE_TASK_OUTPUT,
+  tasks_outdent: ONE_TASK_OUTPUT,
+  tasks_move_tree: {
+    type: 'object',
+    properties: {
+      task: TASK_SCHEMA,
+      subtasks: { type: 'array', description: 'The moved subtasks, in order.', items: TASK_SCHEMA },
+    },
+    required: ['task', 'subtasks'],
+  },
+  tasks_complete_tree: {
+    type: 'object',
+    properties: {
+      tasks: { type: 'array', description: 'The tasks completed by this call: subtasks first.', items: TASK_SCHEMA },
+    },
+    required: ['tasks'],
+  },
+  tasks_create_many: {
+    type: 'object',
+    properties: {
+      tasks: {
+        type: 'array',
+        description: 'The created top-level tasks in order, each with its created subtasks.',
+        items: {
+          type: 'object',
+          properties: { ...TASK_PROPERTIES, subtasks: { type: 'array', items: TASK_SCHEMA } },
+          required: ['id', 'taskListId', 'title', 'status', 'subtasks'],
+        },
+      },
+    },
+    required: ['tasks'],
+  },
 };
 
 const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
@@ -524,6 +556,87 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
+  {
+    name: 'tasks_indent',
+    description:
+      'Make a top-level task a subtask of the open task directly above it, as its last subtask (like Tab in Google Tasks). Refused for a subtask or a task that has subtasks: Google Tasks nests one level.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the task to indent.' },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_outdent',
+    description: 'Promote a subtask to a top-level task, placed right after its former parent (like Shift+Tab).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the subtask to outdent.' },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_move_tree',
+    description:
+      'Move a top-level task together with its subtasks to another task list, keeping them nested under it in the same order (tasks_move moves one task only).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Source task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the top-level task to move with its subtasks.' },
+        destinationTasklist: { type: 'string', description: 'ID of the task list to move it to.' },
+        previous: {
+          type: 'string',
+          description: 'Optional top-level task in the destination to place it after (default: first).',
+        },
+      },
+      required: ['taskId', 'destinationTasklist'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_complete_tree',
+    description: 'Mark a task and all its open subtasks completed in one call (subtasks first, then the task).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the task to complete with its subtasks.' },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_create_many',
+    description:
+      'Create up to 50 tasks in one call from an outline: one title per line, in order; an indented line becomes a subtask of the line above it. Leading "- ", "* " or "[ ] " is ignored. Example: "Groceries\\n  Milk\\n  Eggs\\nCall plumber".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        outline: {
+          type: 'string',
+          description: 'Newline-separated task titles; indent a line (spaces or tab) to make it a subtask.',
+        },
+      },
+      required: ['outline'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
 ];
 
 const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
@@ -545,6 +658,11 @@ const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasks_move: [LIST_TITLE, DESTINATION_TITLE],
   tasks_delete: [LIST_TITLE],
   tasks_clear: [LIST_TITLE],
+  tasks_indent: [LIST_TITLE],
+  tasks_outdent: [LIST_TITLE],
+  tasks_move_tree: [LIST_TITLE, DESTINATION_TITLE],
+  tasks_complete_tree: [LIST_TITLE],
+  tasks_create_many: [LIST_TITLE],
 };
 
 const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], string>> = {
@@ -596,7 +714,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 14 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 19 otherwise) (D8, D12, D24, D30, D32). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 

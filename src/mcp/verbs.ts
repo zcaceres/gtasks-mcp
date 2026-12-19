@@ -124,6 +124,18 @@ const toolSchemas = {
       taskListId: z.string().optional(),
     })
     .strict(),
+  tasks_indent: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
+  tasks_outdent: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
+  tasks_move_tree: z
+    .object({
+      taskListId: z.string().optional(),
+      taskId: z.string(),
+      destinationTasklist: z.string(),
+      previous: z.string().optional(),
+    })
+    .strict(),
+  tasks_complete_tree: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
+  tasks_create_many: z.object({ taskListId: z.string().optional(), outline: z.string() }).strict(),
 } as const;
 
 const isMcpToolName = (name: string): name is McpToolName => Object.hasOwn(toolSchemas, name);
@@ -194,7 +206,7 @@ export const decodeResourceCursor = (raw: string): Result<ResourceCursor, McpErr
   });
 };
 
-/** Strictly parses an incoming MCP tool invocation against the 14 canonical schemas (D8, D12, D24). */
+/** Strictly parses an incoming MCP tool invocation against the 19 canonical schemas (D8, D12, D24). */
 export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpToolCall, McpError> => {
   if (!isMcpToolName(name)) {
     return err({ code: 'unknown_tool', message: `Unknown tool: ${name}` });
@@ -440,6 +452,59 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
         args: {
           ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}),
         },
+      });
+    }
+    case 'tasks_indent':
+    case 'tasks_outdent':
+    case 'tasks_complete_tree': {
+      const parsed = toolSchemas[name].safeParse(argsInput);
+      if (!parsed.success) {
+        return err({
+          code: 'invalid_request',
+          message: `Invalid arguments for ${name}: ${formatZodIssues(parsed.error.issues)}`,
+        });
+      }
+      const d = parsed.data;
+      const args = { taskId: d.taskId, ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}) };
+      return ok(
+        name === 'tasks_indent'
+          ? { tool: name, args }
+          : name === 'tasks_outdent'
+            ? { tool: name, args }
+            : { tool: name, args },
+      );
+    }
+    case 'tasks_move_tree': {
+      const parsed = toolSchemas.tasks_move_tree.safeParse(argsInput);
+      if (!parsed.success) {
+        return err({
+          code: 'invalid_request',
+          message: `Invalid arguments for ${name}: ${formatZodIssues(parsed.error.issues)}`,
+        });
+      }
+      const d = parsed.data;
+      return ok({
+        tool: name,
+        args: {
+          taskId: d.taskId,
+          destinationTasklist: d.destinationTasklist,
+          ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}),
+          ...(d.previous !== undefined ? { previous: d.previous } : {}),
+        },
+      });
+    }
+    case 'tasks_create_many': {
+      const parsed = toolSchemas.tasks_create_many.safeParse(argsInput);
+      if (!parsed.success) {
+        return err({
+          code: 'invalid_request',
+          message: `Invalid arguments for ${name}: ${formatZodIssues(parsed.error.issues)}`,
+        });
+      }
+      const d = parsed.data;
+      return ok({
+        tool: name,
+        args: { outline: d.outline, ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}) },
       });
     }
     default:

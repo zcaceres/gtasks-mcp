@@ -11,7 +11,7 @@ What each journey's users can do and see is in its acceptance criteria, which ci
 - **Authentication:** an Operator configures OAuth Client Config, a CLI User logs in via loopback OAuth, checks Auth Status, and logs out, and headless CLI/MCP runs load and refresh OAuth Credentials ([acceptance criteria](docs/journeys/authentication/acceptance-criteria.md)).
 - **Task Lists:** an Agent or CLI User lists, retrieves, creates, updates, and deletes Google Task Lists while guarding `@default` ([acceptance criteria](docs/journeys/task-lists/acceptance-criteria.md)).
 - **Tasks:** an Agent or CLI User lists, retrieves, searches, creates, updates, moves, deletes, and clears Google Tasks with safe defaults, calendar due dates, and 1-level subtasks ([acceptance criteria](docs/journeys/tasks/acceptance-criteria.md)).
-- **MCP Interface:** an Agent connects over MCP `stdio` (`2025-11-25`), discovers and invokes all 14 tools and Task Resources with lazy auth and cross-vendor schema conformance ([acceptance criteria](docs/journeys/mcp-interface/acceptance-criteria.md)).
+- **MCP Interface:** an Agent connects over MCP `stdio` (`2025-11-25`), discovers and invokes all 19 tools and Task Resources with lazy auth and cross-vendor schema conformance ([acceptance criteria](docs/journeys/mcp-interface/acceptance-criteria.md)).
 - **Streamable HTTP:** an Operator starts `gtasks-mcp --http` on `POST /mcp` and an Agent invokes tools and Task Resources statelessly under DNS-rebinding `Host`/`Origin` guards ([acceptance criteria](docs/journeys/streamable-http/acceptance-criteria.md)).
 - **CLI & Verification:** a CLI User runs `gtasks auth|lists|tasks` with clean text or `--json`, and an Operator builds `dist/` + slim Node 22 `Dockerfile` and verifies all three Form Factors offline and on demand ([acceptance criteria](docs/journeys/cli-and-verification/acceptance-criteria.md)).
 - **Read-Only Mode:** an Operator or CLI User enables `read-only` Access Mode (`GTASKS_READ_ONLY`, `--read-only`, or `tasks.readonly` OAuth scope), hiding mutating MCP tools and refusing all mutations locally before calling Google Tasks API ([acceptance criteria](docs/journeys/read-only-mode/acceptance-criteria.md)).
@@ -53,12 +53,14 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Assignment Info:** read-only origin metadata for tasks assigned from external Google Workspace surfaces (Google Docs `driveResourceInfo` or Google Chat `spaceInfo`) (D2).
 - **Task Resource:** an MCP Resource addressing a Task via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Task Tree** *(derived)*: the Tasks of a Task List as an outline, each top-level Task with its subtasks nested under it in position order; computed from listed Tasks, never stored (D36).
+- **Indent** / **Outdent:** make a top-level Task the last subtask of the open top-level Task above it / make a subtask a top-level Task right after its parent; Google Tasks nests one level (D37).
+- **Task Outline:** text giving several Tasks to create in order, one title per line, an indented line being a subtask of the line above it (D40).
 - **Page:** a bounded slice of Task Lists, Tasks, or Task Resources paired with an optional opaque next-page cursor (D2, D7, D9).
 - **Structured Content:** the JSON object a successful MCP tool call returns beside its text (`structuredContent`), whose shape each tool declares in its `outputSchema`: Task Lists and Tasks as their nouns' fields, plus the page token or search flags the text shows (D34).
 - **Form Factor:** one of the three supported interfaces (`cli`, `mcp-stdio`, `mcp-http`) (D1).
 - **Access Mode** *(derived)*: `"read-only"` or `"read-write"`, computed from `--read-only`, `GTASKS_READ_ONLY`, and stored OAuth Credentials scope, never stored (D30, D31, I1).
 - **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present, expired, and their effective Access Mode; computed from config, credentials, environment, and Clock, never stored (D6, D13, D30).
-- **MCP Tool Catalog** *(derived)*: the set of MCP tools advertised by `gtasks-mcp` — all 14 tools by default or the 6 read-only tools when started in `read-only` Access Mode — computed from static tool definitions and startup Access Mode, never stored (D8, D12, D30, D32).
+- **MCP Tool Catalog** *(derived)*: the set of MCP tools advertised by `gtasks-mcp` — all 19 tools by default or the 6 read-only tools when started in `read-only` Access Mode — computed from static tool definitions and startup Access Mode, never stored (D8, D12, D30, D32).
 
 ### Verbs
 
@@ -167,7 +169,7 @@ for an undecided rule and will change with it.
 
 ### D8. Terminology-aligned v2 tool names, CLI binaries, and legacy quirk removal
 
-- **Decided (2026-12-03):** Ship two binaries — `gtasks` (local CLI with `auth`, `lists`, `tasks`, and `mcp` subcommands, where `gtasks mcp` aliases `gtasks-mcp` so `npx -y gtasks mcp` works directly) and `gtasks-mcp` (MCP server for `stdio` and `--http`) — and 14 Terminology-aligned MCP tools: `tasklists_list`, `tasklists_get`, `tasklists_create`, `tasklists_update`, `tasklists_delete`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree` (`D36`), `tasks_create`, `tasks_update`, `tasks_move`, `tasks_delete`, `tasks_clear`. Drop the unused legacy `uri` parameter from `tasks_update`, allow explicit clearing of optional fields (`notes`, `due`), fix `tasks_search` match count reporting (`#33`), and surface `webViewLink` (`#36`) and `assignmentInfo`.
+- **Decided (2026-12-03):** Ship two binaries — `gtasks` (local CLI with `auth`, `lists`, `tasks`, and `mcp` subcommands, where `gtasks mcp` aliases `gtasks-mcp` so `npx -y gtasks mcp` works directly) and `gtasks-mcp` (MCP server for `stdio` and `--http`) — and 14 Terminology-aligned MCP tools: `tasklists_list`, `tasklists_get`, `tasklists_create`, `tasklists_update`, `tasklists_delete`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree` (`D36`), `tasks_create`, `tasks_update`, `tasks_move`, `tasks_delete`, `tasks_clear`, `tasks_indent`, `tasks_outdent` (`D37`), `tasks_move_tree` (`D38`), `tasks_complete_tree` (`D39`), `tasks_create_many` (`D40`). Drop the unused legacy `uri` parameter from `tasks_update`, allow explicit clearing of optional fields (`notes`, `due`), fix `tasks_search` match count reporting (`#33`), and surface `webViewLink` (`#36`) and `assignmentInfo`.
 
 ### D9. MCP Resource URIs, Resource Template, and composite cursor pagination
 
@@ -292,7 +294,23 @@ for an undecided rule and will change with it.
 
 ### D36. `tasks_tree`: a Task List as an outline
 
-- **Decided (2026-12-19):** A read-only MCP tool `tasks_tree` returns the **Task Tree** of `@default`, of one Task List (`taskListId` or `taskListTitle`, `D35`), or of every Task List (`allLists: true`, refused with a list, as in `D22`). It hides completed tasks unless `includeCompleted: true` (as `D7`) and leaves out deleted and externally assigned tasks. It reads at most `20` pages of `100` tasks per Task List (as `D20`), saying so when it stops early. A subtask whose parent was not read (a hidden completed parent) is shown at the top level. Text is an indented outline per Task List; Structured Content (`D34`) is `{ taskLists: [{ taskList, tasks, truncated }] }`, each task carrying its `subtasks`. It is in the read-only MCP Tool Catalog (`D30`), which is now 6 of 14 tools. The CLI has no tree command yet.
+- **Decided (2026-12-19):** A read-only MCP tool `tasks_tree` returns the **Task Tree** of `@default`, of one Task List (`taskListId` or `taskListTitle`, `D35`), or of every Task List (`allLists: true`, refused with a list, as in `D22`). It hides completed tasks unless `includeCompleted: true` (as `D7`) and leaves out deleted and externally assigned tasks. It reads at most `20` pages of `100` tasks per Task List (as `D20`), saying so when it stops early. A subtask whose parent was not read (a hidden completed parent) is shown at the top level. Text is an indented outline per Task List; Structured Content (`D34`) is `{ taskLists: [{ taskList, tasks, truncated }] }`, each task carrying its `subtasks`. It is in the read-only MCP Tool Catalog (`D30`), which is now 6 of the tools. The CLI has no tree command yet.
+
+### D37. `tasks_indent` and `tasks_outdent`
+
+- **Decided (2026-12-19):** `tasks_indent` makes a top-level Task the last subtask of the nearest open top-level Task above it (completed tasks are skipped, as the Google Tasks app hides them); `tasks_outdent` makes a subtask a top-level Task placed right after its parent. Both read the Task List first (up to `20` pages, as `D20`) and make one `tasks.move` call. Google Tasks nests one level, so indent is refused for a subtask, for a Task with subtasks, and for the first open Task. Both accept `taskListTitle` (`D35`), return the moved Task as Structured Content (`D34`), are mutating (`I1`, `D30`), and are idempotent in effect: repeating one is refused without changing anything.
+
+### D38. `tasks_move_tree`: move a Task with its subtasks
+
+- **Decided (2026-12-19):** `tasks_move_tree` moves a top-level Task to `destinationTasklist` (optionally after a top-level `previous`), then moves each subtask still left in the source list under it, in order. Moving a subtask alone stays `tasks_move`. If a subtask move fails, it stops and names the subtasks still in the source list; nothing is rolled back. Accepts `taskListTitle` and `destinationTasklistTitle` (`D35`); Structured Content is `{ task, subtasks }` (`D34`).
+
+### D39. `tasks_complete_tree`: complete a Task with its subtasks
+
+- **Decided (2026-12-19):** `tasks_complete_tree` marks every open subtask completed in position order, then the Task itself, one `tasks.patch` each. It is refused when all of them are already completed. If one fails, it stops and names what is still open. Reopening stays `tasks_update` per Task. Structured Content is `{ tasks }`, the Tasks it completed (`D34`).
+
+### D40. `tasks_create_many`: create Tasks from a Task Outline
+
+- **Decided (2026-12-19):** `tasks_create_many` creates the Tasks of a **Task Outline** in order in one Task List: a line indented by any whitespace is a subtask of the top-level line above it, a leading `- `, `* `, `• ` or `[ ] ` is dropped, blank lines are skipped. At most `50` Tasks per call (`MAX_CREATE_MANY_TASKS`); the whole outline is checked before anything is created. Creates are never retried (`D33`); on a failure it stops, says what was created, and creates nothing after it. Structured Content is `{ tasks }`, each with its `subtasks` (`D34`). Not idempotent.
 
 ## Undecided Questions
 

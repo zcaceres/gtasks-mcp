@@ -14,7 +14,7 @@ The designs, flows, tickets and documents behind this journey, from its design s
 ## Shape
 
 An **Agent** connects to `gtasks-mcp` over `stdio` (`2025-11-25`). Pure protocol primitives in `src/mcp/` define the
-13 tool catalog entries (flat `additionalProperties: false` schemas + MCP `2025-11-25` annotations; `D8`, `D12`, `D24`),
+19 tool catalog entries (flat `additionalProperties: false` schemas + MCP `2025-11-25` annotations; `D8`, `D12`, `D24`),
 strict argument parsing, **Task Resource** URI parsing/formatting (`gtasks:///lists/<taskListId>/tasks/<taskId>`; `D9`),
 and composite cursor encode/decode (`D25`). An app-level dispatcher (`src/app/mcp-service.ts`) links `src/mcp/`,
 `src/tasklists/`, and `src/tasks/` over port interfaces — shared by the harness (`cli/commands/mcp.ts`), the reusable
@@ -46,6 +46,9 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
    ([spec](specs/02-mcp-sdk-server-and-stdio/spec.md))
 3. **03 — Cross-Vendor MCP `2025-11-25` Conformance Suite.** Added automated conformance tests verifying flat JSON Schema (`additionalProperties: false`, no `$ref`, no union types), MCP `2025-11-25` annotations, unknown-tool/extra-arg refusal, lazy auth error redaction, and `resources/list` cursor compliance across Claude, Gemini, and OpenAI constraints. Covers MC-6.
    ([spec](specs/03-cross-vendor-conformance/spec.md))
+
+4. **04 — Subtask tools.** `tasks_indent`, `tasks_outdent`, `tasks_move_tree`, `tasks_complete_tree` and `tasks_create_many`: pure plans in `src/tasks/verbs.ts` (`planIndent`, `planOutdent`, `planMoveTree`, `planCompleteTree`, `parseTaskOutline`), wired in `src/app/mcp-service.ts`. Covers MC-9 (`D37`–`D40`).
+   (`scenarios/mcp-interface/04-subtask-tools.txt`)
 
 ### Next
 

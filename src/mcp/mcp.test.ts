@@ -6,7 +6,7 @@ import { encodeResourceCursor, formatTaskResourceUri, mcpToolCatalog, taskResour
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from './verbs.ts';
 
 describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => {
-  it('exposes all 14 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
+  it('exposes all 19 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
     const tools = mcpToolCatalog();
     expect(tools.map((t) => t.name)).toEqual([
       'tasklists_list',
@@ -23,6 +23,11 @@ describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => 
       'tasks_move',
       'tasks_delete',
       'tasks_clear',
+      'tasks_indent',
+      'tasks_outdent',
+      'tasks_move_tree',
+      'tasks_complete_tree',
+      'tasks_create_many',
     ]);
 
     for (const tool of tools) {

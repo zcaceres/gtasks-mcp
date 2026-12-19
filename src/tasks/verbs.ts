@@ -10,19 +10,23 @@ import {
   type DeleteTaskRequest,
   type DueDate,
   type GetTaskRequest,
+  type IndentPlan,
   type ListTasksRequest,
+  MAX_CREATE_MANY_TASKS,
   MAX_TASK_NOTES_LENGTH,
   MAX_TASK_TITLE_LENGTH,
   MAX_TASKS_RESULTS,
   type MoveTaskRequest,
+  type OutlineItem,
   type SearchTasksRequest,
+  type Task,
   type TaskError,
   type TaskStatus,
   type TaskTreeRequest,
   type UpdateTaskPatch,
   type UpdateTaskRequest,
 } from './nouns.ts';
-import { ALL_LISTS_PAGE_TOKEN_PREFIX, allListsFilterKey } from './queries.ts';
+import { ALL_LISTS_PAGE_TOKEN_PREFIX, allListsFilterKey, subtasksOf } from './queries.ts';
 
 /**
  * Why a trimmed id (task list, task, parent, previous, destination) is refused: blank, or a "." or ".." path
@@ -616,4 +620,121 @@ export const validateTaskTreeRequest = (input: {
   const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
   if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
   return ok({ kind: 'single-list', taskListId: TaskListId(listTrimmed), includeCompleted });
+};
+
+const findTask = (tasks: readonly Task[], taskId: TaskId): Result<Task, TaskError> => {
+  const found = tasks.find((task) => task.id === taskId && task.deleted !== true);
+  return found !== undefined ? ok(found) : err({ code: 'not_found', message: `Task not found: ${taskId}` });
+};
+
+/**
+ * Plans `tasks_indent` (D37): a top-level task becomes the last subtask of the open top-level task above it. Refused
+ * for a subtask, a task that has subtasks (Google Tasks nests one level), and the first open task.
+ */
+export const planIndent = (tasks: readonly Task[], taskId: TaskId): Result<IndentPlan, TaskError> => {
+  const found = findTask(tasks, taskId);
+  if (!found.ok) return found;
+  const task = found.value;
+  if (task.parent !== undefined) {
+    return err({
+      code: 'invalid_request',
+      message: `Task ${taskId} is already a subtask; Google Tasks nests one level`,
+    });
+  }
+  if (subtasksOf(tasks, taskId).length > 0) {
+    return err({
+      code: 'invalid_request',
+      message: `Task ${taskId} has subtasks; Google Tasks nests one level, so it cannot become a subtask`,
+    });
+  }
+  const openTopLevel = tasks
+    .filter((t) => t.parent === undefined && t.deleted !== true && (t.status !== 'completed' || t.id === taskId))
+    .sort((a, b) => ((a.position ?? '') < (b.position ?? '') ? -1 : (a.position ?? '') > (b.position ?? '') ? 1 : 0));
+  const index = openTopLevel.findIndex((t) => t.id === taskId);
+  const above = index > 0 ? openTopLevel[index - 1] : undefined;
+  if (above === undefined) {
+    return err({ code: 'invalid_request', message: `Task ${taskId} has no open task above it to nest under` });
+  }
+  const lastChild = subtasksOf(tasks, above.id).at(-1);
+  return ok({ parent: above.id, ...(lastChild !== undefined ? { previous: lastChild.id } : {}) });
+};
+
+/** Plans `tasks_outdent` (D37): a subtask becomes a top-level task right after its former parent. */
+export const planOutdent = (
+  tasks: readonly Task[],
+  taskId: TaskId,
+): Result<{ readonly previous: TaskId }, TaskError> => {
+  const found = findTask(tasks, taskId);
+  if (!found.ok) return found;
+  if (found.value.parent === undefined) {
+    return err({ code: 'invalid_request', message: `Task ${taskId} is not a subtask` });
+  }
+  return ok({ previous: found.value.parent });
+};
+
+/** Plans `tasks_move_tree` (D38): only a top-level task moves with its subtasks, which are returned in order. */
+export const planMoveTree = (tasks: readonly Task[], taskId: TaskId): Result<readonly Task[], TaskError> => {
+  const found = findTask(tasks, taskId);
+  if (!found.ok) return found;
+  if (found.value.parent !== undefined) {
+    return err({ code: 'invalid_request', message: `Task ${taskId} is a subtask; use tasks_move to move it alone` });
+  }
+  return ok(subtasksOf(tasks, taskId));
+};
+
+/**
+ * Plans `tasks_complete_tree` (D39): the open subtasks in order, then the task itself if open. Refused when
+ * everything is already completed.
+ */
+export const planCompleteTree = (tasks: readonly Task[], taskId: TaskId): Result<readonly Task[], TaskError> => {
+  const found = findTask(tasks, taskId);
+  if (!found.ok) return found;
+  const open = [...subtasksOf(tasks, taskId), found.value].filter((t) => t.status !== 'completed');
+  if (open.length === 0) {
+    return err({ code: 'invalid_request', message: `Task ${taskId} and its subtasks are already completed` });
+  }
+  return ok(open);
+};
+
+const BULLET_RE = /^(?:[-*•]\s+|\[[ xX]?\]\s+)/;
+
+/**
+ * Parses a `tasks_create_many` outline (D40): one task title per line, an indented line is a subtask of the
+ * top-level line above it, a leading "- ", "* " or "[ ] " is dropped, and blank lines are skipped.
+ */
+export const parseTaskOutline = (outline: string): Result<readonly OutlineItem[], TaskError> => {
+  const items: { title: string; subtasks: string[] }[] = [];
+  let count = 0;
+  const lines = outline.split(/\r?\n/);
+  for (const [index, line] of lines.entries()) {
+    if (line.trim().length === 0) continue;
+    const indented = /^\s/.test(line);
+    const title = line.trim().replace(BULLET_RE, '').trim();
+    const where = `line ${index + 1}`;
+    if (title.length === 0) return err({ code: 'invalid_request', message: `Outline ${where} has no title` });
+    if (title.length > MAX_TASK_TITLE_LENGTH) {
+      return err({
+        code: 'invalid_request',
+        message: `Outline ${where}: task title must be at most ${MAX_TASK_TITLE_LENGTH} characters`,
+      });
+    }
+    count += 1;
+    if (count > MAX_CREATE_MANY_TASKS) {
+      return err({
+        code: 'invalid_request',
+        message: `Outline has more than ${MAX_CREATE_MANY_TASKS} tasks; split it into several calls`,
+      });
+    }
+    if (indented) {
+      const parent = items.at(-1);
+      if (parent === undefined) {
+        return err({ code: 'invalid_request', message: `Outline ${where} is indented but has no task above it` });
+      }
+      parent.subtasks.push(title);
+    } else {
+      items.push({ title, subtasks: [] });
+    }
+  }
+  if (items.length === 0) return err({ code: 'invalid_request', message: 'Outline has no tasks' });
+  return ok(items);
 };

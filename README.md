@@ -137,7 +137,7 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 
 ## MCP Tools (14)
 
-All 14 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
+All 19 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
 
 Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `tasks_move` takes `destinationTasklistTitle` instead of `destinationTasklist`): an exact title match ignoring case and surrounding spaces. A title that matches no list, or several, is refused with the candidates listed.
 
@@ -162,6 +162,11 @@ Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `
 | `tasks_move` | No | No | Reorder a task, nest under `parent`, position after `previous`, or move across lists via `destinationTasklist` |
 | `tasks_delete` | No | Yes | Permanently delete a task (`taskId`, optional `taskListId`) |
 | `tasks_clear` | No | Yes | Clear all completed tasks from a task list (optional `taskListId`, default `@default`) |
+| `tasks_indent` | No | No | Make a top-level task the last subtask of the open task above it (`taskId`; refused for subtasks and tasks with subtasks: Google nests one level) |
+| `tasks_outdent` | No | No | Make a subtask a top-level task right after its former parent (`taskId`) |
+| `tasks_move_tree` | No | No | Move a top-level task with its subtasks to another list, keeping order (`taskId`, `destinationTasklist`/`destinationTasklistTitle`, optional `previous`) |
+| `tasks_complete_tree` | No | No | Complete a task and all its open subtasks (`taskId`) |
+| `tasks_create_many` | No | No | Create up to 50 tasks in order from an outline, indented lines becoming subtasks (`outline`) |
 
 ## MCP Resources
 

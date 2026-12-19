@@ -499,8 +499,8 @@ export const runReplayVerification = async (cwd: string = process.cwd()): Promis
       await client.connect(transport);
       try {
         const tools = await client.listTools();
-        if (tools.tools.length !== 14) throw new Error(`Expected 14 tools, got ${tools.tools.length}`);
-        checks.push('tools/list (14 tools)');
+        if (tools.tools.length !== 19) throw new Error(`Expected 19 tools, got ${tools.tools.length}`);
+        checks.push('tools/list (19 tools)');
 
         const listed = await client.callTool({ name: 'tasks_list', arguments: {} });
         if (listed.isError || !extractToolText(listed).includes('Replay-CLI')) {
@@ -554,8 +554,8 @@ export const runReplayVerification = async (cwd: string = process.cwd()): Promis
         await client.connect(transport);
         try {
           const tools = await client.listTools();
-          if (tools.tools.length !== 14) throw new Error(`Expected 14 tools, got ${tools.tools.length}`);
-          checks.push('tools/list (14 tools)');
+          if (tools.tools.length !== 19) throw new Error(`Expected 19 tools, got ${tools.tools.length}`);
+          checks.push('tools/list (19 tools)');
 
           const search = await client.callTool({ name: 'tasks_search', arguments: { query: 'milk', allLists: true } });
           if (search.isError || !extractToolText(search).includes('Found 3 matching tasks')) {
@@ -708,8 +708,8 @@ export const runLiveVerification = async (cwd: string = process.cwd()): Promise<
       await client.connect(transport);
       try {
         const tools = await client.listTools();
-        if (tools.tools.length !== 14) throw new Error(`Expected 14 tools, got ${tools.tools.length}`);
-        checks.push('tools/list (14)');
+        if (tools.tools.length !== 19) throw new Error(`Expected 19 tools, got ${tools.tools.length}`);
+        checks.push('tools/list (19)');
 
         const created = await client.callTool({
           name: 'tasks_create',
