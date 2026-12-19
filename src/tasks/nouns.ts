@@ -168,3 +168,16 @@ export type TaskError = {
   readonly code: TaskErrorCode;
   readonly message: string;
 };
+
+/** Most tasks `tasks_tree` reads from one Task List: MAX_SEARCH_SCAN_PAGES pages of 100 (D36). */
+export const MAX_TASK_TREE_TASKS = MAX_SEARCH_SCAN_PAGES * MAX_TASKS_RESULTS;
+
+/** One Task in a Task Tree, with its subtasks in position order (D36). */
+export type TaskTreeNode = {
+  readonly task: Task;
+  readonly subtasks: readonly TaskTreeNode[];
+};
+
+export type TaskTreeRequest =
+  | { readonly kind: 'single-list'; readonly taskListId: TaskListId; readonly includeCompleted: boolean }
+  | { readonly kind: 'all-lists'; readonly includeCompleted: boolean };

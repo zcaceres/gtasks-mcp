@@ -41,7 +41,7 @@ const walkSchemaKeys = (node: unknown, path = '$'): string[] => {
 };
 
 describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, I6)', () => {
-  it('passes Claude, Gemini, and OpenAI JSON Schema and annotation requirements for all 13 tools', async () => {
+  it('passes Claude, Gemini, and OpenAI JSON Schema and annotation requirements for all 14 tools', async () => {
     const mock = createGTasksMock();
     const service = createMcpService({ gtasks: mock });
     const server = createGTasksMcpServer(service);
@@ -52,10 +52,17 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
 
     try {
       const { tools } = await client.listTools();
-      expect(tools.length).toBe(13);
+      expect(tools.length).toBe(14);
 
       const names = new Set<string>();
-      const readOnlyNames = new Set(['tasklists_list', 'tasklists_get', 'tasks_list', 'tasks_get', 'tasks_search']);
+      const readOnlyNames = new Set([
+        'tasklists_list',
+        'tasklists_get',
+        'tasks_list',
+        'tasks_get',
+        'tasks_search',
+        'tasks_tree',
+      ]);
       const destructiveNames = new Set(['tasklists_delete', 'tasks_delete', 'tasks_clear']);
       const nonIdempotentNames = new Set(['tasklists_create', 'tasks_create']);
 
@@ -180,6 +187,17 @@ describe('Structured Content and outputSchema (D34)', () => {
 
       const created = await client.callTool({ name: 'tasks_create', arguments: { title: 'Structured' } });
       expect(created.structuredContent).toMatchObject({ task: { title: 'Structured', status: 'needsAction' } });
+
+      const tree = await client.callTool({ name: 'tasks_tree', arguments: { includeCompleted: true } });
+      expect(tree.isError).toBe(false);
+      expect(tree.structuredContent).toMatchObject({
+        taskLists: [{ taskList: { id: 'list_default', title: 'My Tasks' }, truncated: false }],
+      });
+      const treeText = tree.content;
+      expect(JSON.stringify(tree.structuredContent)).toContain(
+        '"subtasks":[{"id":"task_3","taskListId":"list_default","title":"Check pantry"',
+      );
+      expect(Array.isArray(treeText)).toBe(true);
 
       const failed = await client.callTool({ name: 'tasks_get', arguments: { taskId: 'nope' } });
       expect(failed.isError).toBe(true);

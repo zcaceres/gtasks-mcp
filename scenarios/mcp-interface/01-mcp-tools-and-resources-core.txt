@@ -1,6 +1,6 @@
 # MCP Interface Slice 01: MCP Tools & Resources Core (MC-1..MC-5)
 
-# Discover all 13 Terminology-aligned tools with MCP 2025-11-25 annotations (MC-1, D8, D12)
+# Discover all 14 Terminology-aligned tools with MCP 2025-11-25 annotations (MC-1, D8, D12)
 > mcp-tool-catalog
 tasklists_list [ro=true dest=false idem=true open=true]
 tasklists_get [ro=true dest=false idem=true open=true]
@@ -10,6 +10,7 @@ tasklists_delete [ro=false dest=true idem=true open=true]
 tasks_list [ro=true dest=false idem=true open=true]
 tasks_get [ro=true dest=false idem=true open=true]
 tasks_search [ro=true dest=false idem=true open=true]
+tasks_tree [ro=true dest=false idem=true open=true]
 tasks_create [ro=false dest=false idem=false open=true]
 tasks_update [ro=false dest=false idem=true open=true]
 tasks_move [ro=false dest=false idem=true open=true]

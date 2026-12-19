@@ -13,7 +13,7 @@
 
 ### Highlights
 - **Three form factors over one core:** MCP `stdio` (`gtasks-mcp`), stateless MCP `2025-11-25` Streamable HTTP (`gtasks-mcp --http`), and a full local CLI (`gtasks auth|lists|tasks` with human-readable text or `--json`).
-- **Full Google Tasks API v1 coverage:** 13 Terminology-aligned tools covering full Task List CRUD (`@default` delete-guarded), Task CRUD, search, clear, `tasks_move` (reordering, cross-list moves, and 1-level subtasks), server-side list filters (`dueMin`, `dueMax`, `showAssigned`, `showDeleted`), `webViewLink`, and `assignmentInfo`.
+- **Full Google Tasks API v1 coverage:** 14 Terminology-aligned tools covering full Task List CRUD (`@default` delete-guarded), Task CRUD, search, clear, `tasks_move` (reordering, cross-list moves, and 1-level subtasks), server-side list filters (`dueMin`, `dueMax`, `showAssigned`, `showDeleted`), `webViewLink`, and `assignmentInfo`.
 - **Defense-in-depth Read-Only Mode:** pass `--read-only`, set `GTASKS_READ_ONLY=true`, or log in with `gtasks auth login --read-only` (`https://www.googleapis.com/auth/tasks.readonly`) to hide mutating MCP tools and block all 8 mutations locally before any API call across MCP and CLI.
 - **Minimal dependency footprint:** replaced `googleapis` and `@google-cloud/local-auth` with `google-auth-library`, Zod, native `fetch`, and `@modelcontextprotocol/sdk` `1.32+`, clearing legacy Dependabot CVEs and fixing Windows/spaces-in-path credential bugs.
 - **Cross-vendor MCP `2025-11-25` conformance:** strict `additionalProperties: false`, flat JSON Schemas, accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, lazy auth on tool/resource calls, and O(1) Task Resources (`gtasks:///lists/<taskListId>/tasks/<taskId>`).
@@ -135,9 +135,9 @@ docker run --rm -p 127.0.0.1:3000:3000 \
   gtasks-mcp --http --host 0.0.0.0 --port 3000
 ```
 
-## MCP Tools (13)
+## MCP Tools (14)
 
-All 13 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
+All 14 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
 
 Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `tasks_move` takes `destinationTasklistTitle` instead of `destinationTasklist`): an exact title match ignoring case and surrounding spaces. A title that matches no list, or several, is refused with the candidates listed.
 
@@ -150,12 +150,13 @@ Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `
 | `tasklists_update` | No | No | Rename a task list (`taskListId`, `title`) |
 | `tasklists_delete` | No | Yes | Delete a task list (`@default` is refused locally) |
 
-### Tasks (8)
+### Tasks (9)
 | Tool | Read-Only | Destructive | Description |
 |------|-----------|-------------|-------------|
 | `tasks_list` | Yes | No | List tasks (`@default` by default, or `taskListId`, or `allLists: true`; active tasks by default with `includeCompleted`, `showDeleted`, `showAssigned`, `dueMin`/`dueMax`, `completedMin`/`completedMax`, `updatedMin`, `maxResults`, `pageToken`) |
 | `tasks_get` | Yes | No | Get full details for a single task (`taskId`, optional `taskListId`), including `webViewLink` and `assignmentInfo` |
 | `tasks_search` | Yes | No | Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`; scans up to 20 pages / 2,000 tasks per list and appends a truncation note if more remain) |
+| `tasks_tree` | Yes | No | A task list as an indented outline, subtasks under their parent (`taskListId`/`taskListTitle` or `allLists`, `includeCompleted`; reads up to 2,000 tasks per list) |
 | `tasks_create` | No | No | Create a task or subtask (`title`, optional `taskListId`, `notes`, calendar `due` `YYYY-MM-DD`, `parent`, `previous`) |
 | `tasks_update` | No | No | Partial patch update (`taskId`, optional `taskListId`, `title`, `notes`, `due`, `status`; pass `""` or `null` to clear `notes`/`due`; setting `status: "needsAction"` clears `completed`) |
 | `tasks_move` | No | No | Reorder a task, nest under `parent`, position after `previous`, or move across lists via `destinationTasklist` |
@@ -178,7 +179,7 @@ Enable defense-in-depth read-only mode in any of three ways:
 3. **Read-only OAuth scope:** `gtasks auth login --read-only` requests `https://www.googleapis.com/auth/tasks.readonly` only; stored credentials with `tasks.readonly` automatically enforce read-only mode even if `GTASKS_READ_ONLY` is unset.
 
 How enforcement works:
-- When `gtasks-mcp` is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 5 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`) plus MCP Resources (keeping `tools/list` independent of disk credentials).
+- When `gtasks-mcp` is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 6 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree`) plus MCP Resources (keeping `tools/list` independent of disk credentials).
 - At execution time—under `--read-only`, `GTASKS_READ_ONLY=true`, or stored `tasks.readonly`-only credentials—any of the 8 mutating operations across MCP (`stdio` / `--http`) and the `gtasks` CLI is **refused locally before any Google Tasks API request is made**.
 
 ## CLI Usage (`gtasks`)

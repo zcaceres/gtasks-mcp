@@ -20,30 +20,32 @@ const TASK_LIST_SCHEMA: McpOutputSchemaNode = {
   required: ['id', 'title'],
 };
 
+const TASK_PROPERTIES: Readonly<Record<string, McpOutputSchemaNode>> = {
+  id: STR,
+  taskListId: STR,
+  title: STR,
+  notes: STR,
+  status: { type: 'string', enum: ['needsAction', 'completed'] },
+  due: STR,
+  completed: STR,
+  parent: { type: 'string', description: 'ID of the parent task when this is a subtask.' },
+  position: STR,
+  hidden: { type: 'boolean' },
+  deleted: { type: 'boolean' },
+  links: {
+    type: 'array',
+    items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
+  },
+  webViewLink: STR,
+  assignmentInfo: { type: 'object', properties: { surfaceType: STR, linkToTask: STR } },
+  updated: STR,
+  etag: STR,
+};
+
 const TASK_SCHEMA: McpOutputSchemaNode = {
   type: 'object',
   description: 'A Google Task. Unset fields are omitted; due is a calendar date at midnight UTC.',
-  properties: {
-    id: STR,
-    taskListId: STR,
-    title: STR,
-    notes: STR,
-    status: { type: 'string', enum: ['needsAction', 'completed'] },
-    due: STR,
-    completed: STR,
-    parent: { type: 'string', description: 'ID of the parent task when this is a subtask.' },
-    position: STR,
-    hidden: { type: 'boolean' },
-    deleted: { type: 'boolean' },
-    links: {
-      type: 'array',
-      items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
-    },
-    webViewLink: STR,
-    assignmentInfo: { type: 'object', properties: { surfaceType: STR, linkToTask: STR } },
-    updated: STR,
-    etag: STR,
-  },
+  properties: TASK_PROPERTIES,
   required: ['id', 'taskListId', 'title', 'status'],
 };
 
@@ -97,6 +99,39 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
       },
     },
     required: ['query', 'tasks', 'truncated'],
+  },
+  tasks_tree: {
+    type: 'object',
+    properties: {
+      taskLists: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            taskList: TASK_LIST_SCHEMA,
+            tasks: {
+              type: 'array',
+              description: 'Top-level tasks in position order; each carries its subtasks under "subtasks".',
+              items: {
+                type: 'object',
+                properties: {
+                  ...TASK_PROPERTIES,
+                  subtasks: {
+                    type: 'array',
+                    description: 'Subtasks in position order, shaped like their parent task.',
+                    items: { type: 'object', properties: TASK_PROPERTIES },
+                  },
+                },
+                required: ['id', 'taskListId', 'title', 'status', 'subtasks'],
+              },
+            },
+            truncated: { type: 'boolean', description: 'True when the list had more tasks than were read.' },
+          },
+          required: ['taskList', 'tasks', 'truncated'],
+        },
+      },
+    },
+    required: ['taskLists'],
   },
   tasks_create: ONE_TASK_OUTPUT,
   tasks_update: ONE_TASK_OUTPUT,
@@ -324,6 +359,30 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
+    name: 'tasks_tree',
+    description:
+      'Show a task list (default @default, or allLists=true) as an indented outline: each top-level task with its subtasks under it, in the order Google Tasks shows them. Hides completed tasks by default.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default"). Cannot be combined with allLists=true.',
+        },
+        allLists: {
+          type: 'boolean',
+          description: 'Set true to outline every task list, one section each. Cannot combine with taskListId.',
+        },
+        includeCompleted: {
+          type: 'boolean',
+          description: 'Include completed and hidden completed tasks (default false).',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
     name: 'tasks_create',
     description: 'Create a new Google Task or 1-level subtask with optional calendar due date and positioning.',
     inputSchema: {
@@ -480,6 +539,7 @@ const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasks_list: [LIST_TITLE],
   tasks_get: [LIST_TITLE],
   tasks_search: [LIST_TITLE],
+  tasks_tree: [LIST_TITLE],
   tasks_create: [LIST_TITLE],
   tasks_update: [LIST_TITLE],
   tasks_move: [LIST_TITLE, DESTINATION_TITLE],
@@ -536,7 +596,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (5 read-only tools when readOnly=true, all 13 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 14 otherwise) (D8, D12, D24, D30, D32). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 

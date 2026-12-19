@@ -77,6 +77,13 @@ const toolSchemas = {
       maxResults: z.number().optional(),
     })
     .strict(),
+  tasks_tree: z
+    .object({
+      taskListId: z.string().optional(),
+      allLists: z.boolean().optional(),
+      includeCompleted: z.boolean().optional(),
+    })
+    .strict(),
   tasks_create: z
     .object({
       taskListId: z.string().optional(),
@@ -187,7 +194,7 @@ export const decodeResourceCursor = (raw: string): Result<ResourceCursor, McpErr
   });
 };
 
-/** Strictly parses an incoming MCP tool invocation against the 13 canonical schemas (D8, D12, D24). */
+/** Strictly parses an incoming MCP tool invocation against the 14 canonical schemas (D8, D12, D24). */
 export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpToolCall, McpError> => {
   if (!isMcpToolName(name)) {
     return err({ code: 'unknown_tool', message: `Unknown tool: ${name}` });
@@ -319,6 +326,24 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
           ...(d.allLists !== undefined ? { allLists: d.allLists } : {}),
           ...(d.includeCompleted !== undefined ? { includeCompleted: d.includeCompleted } : {}),
           ...(d.maxResults !== undefined ? { maxResults: d.maxResults } : {}),
+        },
+      });
+    }
+    case 'tasks_tree': {
+      const parsed = toolSchemas.tasks_tree.safeParse(argsInput);
+      if (!parsed.success) {
+        return err({
+          code: 'invalid_request',
+          message: `Invalid arguments for ${name}: ${formatZodIssues(parsed.error.issues)}`,
+        });
+      }
+      const d = parsed.data;
+      return ok({
+        tool: name,
+        args: {
+          ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}),
+          ...(d.allLists !== undefined ? { allLists: d.allLists } : {}),
+          ...(d.includeCompleted !== undefined ? { includeCompleted: d.includeCompleted } : {}),
         },
       });
     }

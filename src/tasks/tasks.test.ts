@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { TaskId, TaskListId } from '../shared/types.ts';
-import { filterTasksByQuery, formatSearchResult, formatTaskDetail, formatTaskPage } from './queries.ts';
+import type { Task } from './nouns.ts';
+import {
+  filterTasksByQuery,
+  formatSearchResult,
+  formatTaskDetail,
+  formatTaskPage,
+  formatTaskTree,
+  taskTree,
+} from './queries.ts';
 import {
   mapTaskApiError,
   parseDueDate,
@@ -11,6 +19,7 @@ import {
   validateListTasksRequest,
   validateMoveTaskRequest,
   validateSearchTasksRequest,
+  validateTaskTreeRequest,
   validateUpdateTaskRequest,
 } from './verbs.ts';
 
@@ -471,6 +480,7 @@ describe('Dot-segment ids (D44)', () => {
       expect(refused(validateDeleteTaskRequest({ taskListId: dot, taskId: 't_1' }))?.message).toBe(
         `taskListId must not be "${field}"`,
       );
+      expect(refused(validateTaskTreeRequest({ taskListId: dot }))?.message).toBe(`taskListId must not be "${field}"`);
     }
   });
 
@@ -478,5 +488,71 @@ describe('Dot-segment ids (D44)', () => {
     expect(validateGetTaskRequest({ taskId: 'a.b' }).ok).toBe(true);
     expect(validateGetTaskRequest({ taskListId: '...', taskId: '.x' }).ok).toBe(true);
     expect(validateClearTasksRequest({ taskListId: '@default' }).ok).toBe(true);
+  });
+});
+
+describe('Task Tree (D36)', () => {
+  const t = (id: string, position: string, extra: Partial<Pick<Task, 'parent' | 'status' | 'due'>> = {}): Task => ({
+    id: TaskId(id),
+    taskListId: TaskListId('l1'),
+    title: `Task ${id}`,
+    status: 'needsAction',
+    position,
+    ...(extra.parent !== undefined ? { parent: extra.parent } : {}),
+    ...(extra.status !== undefined ? { status: extra.status } : {}),
+    ...(extra.due !== undefined ? { due: extra.due } : {}),
+  });
+
+  it('nests subtasks under their parent, both levels in position order', () => {
+    const tree = taskTree([
+      t('b', '002'),
+      t('b2', '002', { parent: TaskId('b') }),
+      t('a', '001'),
+      t('b1', '001', { parent: TaskId('b') }),
+    ]);
+    expect(tree.map((n) => n.task.id)).toEqual([TaskId('a'), TaskId('b')]);
+    expect(tree[1]?.subtasks.map((n) => n.task.id)).toEqual([TaskId('b1'), TaskId('b2')]);
+    expect(tree[0]?.subtasks).toEqual([]);
+  });
+
+  it('shows a subtask whose parent was not read at the top level, and survives a self-parent', () => {
+    const tree = taskTree([
+      t('orphan', '001', { parent: TaskId('gone') }),
+      t('self', '002', { parent: TaskId('self') }),
+    ]);
+    expect(tree.map((n) => n.task.id)).toEqual([TaskId('orphan'), TaskId('self')]);
+  });
+
+  it('formats an indented outline per task list, noting empty and truncated lists', () => {
+    const tree = taskTree([
+      t('a', '001', { due: '2026-02-01T00:00:00.000Z' }),
+      t('a1', '001', { parent: TaskId('a'), status: 'completed' }),
+    ]);
+    expect(
+      formatTaskTree([
+        { taskList: { id: 'l1', title: 'Home' }, nodes: tree, truncated: true },
+        { taskList: { id: 'l2', title: 'Empty' }, nodes: [], truncated: false },
+      ]),
+    ).toEqual([
+      'Home (id: l1)',
+      '- [ ] Task a (id: a, due: 2026-02-01)',
+      '  - [x] Task a1 (id: a1, parent: a)',
+      '(stopped after 2000 tasks)',
+      'Empty (id: l2)',
+      'No tasks found.',
+    ]);
+  });
+
+  it('validates the request: @default by default, allLists alone, no blank id', () => {
+    expect(validateTaskTreeRequest({})).toEqual({
+      ok: true,
+      value: { kind: 'single-list', taskListId: TaskListId('@default'), includeCompleted: false },
+    });
+    expect(validateTaskTreeRequest({ allLists: true, includeCompleted: true })).toEqual({
+      ok: true,
+      value: { kind: 'all-lists', includeCompleted: true },
+    });
+    expect(validateTaskTreeRequest({ allLists: true, taskListId: 'x' }).ok).toBe(false);
+    expect(validateTaskTreeRequest({ taskListId: ' ' }).ok).toBe(false);
   });
 });

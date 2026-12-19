@@ -64,9 +64,9 @@ gtasks tasks create "Prepare release notes" --due 2026-07-15 --notes "Include CL
 gtasks tasks list --json
 ```
 
-## MCP Tools (13)
+## MCP Tools (14)
 
-All 13 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
+All 14 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
 
 ### Task Lists (5)
 
@@ -81,6 +81,7 @@ All 13 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 - `tasks_list` (read-only): List tasks (defaults to `@default`, `includeCompleted: false`, `maxResults: 20`; supports `taskListId`, `allLists`, `includeCompleted`, `showDeleted`, `showAssigned`, `dueMin`, `dueMax`, `completedMin`, `completedMax`, `updatedMin`, `pageToken`).
 - `tasks_get` (read-only): Fetch a single task (`taskId`, optional `taskListId`), including `webViewLink` and `assignmentInfo`.
 - `tasks_search` (read-only): Case-insensitive substring search across `title` and `notes` (`query`, optional `taskListId` or `allLists`, `includeCompleted`, `maxResults`; scans up to 20 pages / 2,000 tasks per list and adds a truncation note if more remain).
+- `tasks_tree` (read-only): A task list as an indented outline with subtasks under their parent (`taskListId` or `allLists`, `includeCompleted`).
 - `tasks_create`: Create a task or subtask (`title`, optional `taskListId`, `notes`, calendar `due` `YYYY-MM-DD`, `parent`, `previous`).
 - `tasks_update`: Patch a task (`taskId`, optional `taskListId`, `title`, `notes`, `due`, `status`; pass `""` or `null` to clear `notes`/`due`; `status: "needsAction"` clears `completed`).
 - `tasks_move`: Reorder a task, nest under `parent`, position after `previous`, or move across lists (`destinationTasklist`).
@@ -97,7 +98,7 @@ All 13 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 
 Enable read-only mode via `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`false`/`0`), or signing in with `gtasks auth login --read-only` (`https://www.googleapis.com/auth/tasks.readonly`):
 
-- Starting `gtasks mcp` / `gtasks-mcp` with `--read-only` or `GTASKS_READ_ONLY=true` hides all 8 write tools from `tools/list`, exposing only the 5 read-only tools plus MCP Resources.
+- Starting `gtasks mcp` / `gtasks-mcp` with `--read-only` or `GTASKS_READ_ONLY=true` hides all 8 write tools from `tools/list`, exposing only the 6 read-only tools plus MCP Resources.
 - Whenever read-only mode is active (including `tasks.readonly` credentials), all 8 mutating operations are refused locally before calling Google's API across CLI, `stdio`, and HTTP.
 
 ## Environment Variables

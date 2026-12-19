@@ -13,6 +13,7 @@ export const MCP_TOOL_NAMES = [
   'tasks_list',
   'tasks_get',
   'tasks_search',
+  'tasks_tree',
   'tasks_create',
   'tasks_update',
   'tasks_move',
@@ -147,6 +148,10 @@ export type McpToolCall =
         readonly includeCompleted?: boolean;
         readonly maxResults?: number;
       };
+    }
+  | {
+      readonly tool: 'tasks_tree';
+      readonly args: { readonly taskListId?: string; readonly allLists?: boolean; readonly includeCompleted?: boolean };
     }
   | {
       readonly tool: 'tasks_create';

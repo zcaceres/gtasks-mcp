@@ -18,6 +18,7 @@ import {
   type SearchTasksRequest,
   type TaskError,
   type TaskStatus,
+  type TaskTreeRequest,
   type UpdateTaskPatch,
   type UpdateTaskRequest,
 } from './nouns.ts';
@@ -596,4 +597,23 @@ export const mapTaskApiError = (
     default:
       return error satisfies never;
   }
+};
+
+/** Validates a `tasks_tree` request: one Task List (default `@default`) or all of them (D36, D22). */
+export const validateTaskTreeRequest = (input: {
+  readonly taskListId?: string;
+  readonly allLists?: boolean;
+  readonly includeCompleted?: boolean;
+}): Result<TaskTreeRequest, TaskError> => {
+  const includeCompleted = input.includeCompleted ?? false;
+  if (input.allLists === true) {
+    if (input.taskListId !== undefined) {
+      return err({ code: 'invalid_request', message: 'Cannot combine allLists with taskListId' });
+    }
+    return ok({ kind: 'all-lists', includeCompleted });
+  }
+  const listTrimmed = (input.taskListId ?? DEFAULT_TASKS_LIST_ID).trim();
+  const listTrimmedRefused = refuseId(listTrimmed, 'taskListId');
+  if (listTrimmedRefused !== undefined) return err(listTrimmedRefused);
+  return ok({ kind: 'single-list', taskListId: TaskListId(listTrimmed), includeCompleted });
 };

@@ -6,6 +6,7 @@ import {
   type Task,
   type TaskPage,
   type TaskSearchResult,
+  type TaskTreeNode,
 } from './nouns.ts';
 
 const formatAssignmentInfo = (info: AssignmentInfo): string => {
@@ -142,6 +143,61 @@ export const formatSearchResult = (
       break;
     default:
       return result.truncated satisfies never;
+  }
+  return lines;
+};
+
+const byPosition = (a: Task, b: Task): number => {
+  const pa = a.position ?? '';
+  const pb = b.position ?? '';
+  if (pa !== pb) return pa < pb ? -1 : 1;
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+};
+
+/**
+ * The Task Tree of one Task List (D36): top-level tasks in position order, each with its subtasks nested under it in
+ * position order. A subtask whose parent was not read (a hidden completed parent) is shown at the top level.
+ */
+export const taskTree = (tasks: readonly Task[]): readonly TaskTreeNode[] => {
+  const ids = new Set(tasks.map((task) => task.id));
+  const childrenOf = new Map<string, Task[]>();
+  const roots: Task[] = [];
+  for (const task of tasks) {
+    if (task.parent !== undefined && ids.has(task.parent) && task.parent !== task.id) {
+      const siblings = childrenOf.get(task.parent) ?? [];
+      siblings.push(task);
+      childrenOf.set(task.parent, siblings);
+    } else {
+      roots.push(task);
+    }
+  }
+  const visited = new Set<string>();
+  const build = (task: Task): TaskTreeNode => {
+    visited.add(task.id);
+    const children = [...(childrenOf.get(task.id) ?? [])].filter((child) => !visited.has(child.id)).sort(byPosition);
+    return { task, subtasks: children.map(build) };
+  };
+  return [...roots].sort(byPosition).map(build);
+};
+
+/** Formats Task Trees as an indented outline, one section per Task List (D36). */
+export const formatTaskTree = (
+  sections: readonly {
+    readonly taskList: { readonly id: string; readonly title: string };
+    readonly nodes: readonly TaskTreeNode[];
+    readonly truncated: boolean;
+  }[],
+): readonly string[] => {
+  const lines: string[] = [];
+  const walk = (node: TaskTreeNode, depth: number): void => {
+    lines.push(`${'  '.repeat(depth)}${formatTaskSummary(node.task)}`);
+    for (const child of node.subtasks) walk(child, depth + 1);
+  };
+  for (const section of sections) {
+    lines.push(`${section.taskList.title} (id: ${section.taskList.id})`);
+    if (section.nodes.length === 0) lines.push('No tasks found.');
+    for (const node of section.nodes) walk(node, 0);
+    if (section.truncated) lines.push(`(stopped after ${MAX_SEARCH_SCAN_PAGES * MAX_TASKS_RESULTS} tasks)`);
   }
   return lines;
 };
