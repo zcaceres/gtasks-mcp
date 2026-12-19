@@ -139,6 +139,8 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 
 All 13 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
 
+Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `tasks_move` takes `destinationTasklistTitle` instead of `destinationTasklist`): an exact title match ignoring case and surrounding spaces. A title that matches no list, or several, is refused with the candidates listed.
+
 ### Task Lists (5)
 | Tool | Read-Only | Destructive | Description |
 |------|-----------|-------------|-------------|

@@ -1,16 +1,19 @@
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
+  MCP_TOOL_NAMES,
   type McpError,
   type McpStructuredContent,
+  type McpToolName,
   type McpToolResult,
   type TaskResourceContent,
   type TaskResourceItem,
   type TaskResourcePage,
 } from '../mcp/nouns.ts';
 import type { McpService } from '../mcp/ports.ts';
-import { encodeResourceCursor, formatTaskResourceUri, isMutatingMcpTool } from '../mcp/queries.ts';
+import { encodeResourceCursor, formatTaskResourceUri, isMutatingMcpTool, taskListTitleArgs } from '../mcp/queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from '../mcp/verbs.ts';
 import { err, ok, type Result, type TaskListId } from '../shared/types.ts';
+import type { TaskList } from '../tasklists/nouns.ts';
 import type {
   CreateTaskListPort,
   DeleteTaskListPort,
@@ -21,6 +24,7 @@ import type {
 import { formatTaskListDetail, formatTaskListPage } from '../tasklists/queries.ts';
 import {
   mapTaskListApiError,
+  resolveTaskListTitle,
   validateCreateTaskListRequest,
   validateDeleteTaskListRequest,
   validateGetTaskListRequest,
@@ -99,8 +103,8 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
   const { gtasks } = options;
   const defaultPageSize = options.defaultResourcePageSize ?? DEFAULT_RESOURCE_PAGE_SIZE;
 
-  const listAllTaskLists = async (): Promise<Result<readonly { readonly id: TaskListId }[], McpError>> => {
-    const all: { readonly id: TaskListId }[] = [];
+  const listAllTaskLists = async (): Promise<Result<readonly TaskList[], McpError>> => {
+    const all: TaskList[] = [];
     let pageToken: string | undefined;
     for (let i = 0; i < 20; i++) {
       const page = await gtasks.listTaskLists({
@@ -118,25 +122,60 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
     return ok(all);
   };
 
+  /**
+   * Replaces each task list title argument the tool accepts with the id it resolves to (D35), so the strict tool
+   * parser only ever sees ids. Task lists are fetched once, and only when a title is given.
+   */
+  const resolveTitleArgs = async (tool: McpToolName, rawArgs: unknown): Promise<Result<unknown, string>> => {
+    if (typeof rawArgs !== 'object' || rawArgs === null || Array.isArray(rawArgs)) return ok(rawArgs);
+    const titleArgs = taskListTitleArgs(tool);
+    let lists: readonly TaskList[] | undefined;
+    const resolvedArgs: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(rawArgs)) {
+      const titleArg = titleArgs.find((arg) => arg.titleArg === key);
+      if (titleArg === undefined) {
+        resolvedArgs[key] = value;
+        continue;
+      }
+      if (typeof value !== 'string') return err(`Invalid arguments for ${tool}: ${key}: expected a string`);
+      if (Object.hasOwn(rawArgs, titleArg.idArg)) return err(`Cannot combine ${key} with ${titleArg.idArg}`);
+      if (lists === undefined) {
+        const listed = await listAllTaskLists();
+        if (!listed.ok) return err(listed.error.message);
+        lists = listed.value;
+      }
+      const resolved = resolveTaskListTitle(lists, value);
+      if (!resolved.ok) return err(resolved.error.message);
+      resolvedArgs[titleArg.idArg] = resolved.value;
+    }
+    return ok(resolvedArgs);
+  };
+
+  const refuseIfReadOnly = async (tool: McpToolName): Promise<McpToolResult | undefined> => {
+    if (!isMutatingMcpTool(tool)) return undefined;
+    const refusal = errText(`Read-only mode is active: mutating operation "${tool}" is refused.`);
+    if (options.readOnly === true) return refusal;
+    if (options.getAccessMode !== undefined) {
+      const modeRes = await options.getAccessMode();
+      if (!modeRes.ok) return errText(modeRes.error);
+      if (modeRes.value === 'read-only') return refusal;
+    }
+    return undefined;
+  };
+
   return {
     callTool: async (name: string, rawArgs: unknown): Promise<McpToolResult> => {
-      const parsed = parseMcpToolCall(name, rawArgs);
+      const tool = MCP_TOOL_NAMES.find((candidate) => candidate === name);
+      // Refuse mutations before any Google Tasks API call, title lookups included (I1).
+      const refused = tool !== undefined ? await refuseIfReadOnly(tool) : undefined;
+      if (refused !== undefined) return refused;
+      const titled = tool !== undefined ? await resolveTitleArgs(tool, rawArgs) : ok(rawArgs);
+      if (!titled.ok) return errText(titled.error);
+      const parsed = parseMcpToolCall(name, titled.value);
       if (!parsed.ok) {
         return errText(parsed.error.message);
       }
       const call = parsed.value;
-      if (isMutatingMcpTool(call.tool)) {
-        if (options.readOnly === true) {
-          return errText(`Read-only mode is active: mutating operation "${call.tool}" is refused.`);
-        }
-        if (options.getAccessMode !== undefined) {
-          const modeRes = await options.getAccessMode();
-          if (!modeRes.ok) return errText(modeRes.error);
-          if (modeRes.value === 'read-only') {
-            return errText(`Read-only mode is active: mutating operation "${call.tool}" is refused.`);
-          }
-        }
-      }
       switch (call.tool) {
         case 'tasklists_list': {
           const validated = validateListTaskListsRequest(call.args);

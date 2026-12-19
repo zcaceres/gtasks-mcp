@@ -7,6 +7,7 @@ import {
   type McpToolName,
   type McpToolOutputSchema,
   type ResourceCursor,
+  type TaskListTitleArg,
   type TaskResourceTemplate,
 } from './nouns.ts';
 
@@ -466,8 +467,57 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
   },
 ];
 
+const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
+const DESTINATION_TITLE: TaskListTitleArg = { titleArg: 'destinationTasklistTitle', idArg: 'destinationTasklist' };
+
+/** Which title arguments each tool accepts in place of a task list id (D35). */
+const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
+  tasklists_list: [],
+  tasklists_get: [LIST_TITLE],
+  tasklists_create: [],
+  tasklists_update: [LIST_TITLE],
+  tasklists_delete: [LIST_TITLE],
+  tasks_list: [LIST_TITLE],
+  tasks_get: [LIST_TITLE],
+  tasks_search: [LIST_TITLE],
+  tasks_create: [LIST_TITLE],
+  tasks_update: [LIST_TITLE],
+  tasks_move: [LIST_TITLE, DESTINATION_TITLE],
+  tasks_delete: [LIST_TITLE],
+  tasks_clear: [LIST_TITLE],
+};
+
+const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], string>> = {
+  taskListTitle:
+    'Task list title, instead of taskListId: an exact match ignoring case and surrounding spaces. Refused if no list or several lists have that title.',
+  destinationTasklistTitle:
+    'Destination task list title, instead of destinationTasklist: an exact match ignoring case and surrounding spaces.',
+};
+
+/** Returns the title arguments a tool accepts in place of a task list id (D35). */
+export const taskListTitleArgs = (tool: McpToolName): readonly TaskListTitleArg[] => TITLE_ARGS[tool];
+
+const withTitleArgs = (tool: Omit<McpToolDefinition, 'outputSchema'>): McpToolDefinition['inputSchema'] => {
+  const extra = Object.fromEntries(
+    TITLE_ARGS[tool.name].map((arg) => [
+      arg.titleArg,
+      { type: 'string' as const, description: TITLE_ARG_DESCRIPTIONS[arg.titleArg] },
+    ]),
+  );
+  // A title stands in for the id, so the id is no longer required when the tool takes a title.
+  const titled = new Set(TITLE_ARGS[tool.name].map((arg) => arg.idArg));
+  const required = (tool.inputSchema.required ?? []).filter((key) => key !== 'taskListId' || !titled.has(key));
+  return {
+    type: 'object',
+    properties: { ...tool.inputSchema.properties, ...extra },
+    ...(required.length > 0 ? { required } : {}),
+    additionalProperties: false,
+  };
+};
+
 const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = BASE_TOOL_CATALOG.map((tool) => ({
   ...tool,
+  inputSchema: withTitleArgs(tool),
   outputSchema: OUTPUT_SCHEMAS[tool.name],
 }));
 

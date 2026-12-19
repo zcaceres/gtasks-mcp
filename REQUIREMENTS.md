@@ -67,6 +67,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **logout:** best-effort revoke stored OAuth Credentials at Google OAuth 2.0 and always delete the local credentials file (D13).
 - **list task lists / get task list / create task list / update task list / delete task list:** manage Task Lists (guarding `@default` from deletion) (D2, D8).
 - **list tasks / get task / search tasks / create task / update task / move task / delete task / clear completed tasks:** manage Tasks within or across Task Lists (D2, D7, D8).
+- **resolve task list title:** find the one Task List whose title matches a given title exactly, ignoring case and surrounding spaces, refusing an unknown or ambiguous title (D35).
 - **list task resources / read task resource:** paginate active Tasks across Task Lists as Task Resources using an opaque composite cursor (omitting `nextCursor` on the final page) and retrieve a single Task Resource in O(1) by URI (D9, D25, D31).
 
 ## External Systems
@@ -283,6 +284,10 @@ for an undecided rule and will change with it.
 ### D34. Structured Content and `outputSchema` on every MCP tool
 
 - **Decided (2026-12-19):** Every MCP tool declares an `outputSchema` and returns **Structured Content** on success, keeping the existing text `content` unchanged for clients that read only text. Shapes: `tasklists_list` → `{ taskLists, nextPageToken? }`; `tasklists_get`/`create`/`update` → `{ taskList }`; `tasklists_delete` → `{ deleted: { taskListId } }`; `tasks_list` → `{ tasks, nextPageToken? }`; `tasks_get`/`create`/`update`/`move` → `{ task }`; `tasks_search` → `{ query, tasks, truncated }`; `tasks_delete` → `{ deleted: { taskListId, taskId } }`; `tasks_clear` → `{ cleared: { taskListId } }`. Task Lists and Tasks carry their nouns' fields, omitting unset ones. Error results (`isError: true`) carry text only. Output schemas use the same portable JSON Schema subset as input schemas (`D12`), without `additionalProperties: false`, so a field Google adds later does not break validation.
+
+### D35. Task Lists by title on MCP tools
+
+- **Decided (2026-12-19):** Every MCP tool that takes `taskListId` also takes `taskListTitle` in its place, and `tasks_move` also takes `destinationTasklistTitle` in place of `destinationTasklist`. `resolve task list title` matches exactly after trimming and ignoring case (partial matches never count). An unknown title is refused as not found, listing up to `20` available titles; a title shared by several Task Lists is refused, naming each with its id. Giving a title and its id together is refused. Titles are resolved by listing Task Lists only when a title is given, and after the read-only refusal (`I1`), so a refused mutation makes no Google Tasks API call. `taskListId` keeps working unchanged, `@default` included. The CLI keeps ids only.
 
 ## Undecided Questions
 

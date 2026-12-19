@@ -19,6 +19,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 4. **List Task Resources with Composite Cursor.** Enumerate active **Task Resources** across all lists using an opaque composite cursor, omitting `nextCursor` on the last page and rejecting malformed cursors (`D9`, `D25`).
 5. **Read Task Resource in O(1).** Read a single `gtasks:///lists/<taskListId>/tasks/<taskId>` resource cleanly without scanning lists, rejecting invalid URIs and missing tasks (`D9`, `D10`, `D19`).
 6. **Cross-Vendor MCP `2025-11-25` Conformance.** Verify flat `additionalProperties: false` schemas, accurate tool annotations, unknown-tool / invalid-argument handling, lazy auth errors, and `stdio` `stdout` JSON-RPC hygiene across Claude, Gemini, and OpenAI constraints (`D12`, `D23`, `D24`, `I3`, `I6`).
+7. **Name Task Lists by Title.** Pass `taskListTitle` (or `destinationTasklistTitle` on `tasks_move`) in place of an id, with unknown, ambiguous and doubled-up arguments refused (`D35`, `I1`).
 
 ## 1. Initialize & Discover Tools and Resource Template
 
@@ -91,4 +92,20 @@ Scenario: All 13 tool definitions satisfy Claude, Gemini, and OpenAI JSON Schema
   Then every inputSchema is a flat object with additionalProperties=false, no $ref, and no nullable union types (D12, D24)
   And every tool declares accurate readOnlyHint, destructiveHint, idempotentHint, and openWorldHint annotations (D12)
   And unknown tools, extra fields, and missing-credential calls never crash the server or leak secrets (D23, I3, I6)
+```
+
+## 7. Name Task Lists by Title
+
+```gherkin
+@MC-7 @D35 @I1
+Scenario: Pass a task list title in place of its id
+  Given Task Lists "My Tasks", "Work" and "Groceries"
+  When the Agent calls tasks_list with taskListTitle " work "
+  Then the tasks of "Work" are returned (D35)
+  When the Agent calls tasks_move with destinationTasklistTitle "groceries"
+  Then the task moves to "Groceries" (D35)
+  When the Agent passes a partial title, a title two lists share, or a title together with its id
+  Then the tool returns isError=true naming the available titles or the matching lists' ids (D35)
+  When the server is read-only and the Agent calls a mutating tool with taskListTitle
+  Then the call is refused before any Google Tasks API request (I1)
 ```

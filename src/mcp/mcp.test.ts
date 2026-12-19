@@ -215,3 +215,77 @@ describe('App-level MCP service dispatch & resource pagination (MC-2..MC-5)', ()
     }
   });
 });
+
+describe('Task lists by title (D35)', () => {
+  it('advertises taskListTitle wherever a task list id is taken, and destinationTasklistTitle on tasks_move', () => {
+    const catalog = mcpToolCatalog();
+    const byName = new Map(catalog.map((tool) => [tool.name, tool]));
+    for (const name of ['tasklists_get', 'tasks_list', 'tasks_create', 'tasks_clear'] as const) {
+      expect(byName.get(name)?.inputSchema.properties.taskListTitle?.type).toBe('string');
+    }
+    expect(byName.get('tasklists_get')?.inputSchema.required).toBeUndefined();
+    expect(byName.get('tasklists_update')?.inputSchema.required).toEqual(['title']);
+    expect(byName.get('tasklists_create')?.inputSchema.properties.taskListTitle).toBeUndefined();
+    expect(byName.get('tasks_move')?.inputSchema.properties.destinationTasklistTitle?.type).toBe('string');
+  });
+
+  it('resolves titles to ids, refusing unknown, ambiguous and doubled-up arguments', async () => {
+    const service = createMcpService({ gtasks: createGTasksMock() });
+
+    const listed = await service.callTool('tasks_list', { taskListTitle: 'work' });
+    expect(listed).toMatchObject({ isError: false });
+    expect(listed.text).toContain('Ship v2 release');
+
+    const got = await service.callTool('tasklists_get', { taskListTitle: ' Groceries ' });
+    expect(got).toMatchObject({ isError: false, structured: { taskList: { id: 'list_groceries' } } });
+
+    const created = await service.callTool('tasks_create', { taskListTitle: 'Work', title: 'From title' });
+    expect(created).toMatchObject({ isError: false, structured: { task: { taskListId: 'list_work' } } });
+
+    const moved = await service.callTool('tasks_move', {
+      taskListTitle: 'Work',
+      taskId: 'task_w1',
+      destinationTasklistTitle: 'groceries',
+    });
+    expect(moved).toMatchObject({ isError: false, structured: { task: { taskListId: 'list_groceries' } } });
+
+    const unknown = await service.callTool('tasks_list', { taskListTitle: 'Wor' });
+    expect(unknown).toEqual({
+      isError: true,
+      text: 'No task list titled "Wor". Available: "My Tasks", "Work", "Groceries".',
+    });
+
+    const both = await service.callTool('tasks_list', { taskListTitle: 'Work', taskListId: 'list_work' });
+    expect(both).toEqual({ isError: true, text: 'Cannot combine taskListTitle with taskListId' });
+
+    const notAccepted = await service.callTool('tasklists_create', { taskListTitle: 'Work', title: 'X' });
+    expect(notAccepted.isError).toBe(true);
+    expect(notAccepted.text).toContain('unrecognized key(s) in object: taskListTitle');
+
+    await service.callTool('tasklists_create', { title: 'work' });
+    const ambiguous = await service.callTool('tasks_list', { taskListTitle: 'Work' });
+    expect(ambiguous.isError).toBe(true);
+    expect(ambiguous.text).toContain('matches 2 task lists');
+  });
+
+  it('refuses a mutation in read-only mode before looking up any title (I1)', async () => {
+    const mock = createGTasksMock();
+    let listCalls = 0;
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTaskLists: async (req) => {
+          listCalls += 1;
+          return mock.listTaskLists(req);
+        },
+      },
+      readOnly: true,
+    });
+    const refused = await service.callTool('tasks_create', { taskListTitle: 'Work', title: 'Nope' });
+    expect(refused).toEqual({
+      isError: true,
+      text: 'Read-only mode is active: mutating operation "tasks_create" is refused.',
+    });
+    expect(listCalls).toBe(0);
+  });
+});

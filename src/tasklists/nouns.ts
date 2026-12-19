@@ -4,6 +4,8 @@ export const DEFAULT_TASK_LIST_ID = '@default' as const;
 export const DEFAULT_MAX_RESULTS = 20;
 export const MAX_TASK_LIST_RESULTS = 100;
 export const MAX_TASK_LIST_TITLE_LENGTH = 1024;
+/** How many titles a not-found task list title error lists (D35). */
+export const MAX_LISTED_TITLES = 20;
 
 export type TaskList = {
   readonly id: TaskListId;

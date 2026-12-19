@@ -1,0 +1,30 @@
+# MCP Interface Slice 02: Task lists by title (D35)
+
+# A title stands in for taskListId: exact, ignoring case and surrounding spaces (D35)
+> mcp-call-tool tasks_list {"taskListTitle":" work "}
+[ok]
+Found 1 task:
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+
+# A partial title is not a match; the error lists the titles there are (D35)
+> mcp-call-tool tasks_list {"taskListTitle":"Wor"}
+[isError]
+No task list titled "Wor". Available: "My Tasks", "Work", "Groceries".
+
+# A title and an id for the same list are refused together (D35)
+> mcp-call-tool tasks_get {"taskListTitle":"Work","taskListId":"list_work","taskId":"task_w1"}
+[isError]
+Cannot combine taskListTitle with taskListId
+
+# Moving by destination title (D35)
+> mcp-call-tool tasks_move {"taskListTitle":"Work","taskId":"task_w1","destinationTasklistTitle":"groceries"}
+[ok]
+moved task_w1 list=list_groceries parent=none
+
+# Two lists with one title: refused, naming both ids (D35)
+> mcp-call-tool tasklists_create {"title":"groceries"}
+[ok]
+created groceries (id: list_4)
+> mcp-call-tool tasks_list {"taskListTitle":"Groceries"}
+[isError]
+Task list title "Groceries" matches 2 task lists: "Groceries" (id: list_groceries), "groceries" (id: list_4). Pass taskListId instead.

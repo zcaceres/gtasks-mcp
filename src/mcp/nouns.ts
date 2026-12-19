@@ -22,6 +22,11 @@ export const MCP_TOOL_NAMES = [
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
 
+/** An argument naming a Task List by title, and the id argument it stands in for (D35). */
+export type TaskListTitleArg =
+  | { readonly titleArg: 'taskListTitle'; readonly idArg: 'taskListId' }
+  | { readonly titleArg: 'destinationTasklistTitle'; readonly idArg: 'destinationTasklist' };
+
 export type McpToolAnnotations = {
   readonly readOnlyHint: boolean;
   readonly destructiveHint: boolean;
