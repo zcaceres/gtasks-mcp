@@ -14,8 +14,8 @@ invariants it cites. Scenarios that share an id make up one criterion.
 ## Steps
 
 1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 13 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
-2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
-3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
+2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output plus Structured Content (`D34`) and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
+3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, Structured Content (`D34`), `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
 4. **List Task Resources with Composite Cursor.** Enumerate active **Task Resources** across all lists using an opaque composite cursor, omitting `nextCursor` on the last page and rejecting malformed cursors (`D9`, `D25`).
 5. **Read Task Resource in O(1).** Read a single `gtasks:///lists/<taskListId>/tasks/<taskId>` resource cleanly without scanning lists, rejecting invalid URIs and missing tasks (`D9`, `D10`, `D19`).
 6. **Cross-Vendor MCP `2025-11-25` Conformance.** Verify flat `additionalProperties: false` schemas, accurate tool annotations, unknown-tool / invalid-argument handling, lazy auth errors, and `stdio` `stdout` JSON-RPC hygiene across Claude, Gemini, and OpenAI constraints (`D12`, `D23`, `D24`, `I3`, `I6`).
@@ -35,11 +35,12 @@ Scenario: Initialize over stdio without credentials, list 13 tools, and list Tas
 ## 2. Invoke Task List Tools
 
 ```gherkin
-@MC-2 @D8 @D10 @D12 @D18 @D19 @I4 @I6
+@MC-2 @D8 @D10 @D12 @D18 @D19 @D34 @I4 @I6
 Scenario: Execute tasklists_* tools and return isError on @default delete or invalid input
   Given an authenticated MCP session
   When the Agent calls tasklists_list, tasklists_get, tasklists_create, tasklists_update, and tasklists_delete
   Then each tool returns clean structured text matching the domain formatters (D10)
+  And Structured Content matching the tool's outputSchema (D34)
   When the Agent calls tasklists_delete with taskListId "@default" or passes unknown arguments
   Then the tool returns isError=true with a typed error message and no secrets leaked (D12, I4, I6)
 ```

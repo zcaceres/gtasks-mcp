@@ -44,10 +44,33 @@ export type McpToolInputSchema = {
   readonly additionalProperties: false;
 };
 
+/** A JSON Schema node describing part of a tool's Structured Content (D34). */
+export type McpOutputSchemaNode =
+  | {
+      readonly type: 'string' | 'boolean' | 'integer';
+      readonly description?: string;
+      readonly enum?: readonly string[];
+    }
+  | { readonly type: 'array'; readonly description?: string; readonly items: McpOutputSchemaNode }
+  | {
+      readonly type: 'object';
+      readonly description?: string;
+      readonly properties: Readonly<Record<string, McpOutputSchemaNode>>;
+      readonly required?: readonly string[];
+    };
+
+/** A tool's `outputSchema`: the shape of the Structured Content it returns on success (D34). */
+export type McpToolOutputSchema = {
+  readonly type: 'object';
+  readonly properties: Readonly<Record<string, McpOutputSchemaNode>>;
+  readonly required: readonly string[];
+};
+
 export type McpToolDefinition = {
   readonly name: McpToolName;
   readonly description: string;
   readonly inputSchema: McpToolInputSchema;
+  readonly outputSchema: McpToolOutputSchema;
   readonly annotations: McpToolAnnotations;
 };
 
@@ -161,10 +184,12 @@ export type McpToolCall =
       readonly args: { readonly taskListId?: string };
     };
 
-export type McpToolResult = {
-  readonly text: string;
-  readonly isError: boolean;
-};
+/** Structured Content: the JSON object a successful tool call returns beside its text (D34). */
+export type McpStructuredContent = Readonly<Record<string, unknown>>;
+
+export type McpToolResult =
+  | { readonly isError: false; readonly text: string; readonly structured: McpStructuredContent }
+  | { readonly isError: true; readonly text: string };
 
 export type TaskResourceItem = {
   readonly uri: string;

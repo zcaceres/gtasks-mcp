@@ -137,7 +137,7 @@ docker run --rm -p 127.0.0.1:3000:3000 \
 
 ## MCP Tools (13)
 
-All 13 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and return typed errors as `isError: true`.
+All 13 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
 
 ### Task Lists (5)
 | Tool | Read-Only | Destructive | Description |

@@ -2,13 +2,119 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 import {
   MCP_RESOURCE_TEMPLATE_URI,
   MCP_RESOURCE_URI_PREFIX,
+  type McpOutputSchemaNode,
   type McpToolDefinition,
   type McpToolName,
+  type McpToolOutputSchema,
   type ResourceCursor,
   type TaskResourceTemplate,
 } from './nouns.ts';
 
-const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
+const STR: McpOutputSchemaNode = { type: 'string' };
+
+const TASK_LIST_SCHEMA: McpOutputSchemaNode = {
+  type: 'object',
+  description: 'A Google Task List.',
+  properties: { id: STR, title: STR, updated: STR, selfLink: STR, etag: STR },
+  required: ['id', 'title'],
+};
+
+const TASK_SCHEMA: McpOutputSchemaNode = {
+  type: 'object',
+  description: 'A Google Task. Unset fields are omitted; due is a calendar date at midnight UTC.',
+  properties: {
+    id: STR,
+    taskListId: STR,
+    title: STR,
+    notes: STR,
+    status: { type: 'string', enum: ['needsAction', 'completed'] },
+    due: STR,
+    completed: STR,
+    parent: { type: 'string', description: 'ID of the parent task when this is a subtask.' },
+    position: STR,
+    hidden: { type: 'boolean' },
+    deleted: { type: 'boolean' },
+    links: {
+      type: 'array',
+      items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
+    },
+    webViewLink: STR,
+    assignmentInfo: { type: 'object', properties: { surfaceType: STR, linkToTask: STR } },
+    updated: STR,
+    etag: STR,
+  },
+  required: ['id', 'taskListId', 'title', 'status'],
+};
+
+const NEXT_PAGE_TOKEN: McpOutputSchemaNode = {
+  type: 'string',
+  description: 'Pass as pageToken to fetch the next page; absent on the last page.',
+};
+
+const TASK_LIST_PAGE_OUTPUT: McpToolOutputSchema = {
+  type: 'object',
+  properties: { taskLists: { type: 'array', items: TASK_LIST_SCHEMA }, nextPageToken: NEXT_PAGE_TOKEN },
+  required: ['taskLists'],
+};
+const ONE_TASK_LIST_OUTPUT: McpToolOutputSchema = {
+  type: 'object',
+  properties: { taskList: TASK_LIST_SCHEMA },
+  required: ['taskList'],
+};
+const ONE_TASK_OUTPUT: McpToolOutputSchema = { type: 'object', properties: { task: TASK_SCHEMA }, required: ['task'] };
+
+/** The Structured Content each tool returns on success (D34). */
+const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
+  tasklists_list: TASK_LIST_PAGE_OUTPUT,
+  tasklists_get: ONE_TASK_LIST_OUTPUT,
+  tasklists_create: ONE_TASK_LIST_OUTPUT,
+  tasklists_update: ONE_TASK_LIST_OUTPUT,
+  tasklists_delete: {
+    type: 'object',
+    properties: { deleted: { type: 'object', properties: { taskListId: STR }, required: ['taskListId'] } },
+    required: ['deleted'],
+  },
+  tasks_list: {
+    type: 'object',
+    properties: { tasks: { type: 'array', items: TASK_SCHEMA }, nextPageToken: NEXT_PAGE_TOKEN },
+    required: ['tasks'],
+  },
+  tasks_get: ONE_TASK_OUTPUT,
+  tasks_search: {
+    type: 'object',
+    properties: {
+      query: STR,
+      tasks: { type: 'array', items: TASK_SCHEMA },
+      truncated: {
+        type: 'boolean',
+        description: 'True when the search stopped before reading every task; tasks were left unsearched.',
+      },
+      stoppedBy: {
+        type: 'string',
+        enum: ['scan-cap', 'max-results'],
+        description: 'When truncated: the per-list scan cap, or maxResults matches found with tasks left unread.',
+      },
+    },
+    required: ['query', 'tasks', 'truncated'],
+  },
+  tasks_create: ONE_TASK_OUTPUT,
+  tasks_update: ONE_TASK_OUTPUT,
+  tasks_move: ONE_TASK_OUTPUT,
+  tasks_delete: {
+    type: 'object',
+    properties: {
+      deleted: { type: 'object', properties: { taskListId: STR, taskId: STR }, required: ['taskListId', 'taskId'] },
+    },
+    required: ['deleted'],
+  },
+  tasks_clear: {
+    type: 'object',
+    properties: { cleared: { type: 'object', properties: { taskListId: STR }, required: ['taskListId'] } },
+    required: ['cleared'],
+  },
+};
+
+const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
   {
     name: 'tasklists_list',
     description: 'List Google Task Lists with bounded pagination (default maxResults=20).',
@@ -359,6 +465,11 @@ const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
 ];
+
+const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = BASE_TOOL_CATALOG.map((tool) => ({
+  ...tool,
+  outputSchema: OUTPUT_SCHEMAS[tool.name],
+}));
 
 const TASK_RESOURCE_TEMPLATE: TaskResourceTemplate = {
   uriTemplate: MCP_RESOURCE_TEMPLATE_URI,

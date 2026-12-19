@@ -1,6 +1,7 @@
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
   type McpError,
+  type McpStructuredContent,
   type McpToolResult,
   type TaskResourceContent,
   type TaskResourceItem,
@@ -72,9 +73,10 @@ export type CreateMcpServiceOptions = {
   readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
 };
 
-const okText = (lines: readonly string[]): McpToolResult => ({
+const okResult = (lines: readonly string[], structured: McpStructuredContent): McpToolResult => ({
   isError: false,
   text: lines.join('\n'),
+  structured,
 });
 
 const errText = (message: string): McpToolResult => ({
@@ -141,35 +143,40 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           if (!validated.ok) return errText(validated.error.message);
           const page = await gtasks.listTaskLists(validated.value);
           if (!page.ok) return errText(mapTaskListApiError(page.error).message);
-          return okText(formatTaskListPage(page.value));
+          return okResult(formatTaskListPage(page.value), {
+            taskLists: page.value.items,
+            ...(page.value.nextPageToken !== undefined ? { nextPageToken: page.value.nextPageToken } : {}),
+          });
         }
         case 'tasklists_get': {
           const validated = validateGetTaskListRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const found = await gtasks.getTaskList(validated.value.taskListId);
           if (!found.ok) return errText(mapTaskListApiError(found.error, validated.value.taskListId).message);
-          return okText(formatTaskListDetail(found.value));
+          return okResult(formatTaskListDetail(found.value), { taskList: found.value });
         }
         case 'tasklists_create': {
           const validated = validateCreateTaskListRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const created = await gtasks.createTaskList(validated.value);
           if (!created.ok) return errText(mapTaskListApiError(created.error).message);
-          return okText([`created ${created.value.title} (id: ${created.value.id})`]);
+          return okResult([`created ${created.value.title} (id: ${created.value.id})`], { taskList: created.value });
         }
         case 'tasklists_update': {
           const validated = validateUpdateTaskListRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const updated = await gtasks.updateTaskList(validated.value);
           if (!updated.ok) return errText(mapTaskListApiError(updated.error, validated.value.taskListId).message);
-          return okText([`updated ${updated.value.title} (id: ${updated.value.id})`]);
+          return okResult([`updated ${updated.value.title} (id: ${updated.value.id})`], { taskList: updated.value });
         }
         case 'tasklists_delete': {
           const validated = validateDeleteTaskListRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const deleted = await gtasks.deleteTaskList(validated.value.taskListId);
           if (!deleted.ok) return errText(mapTaskListApiError(deleted.error, validated.value.taskListId).message);
-          return okText([`deleted ${validated.value.taskListId}`]);
+          return okResult([`deleted ${validated.value.taskListId}`], {
+            deleted: { taskListId: validated.value.taskListId },
+          });
         }
         case 'tasks_list': {
           const validated = validateListTasksRequest(call.args);
@@ -179,7 +186,10 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
             case 'single-list': {
               const page = await gtasks.listTasks(req);
               if (!page.ok) return errText(mapTaskApiError(page.error, req.taskListId, 'task-list').message);
-              return okText(formatTaskPage(page.value));
+              return okResult(formatTaskPage(page.value), {
+                tasks: page.value.items,
+                ...(page.value.nextPageToken !== undefined ? { nextPageToken: page.value.nextPageToken } : {}),
+              });
             }
             case 'all-lists': {
               const listsRes = await listAllTaskLists();
@@ -192,7 +202,10 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
                     : `Task list ${page.error.taskListId} is gone since the previous page: start again without pageToken`,
                 );
               }
-              return okText(formatTaskPage(page.value, { includeListId: true }));
+              return okResult(formatTaskPage(page.value, { includeListId: true }), {
+                tasks: page.value.items,
+                ...(page.value.nextPageToken !== undefined ? { nextPageToken: page.value.nextPageToken } : {}),
+              });
             }
             default:
               return req satisfies never;
@@ -203,7 +216,7 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           if (!validated.ok) return errText(validated.error.message);
           const found = await gtasks.getTask(validated.value.taskListId, validated.value.taskId);
           if (!found.ok) return errText(mapTaskApiError(found.error, validated.value.taskId).message);
-          return okText(formatTaskDetail(found.value));
+          return okResult(formatTaskDetail(found.value), { task: found.value });
         }
         case 'tasks_search': {
           const validated = validateSearchTasksRequest(call.args);
@@ -218,7 +231,12 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           const found = await searchTasks(req, lists, gtasks.listTasks);
           if (!found.ok)
             return errText(mapTaskApiError(found.error.error, found.error.taskListId, 'task-list').message);
-          return okText(formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' }));
+          return okResult(formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' }), {
+            query: req.query,
+            tasks: found.value.items,
+            truncated: found.value.truncated !== undefined,
+            ...(found.value.truncated !== undefined ? { stoppedBy: found.value.truncated } : {}),
+          });
         }
         case 'tasks_create': {
           const validated = validateCreateTaskRequest(call.args);
@@ -226,30 +244,33 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           const created = await gtasks.createTask(validated.value);
           if (!created.ok)
             return errText(mapTaskApiError(created.error, validated.value.taskListId, 'task-list').message);
-          return okText([`created ${created.value.title} (id: ${created.value.id})`]);
+          return okResult([`created ${created.value.title} (id: ${created.value.id})`], { task: created.value });
         }
         case 'tasks_update': {
           const validated = validateUpdateTaskRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const updated = await gtasks.updateTask(validated.value);
           if (!updated.ok) return errText(mapTaskApiError(updated.error, validated.value.taskId).message);
-          return okText([`updated ${updated.value.title} (id: ${updated.value.id})`]);
+          return okResult([`updated ${updated.value.title} (id: ${updated.value.id})`], { task: updated.value });
         }
         case 'tasks_move': {
           const validated = validateMoveTaskRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const moved = await gtasks.moveTask(validated.value);
           if (!moved.ok) return errText(mapTaskApiError(moved.error, validated.value.taskId).message);
-          return okText([
-            `moved ${moved.value.id} list=${moved.value.taskListId} parent=${moved.value.parent ?? 'none'}`,
-          ]);
+          return okResult(
+            [`moved ${moved.value.id} list=${moved.value.taskListId} parent=${moved.value.parent ?? 'none'}`],
+            { task: moved.value },
+          );
         }
         case 'tasks_delete': {
           const validated = validateDeleteTaskRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const deleted = await gtasks.deleteTask(validated.value.taskListId, validated.value.taskId);
           if (!deleted.ok) return errText(mapTaskApiError(deleted.error, validated.value.taskId).message);
-          return okText([`deleted ${validated.value.taskId}`]);
+          return okResult([`deleted ${validated.value.taskId}`], {
+            deleted: { taskListId: validated.value.taskListId, taskId: validated.value.taskId },
+          });
         }
         case 'tasks_clear': {
           const validated = validateClearTasksRequest(call.args);
@@ -257,7 +278,9 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           const cleared = await gtasks.clearTasks(validated.value.taskListId);
           if (!cleared.ok)
             return errText(mapTaskApiError(cleared.error, validated.value.taskListId, 'task-list').message);
-          return okText([`cleared completed tasks from ${validated.value.taskListId}`]);
+          return okResult([`cleared completed tasks from ${validated.value.taskListId}`], {
+            cleared: { taskListId: validated.value.taskListId },
+          });
         }
         default:
           return call satisfies never;

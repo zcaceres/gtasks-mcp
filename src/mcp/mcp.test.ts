@@ -157,21 +157,24 @@ describe('App-level MCP service dispatch & resource pagination (MC-2..MC-5)', ()
     }
 
     const createdList = await service.callTool('tasklists_create', { title: 'Books' });
-    expect(createdList).toEqual({ isError: false, text: 'created Books (id: list_4)' });
+    expect(createdList).toMatchObject({ isError: false, text: 'created Books (id: list_4)' });
 
     const fetchedList = await service.callTool('tasklists_get', { taskListId: 'list_4' });
     expect(fetchedList.isError).toBe(false);
     expect(fetchedList.text).toContain('title: Books');
 
     const renamedList = await service.callTool('tasklists_update', { taskListId: 'list_4', title: 'Reading' });
-    expect(renamedList).toEqual({ isError: false, text: 'updated Reading (id: list_4)' });
+    expect(renamedList).toMatchObject({ isError: false, text: 'updated Reading (id: list_4)' });
 
     const createdTask = await service.callTool('tasks_create', {
       taskListId: 'list_4',
       title: 'Read DDD book',
       due: '2026-07-01',
     });
-    expect(createdTask).toEqual({ isError: false, text: 'created Read DDD book (id: task_5)' });
+    expect(createdTask).toMatchObject({ isError: false, text: 'created Read DDD book (id: task_5)' });
+    expect(createdTask).toMatchObject({
+      structured: { task: { id: 'task_5', taskListId: 'list_4', title: 'Read DDD book', status: 'needsAction' } },
+    });
 
     const searched = await service.callTool('tasks_search', { taskListId: 'list_4', query: 'ddd' });
     expect(searched.isError).toBe(false);
@@ -182,16 +185,19 @@ describe('App-level MCP service dispatch & resource pagination (MC-2..MC-5)', ()
       taskId: 'task_5',
       destinationTasklist: 'list_work',
     });
-    expect(moved).toEqual({ isError: false, text: 'moved task_5 list=list_work parent=none' });
+    expect(moved).toMatchObject({ isError: false, text: 'moved task_5 list=list_work parent=none' });
 
     const deletedTask = await service.callTool('tasks_delete', { taskListId: 'list_work', taskId: 'task_5' });
-    expect(deletedTask).toEqual({ isError: false, text: 'deleted task_5' });
+    expect(deletedTask).toMatchObject({ isError: false, text: 'deleted task_5' });
 
     const cleared = await service.callTool('tasks_clear', { taskListId: '@default' });
-    expect(cleared).toEqual({ isError: false, text: 'cleared completed tasks from @default' });
+    expect(cleared).toMatchObject({ isError: false, text: 'cleared completed tasks from @default' });
 
     const deletedList = await service.callTool('tasklists_delete', { taskListId: 'list_4' });
-    expect(deletedList).toEqual({ isError: false, text: 'deleted list_4' });
+    expect(deletedList).toMatchObject({ isError: false, text: 'deleted list_4' });
+    expect(deletedList).toMatchObject({ structured: { deleted: { taskListId: 'list_4' } } });
+    expect(moved).toMatchObject({ structured: { task: { id: 'task_5', taskListId: 'list_work' } } });
+    expect(searched).toMatchObject({ structured: { query: 'ddd', truncated: false } });
 
     const readRes = await service.readTaskResource('gtasks:///lists/list_work/tasks/task_w1');
     expect(readRes.ok).toBe(true);

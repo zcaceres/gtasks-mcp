@@ -149,3 +149,44 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
     }
   });
 });
+
+describe('Structured Content and outputSchema (D34)', () => {
+  it('advertises a portable outputSchema on every tool and returns Structured Content the SDK client validates', async () => {
+    const mock = createGTasksMock();
+    const service = createMcpService({ gtasks: mock });
+    const server = createGTasksMcpServer(service);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'structured-client', version: '1.0.0' });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const { tools } = await client.listTools();
+      for (const tool of tools) {
+        expect(tool.outputSchema?.type).toBe('object');
+        expect(walkSchemaKeys(tool.outputSchema)).toEqual([]);
+      }
+
+      // The SDK client validates structuredContent against the advertised outputSchema and throws on mismatch.
+      const lists = await client.callTool({ name: 'tasklists_list', arguments: {} });
+      expect(lists.isError).toBe(false);
+      expect(lists.structuredContent).toMatchObject({ taskLists: expect.any(Array) });
+
+      const tasks = await client.callTool({
+        name: 'tasks_list',
+        arguments: { allLists: true, includeCompleted: true },
+      });
+      expect(tasks.isError).toBe(false);
+      expect(tasks.structuredContent).toMatchObject({ tasks: expect.any(Array) });
+
+      const created = await client.callTool({ name: 'tasks_create', arguments: { title: 'Structured' } });
+      expect(created.structuredContent).toMatchObject({ task: { title: 'Structured', status: 'needsAction' } });
+
+      const failed = await client.callTool({ name: 'tasks_get', arguments: { taskId: 'nope' } });
+      expect(failed.isError).toBe(true);
+      expect(failed.structuredContent).toBeUndefined();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
