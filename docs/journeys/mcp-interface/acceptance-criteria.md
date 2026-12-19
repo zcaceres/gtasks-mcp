@@ -124,6 +124,7 @@ Scenario: Read a task list as an outline
   Then "Pay rent" is shown in place, or every task list gets its own section (D36)
   And Structured Content nests each task's subtasks under it (D34)
   And tasks_tree stays available in read-only mode (D30)
+  And a task list whose pages keep naming a next page is read for at most 20 pages, saying it stopped early (D36)
 ```
 
 ```gherkin
