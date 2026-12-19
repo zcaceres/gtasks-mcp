@@ -60,6 +60,17 @@ npx gtasks auth status
 npx gtasks auth logout
 ```
 
+### Several Google accounts
+
+Sign in more accounts under names of your choice; the first sign-in stays the `default` account:
+
+```bash
+npx gtasks auth login --account work      # saved as ~/.config/gtasks-mcp/accounts/work.json
+npx gtasks tasks list --account work      # --account works on every gtasks command
+```
+
+MCP tools act on `default` unless given `"account": "work"`; `accounts_list` shows the signed-in accounts.
+
 Headless MCP servers (`gtasks-mcp` over `stdio` or `--http`) proactively refresh expired access tokens without clobbering your `refresh_token`, and never auto-launch a browser.
 
 ## Installation
@@ -135,9 +146,9 @@ docker run --rm -p 127.0.0.1:3000:3000 \
   gtasks-mcp --http --host 0.0.0.0 --port 3000
 ```
 
-## MCP Tools (14)
+## MCP Tools (21)
 
-All 20 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
+All 21 tools conform to MCP `2025-11-25`, enforce `additionalProperties: false`, carry accurate `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, return successful results as text plus `structuredContent` matching each tool's `outputSchema`, and return typed errors as `isError: true`.
 
 Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `tasks_move` takes `destinationTasklistTitle` instead of `destinationTasklist`): an exact title match ignoring case and surrounding spaces. A title that matches no list, or several, is refused with the candidates listed.
 
@@ -150,7 +161,7 @@ Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `
 | `tasklists_update` | No | No | Rename a task list (`taskListId`, `title`) |
 | `tasklists_delete` | No | Yes | Delete a task list (`@default` is refused locally) |
 
-### Tasks (9)
+### Tasks (15)
 | Tool | Read-Only | Destructive | Description |
 |------|-----------|-------------|-------------|
 | `tasks_list` | Yes | No | List tasks (`@default` by default, or `taskListId`, or `allLists: true`; active tasks by default with `includeCompleted`, `showDeleted`, `showAssigned`, `dueMin`/`dueMax`, `completedMin`/`completedMax`, `updatedMin`, `maxResults`, `pageToken`) |
@@ -169,6 +180,11 @@ Wherever a tool takes `taskListId`, it also takes `taskListTitle` instead (and `
 | `tasks_undelete` | No | No | Restore a deleted task until Google purges it (`taskId`; find it with `tasks_list` `showDeleted: true`) |
 | `tasks_create_many` | No | No | Create up to 50 tasks in order from an outline, indented lines becoming subtasks (`outline`) |
 
+### Accounts (1)
+| Tool | Read-Only | Destructive | Description |
+|------|-----------|-------------|-------------|
+| `accounts_list` | Yes | No | The signed-in Google accounts. Every other tool takes an optional `account` (default `default`) |
+
 ## MCP Resources
 
 - **Resource URI:** `gtasks:///lists/<taskListId>/tasks/<taskId>`
@@ -185,8 +201,8 @@ Enable defense-in-depth read-only mode in any of three ways:
 3. **Read-only OAuth scope:** `gtasks auth login --read-only` requests `https://www.googleapis.com/auth/tasks.readonly` only; stored credentials with `tasks.readonly` automatically enforce read-only mode even if `GTASKS_READ_ONLY` is unset.
 
 How enforcement works:
-- When `gtasks-mcp` is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 6 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree`) plus MCP Resources (keeping `tools/list` independent of disk credentials).
-- At execution time—under `--read-only`, `GTASKS_READ_ONLY=true`, or stored `tasks.readonly`-only credentials—any of the 8 mutating operations across MCP (`stdio` / `--http`) and the `gtasks` CLI is **refused locally before any Google Tasks API request is made**.
+- When `gtasks-mcp` is started with `--read-only` or `GTASKS_READ_ONLY=true`, `tools/list` advertises only the 7 read-only tools (`tasklists_list`, `tasklists_get`, `tasks_list`, `tasks_get`, `tasks_search`, `tasks_tree`, `accounts_list`) plus MCP Resources (keeping `tools/list` independent of disk credentials).
+- At execution time—under `--read-only`, `GTASKS_READ_ONLY=true`, or stored `tasks.readonly`-only credentials—any of the 14 mutating operations across MCP (`stdio` / `--http`) and the `gtasks` CLI is **refused locally before any Google Tasks API request is made**.
 
 ## CLI Usage (`gtasks`)
 

@@ -8,6 +8,7 @@ tasks_list [ro=true dest=false idem=true open=true]
 tasks_get [ro=true dest=false idem=true open=true]
 tasks_search [ro=true dest=false idem=true open=true]
 tasks_tree [ro=true dest=false idem=true open=true]
+accounts_list [ro=true dest=false idem=true open=true]
 
 # CLI --read-only flag enforces read-only locally on lists & tasks commands (RO-3, RO-4, D30, I1)
 > run-cli tasks list --read-only

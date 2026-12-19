@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'bun:test';
 import { redactSecrets } from '../shared/redact.ts';
-import { type EnvSnapshot, type OAuthCredentials, TASKS_READONLY_SCOPE } from './nouns.ts';
+import {
+  AccountName,
+  DEFAULT_ACCOUNT,
+  type EnvSnapshot,
+  type OAuthCredentials,
+  TASKS_READONLY_SCOPE,
+} from './nouns.ts';
 import { accessMode, authStatus, isReadOnlyScope } from './queries.ts';
 import {
+  accountNamesFromFiles,
   buildAuthorizationRequest,
   finalizeAuthenticatedCredentials,
   mapRefreshError,
   mergeRefreshedCredentials,
+  parseAccountName,
   parseCredentialsFile,
   parseReadOnlyEnv,
   planClientConfigLookup,
@@ -445,5 +453,35 @@ describe('Read-only Access Mode & tasks.readonly OAuth scope (RO-1, RO-2, D30)',
       expect(req.value.scope).toBe(TASKS_READONLY_SCOPE);
       expect(new URL(req.value.authUrl).searchParams.get('scope')).toBe(TASKS_READONLY_SCOPE);
     }
+  });
+});
+
+describe('Accounts (D43)', () => {
+  it('parses account names: lowercase, 1-32 of letters, digits, "-" and "_"', () => {
+    expect(parseAccountName(' Work ')).toEqual({ ok: true, value: AccountName('work') });
+    expect(parseAccountName('home_2')).toEqual({ ok: true, value: AccountName('home_2') });
+    for (const bad of ['', '-x', 'a b', '../evil', 'x'.repeat(33)]) {
+      expect(parseAccountName(bad).ok).toBe(false);
+    }
+  });
+
+  it('keeps default credentials where they were and puts named accounts under accounts/', () => {
+    expect(resolveCredentialsPath(baseEnv(), DEFAULT_ACCOUNT)).toEqual({
+      ok: true,
+      value: '/home/user/.config/gtasks-mcp/credentials.json',
+    });
+    expect(
+      resolveCredentialsPath(baseEnv({ GTASKS_CREDENTIALS_PATH: '/custom/creds.json' }), AccountName('work')),
+    ).toEqual({
+      ok: true,
+      value: '/home/user/.config/gtasks-mcp/accounts/work.json',
+    });
+  });
+
+  it('lists named accounts from their credentials files, sorted, ignoring anything else', () => {
+    expect(accountNamesFromFiles(['work.json', 'home.json', 'notes.txt', 'default.json', 'Bad Name.json'])).toEqual([
+      AccountName('home'),
+      AccountName('work'),
+    ]);
   });
 });

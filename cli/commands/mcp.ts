@@ -1,4 +1,4 @@
-import { createMcpService } from '../../src/app/mcp-service.ts';
+import { createMcpService, type McpAccounts } from '../../src/app/mcp-service.ts';
 import { createAuthRuntime } from '../../src/integrations/oauth/runtime.ts';
 import { mcpToolCatalog } from '../../src/mcp/queries.ts';
 import { err, ok } from '../../src/shared/types.ts';
@@ -49,13 +49,27 @@ export const mcpCallToolCommand: Command = {
       },
       now: world.clock.now,
     });
+    const getAccessMode = async () => {
+      const mode = await auth.getAccessMode(flagReadOnly);
+      return mode.ok ? ok(mode.value) : err(mode.error.message);
+    };
+    const accounts: McpAccounts = {
+      list: async () => ok(['default', ...[...world.gtasksAccounts.keys()].sort()]),
+      serviceFor: async (name) => {
+        const other = world.gtasksAccounts.get(name);
+        if (other === undefined) {
+          return err(
+            `Account "${name}" not found. Available: ${['default', ...world.gtasksAccounts.keys()].join(', ')}. Run \`gtasks auth login --account ${name}\` to add it.`,
+          );
+        }
+        return ok(createMcpService({ gtasks: other, ...(flagReadOnly ? { readOnly: true } : {}), getAccessMode }));
+      },
+    };
     const service = createMcpService({
       gtasks: world.gtasks,
       ...(flagReadOnly ? { readOnly: true } : {}),
-      getAccessMode: async () => {
-        const mode = await auth.getAccessMode(flagReadOnly);
-        return mode.ok ? ok(mode.value) : err(mode.error.message);
-      },
+      getAccessMode,
+      accounts,
     });
     const result = await service.callTool(toolName, parsedArgs);
     return ok([result.isError ? '[isError]' : '[ok]', ...result.text.split('\n')]);

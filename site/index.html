@@ -23,7 +23,7 @@
     <meta name="twitter:title" content="Google Tasks MCP" />
     <meta
       name="twitter:description"
-      content="Google Tasks MCP server (stdio and Streamable HTTP) and local CLI with 20 tools and read-only mode."
+      content="Google Tasks MCP server (stdio and Streamable HTTP) and local CLI with 21 tools and read-only mode."
     />
     <meta name="twitter:image" content="https://gtasks.zach.dev/assets/logo.jpg" />
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
@@ -317,7 +317,7 @@ docker run --rm -i \
         <section id="tools" class="doc-section" data-section>
           <h2 class="section-title">MCP Tools &amp; Resources</h2>
           <p class="section-prose">
-            20 tools covering the Google Tasks v1 API, built for MCP <code>2025-11-25</code> with flat JSON Schemas
+            21 tools covering the Google Tasks v1 API, built for MCP <code>2025-11-25</code> with flat JSON Schemas
             and read-only/destructive annotations for Claude, Gemini, OpenAI, and Cursor.
           </p>
 
@@ -550,7 +550,7 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             Restrict agents or scripts to read-only access by passing <code>--read-only</code>, setting
             <code>GTASKS_READ_ONLY=true</code>, or signing in with <code>gtasks auth login --read-only</code> (which
             requests only the <code>tasks.readonly</code> OAuth scope). When started read-only, the MCP server hides all
-            8 mutating tools from <code>tools/list</code> and refuses write calls locally before touching Google's API.
+            14 mutating tools from <code>tools/list</code> and refuses write calls locally before touching Google's API.
           </p>
 
           <div class="terminal-block">

@@ -1,3 +1,5 @@
+import type { Nominal } from '../shared/types.ts';
+
 export const TASKS_RW_SCOPE = 'https://www.googleapis.com/auth/tasks' as const;
 export const TASKS_READONLY_SCOPE = 'https://www.googleapis.com/auth/tasks.readonly' as const;
 
@@ -32,6 +34,14 @@ export type ClientConfigLookup =
       readonly path: string;
     };
 
+/**
+ * Account: a name for one set of OAuth Credentials, so one installation can reach several Google accounts (D43).
+ * `default` is the credentials file every earlier version used.
+ */
+export type AccountName = Nominal<string, 'AccountName'>;
+export const AccountName = (name: string): AccountName => name as AccountName;
+export const DEFAULT_ACCOUNT: AccountName = AccountName('default');
+
 export type OAuthCredentials = {
   readonly accessToken?: string;
   readonly refreshToken?: string;
@@ -46,6 +56,8 @@ export type AuthStatus = {
   readonly configPath?: string;
   readonly configError?: string;
   readonly authenticated: boolean;
+  /** Set when a named Account is in use, never for `default` (D43). */
+  readonly account?: AccountName;
   readonly credentialsPath: string;
   readonly credentialsError?: string;
   readonly accessMode: AccessMode;

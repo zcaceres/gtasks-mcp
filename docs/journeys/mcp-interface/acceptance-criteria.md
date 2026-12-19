@@ -13,7 +13,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 
 ## Steps
 
-1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 20 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
+1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 21 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
 2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output plus Structured Content (`D34`) and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
 3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, Structured Content (`D34`), `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
 4. **List Task Resources with Composite Cursor.** Enumerate active **Task Resources** across all lists using an opaque composite cursor, omitting `nextCursor` on the last page and rejecting malformed cursors (`D9`, `D25`).
@@ -22,12 +22,13 @@ invariants it cites. Scenarios that share an id make up one criterion.
 7. **Name Task Lists by Title.** Pass `taskListTitle` (or `destinationTasklistTitle` on `tasks_move`) in place of an id, with unknown, ambiguous and doubled-up arguments refused (`D35`, `I1`).
 8. **Outline a Task List.** Call `tasks_tree` for one list or every list and get each top-level task with its subtasks under it, as text and Structured Content (`D34`, `D36`).
 9. **Restructure Subtasks.** Indent and outdent a task, move a task with its subtasks to another list, complete a task with its subtasks, and create several tasks with subtasks from an outline (`D37`, `D38`, `D39`, `D40`), and restore a deleted task (`D42`).
+10. **Use Several Accounts.** List the signed-in accounts and act on a named one with `account`, `default` otherwise (`D43`).
 
 ## 1. Initialize & Discover Tools and Resource Template
 
 ```gherkin
 @MC-1 @D1 @D8 @D9 @D12 @D23 @I3
-Scenario: Initialize over stdio without credentials, list 20 tools, and list Task Resource Template
+Scenario: Initialize over stdio without credentials, list 21 tools, and list Task Resource Template
   Given no OAuth Credentials are stored on disk
   When an Agent starts gtasks-mcp over stdio and sends initialize, tools/list, and resources/templates/list
   Then stdout emits only valid JSON-RPC frames and no interactive browser OAuth flow is launched (I3)
@@ -162,4 +163,16 @@ Scenario: Restore a deleted task
   When the Agent calls tasks_undelete for it
   Then it is listed again without showDeleted (D42)
   And restoring a task Google no longer has is refused as not found (D42)
+```
+
+```gherkin
+@MC-10 @D30 @D43 @I1
+Scenario: Act on another signed-in account
+  Given only the default account is signed in
+  When the Agent calls accounts_list
+  Then it lists "default" (D43)
+  And a tool call with account "work" is refused, naming the login command (D43)
+  When "work" signs in and the Agent calls tasks_create with account "work"
+  Then the task is created in work's "My Tasks", not default's (D43)
+  And a malformed account name is refused, and read-only mode refuses mutations for every account (D30, D43, I1)
 ```

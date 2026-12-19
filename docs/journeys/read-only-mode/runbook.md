@@ -24,4 +24,4 @@ bun run harness run scenarios/read-only-mode
 1. Run `node dist/cli.js auth login --read-only` and verify Google's consent screen requests only read-only Tasks permission. [RO-2]
 2. Run `node dist/cli.js auth status` and verify `accessMode: read-only`. [RO-2]
 3. Run `node dist/cli.js tasks list` (succeeds) and `node dist/cli.js tasks create "Blocked"` (refused locally with exit `1`). [RO-3, RO-4]
-4. Start `node dist/index.js --read-only` and verify `tools/list` exposes only the 6 read-only tools. [RO-3]
+4. Start `node dist/index.js --read-only` and verify `tools/list` exposes only the 7 read-only tools. [RO-3]

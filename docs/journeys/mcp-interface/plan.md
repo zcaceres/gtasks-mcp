@@ -14,7 +14,7 @@ The designs, flows, tickets and documents behind this journey, from its design s
 ## Shape
 
 An **Agent** connects to `gtasks-mcp` over `stdio` (`2025-11-25`). Pure protocol primitives in `src/mcp/` define the
-20 tool catalog entries (flat `additionalProperties: false` schemas + MCP `2025-11-25` annotations; `D8`, `D12`, `D24`),
+21 tool catalog entries (flat `additionalProperties: false` schemas + MCP `2025-11-25` annotations; `D8`, `D12`, `D24`),
 strict argument parsing, **Task Resource** URI parsing/formatting (`gtasks:///lists/<taskListId>/tasks/<taskId>`; `D9`),
 and composite cursor encode/decode (`D25`). An app-level dispatcher (`src/app/mcp-service.ts`) links `src/mcp/`,
 `src/tasklists/`, and `src/tasks/` over port interfaces — shared by the harness (`cli/commands/mcp.ts`), the reusable
@@ -49,6 +49,8 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
 
 4. **04 — Subtask tools.** `tasks_indent`, `tasks_outdent`, `tasks_move_tree`, `tasks_complete_tree`, `tasks_create_many` and `tasks_undelete`: pure plans in `src/tasks/verbs.ts` (`planIndent`, `planOutdent`, `planMoveTree`, `planCompleteTree`, `parseTaskOutline`), wired in `src/app/mcp-service.ts`. Also `tasks_undelete` (`validateUndeleteTaskRequest`) and Task deadlines. Covers MC-3 and MC-9 (`D37`–`D42`).
    (`scenarios/mcp-interface/04-subtask-tools.txt`)
+5. **05 — Several accounts.** `accounts_list`, the `account` argument on every tool (`src/app/mcp-service.ts`), Account names and paths in `src/auth/`, `--account` on the CLI. Covers MC-10 (`D43`).
+   (`scenarios/mcp-interface/05-accounts.txt`)
 
 ### Next
 

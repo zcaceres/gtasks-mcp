@@ -1,3 +1,5 @@
+import { DEFAULT_ACCOUNT } from '../auth/nouns.ts';
+import { parseAccountName } from '../auth/verbs.ts';
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
   MCP_TOOL_NAMES,
@@ -91,6 +93,25 @@ export type CreateMcpServiceOptions = {
   readonly defaultResourcePageSize?: number;
   readonly readOnly?: boolean;
   readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
+  /** The other signed-in Accounts; without it only `default` exists (D43). */
+  readonly accounts?: McpAccounts;
+};
+
+/** How the service reaches other Accounts (D43): which exist, and a service acting as one of them. */
+export type McpAccounts = {
+  readonly list: () => Promise<Result<readonly string[], string>>;
+  readonly serviceFor: (account: string) => Promise<Result<McpService, string>>;
+};
+
+/** Splits the `account` argument (D43) off a tool call's arguments, leaving the tool's own. */
+const splitAccountArg = (rawArgs: unknown): Result<{ readonly account?: string; readonly rest: unknown }, string> => {
+  if (typeof rawArgs !== 'object' || rawArgs === null || !Object.hasOwn(rawArgs, 'account')) {
+    return ok({ rest: rawArgs });
+  }
+  const entries = Object.entries(rawArgs);
+  const account = entries.find(([key]) => key === 'account')?.[1];
+  if (typeof account !== 'string') return err('account must be a string');
+  return ok({ account, rest: Object.fromEntries(entries.filter(([key]) => key !== 'account')) });
 };
 
 const okResult = (lines: readonly string[], structured: McpStructuredContent): McpToolResult => ({
@@ -206,7 +227,23 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
   };
 
   return {
-    callTool: async (name: string, rawArgs: unknown): Promise<McpToolResult> => {
+    callTool: async (name: string, rawArgsWithAccount: unknown): Promise<McpToolResult> => {
+      // Another Account's call goes to a service acting as it, which applies every rule below itself (D43).
+      const split = splitAccountArg(rawArgsWithAccount);
+      if (!split.ok) return errText(split.error);
+      if (split.value.account !== undefined && name !== 'accounts_list') {
+        const account = parseAccountName(split.value.account);
+        if (!account.ok) return errText(account.error.message);
+        if (account.value !== DEFAULT_ACCOUNT) {
+          if (options.accounts === undefined) {
+            return errText(`Account "${account.value}" not found. Available: ${DEFAULT_ACCOUNT}`);
+          }
+          const other = await options.accounts.serviceFor(account.value);
+          if (!other.ok) return errText(other.error);
+          return other.value.callTool(name, split.value.rest);
+        }
+      }
+      const rawArgs = name === 'accounts_list' ? rawArgsWithAccount : split.value.rest;
       const tool = MCP_TOOL_NAMES.find((candidate) => candidate === name);
       // Refuse mutations before any Google Tasks API call, title lookups included (I1).
       const refused = tool !== undefined ? await refuseIfReadOnly(tool) : undefined;
@@ -524,6 +561,24 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           return okResult([`completed ${done.length} task(s): ${done.map(describeTask).join(', ')}`], {
             tasks: done,
           });
+        }
+        case 'accounts_list': {
+          const listed = options.accounts !== undefined ? await options.accounts.list() : ok([DEFAULT_ACCOUNT]);
+          if (!listed.ok) return errText(listed.error);
+          const accounts = listed.value.map((accountName) => ({
+            name: accountName,
+            isDefault: accountName === DEFAULT_ACCOUNT,
+          }));
+          if (accounts.length === 0) {
+            return okResult(['No accounts are signed in. Run `gtasks auth login` first.'], { accounts });
+          }
+          return okResult(
+            [
+              `Found ${accounts.length} account${accounts.length === 1 ? '' : 's'}:`,
+              ...accounts.map((a) => `- ${a.name}${a.isDefault ? ' (used when no account is given)' : ''}`),
+            ],
+            { accounts },
+          );
         }
         case 'tasks_undelete': {
           const validated = validateUndeleteTaskRequest(call.args);

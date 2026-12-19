@@ -160,6 +160,21 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
     required: ['task', 'subtasks'],
   },
   tasks_undelete: ONE_TASK_OUTPUT,
+  accounts_list: {
+    type: 'object',
+    properties: {
+      accounts: {
+        type: 'array',
+        description: 'Accounts with stored sign-ins; "default" is used when a tool gets no account.',
+        items: {
+          type: 'object',
+          properties: { name: STR, isDefault: { type: 'boolean' } },
+          required: ['name', 'isDefault'],
+        },
+      },
+    },
+    required: ['accounts'],
+  },
   tasks_complete_tree: {
     type: 'object',
     properties: {
@@ -663,6 +678,13 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
+  {
+    name: 'accounts_list',
+    description:
+      'List the Google accounts this server can use. Pass one as "account" to any other tool; without it, tools use "default".',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
 ];
 
 const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
@@ -690,6 +712,7 @@ const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasks_complete_tree: [LIST_TITLE],
   tasks_create_many: [LIST_TITLE],
   tasks_undelete: [LIST_TITLE],
+  accounts_list: [],
 };
 
 const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], string>> = {
@@ -702,6 +725,9 @@ const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], stri
 /** Returns the title arguments a tool accepts in place of a task list id (D35). */
 export const taskListTitleArgs = (tool: McpToolName): readonly TaskListTitleArg[] => TITLE_ARGS[tool];
 
+const ACCOUNT_ARG_DESCRIPTION =
+  'Optional account name from accounts_list (default: "default"), to act on another signed-in Google account.';
+
 const withTitleArgs = (tool: Omit<McpToolDefinition, 'outputSchema'>): McpToolDefinition['inputSchema'] => {
   const extra = Object.fromEntries(
     TITLE_ARGS[tool.name].map((arg) => [
@@ -712,9 +738,12 @@ const withTitleArgs = (tool: Omit<McpToolDefinition, 'outputSchema'>): McpToolDe
   // A title stands in for the id, so the id is no longer required when the tool takes a title.
   const titled = new Set(TITLE_ARGS[tool.name].map((arg) => arg.idArg));
   const required = (tool.inputSchema.required ?? []).filter((key) => key !== 'taskListId' || !titled.has(key));
+  // Every tool but accounts_list can act as another signed-in Account (D43).
+  const account =
+    tool.name === 'accounts_list' ? {} : { account: { type: 'string' as const, description: ACCOUNT_ARG_DESCRIPTION } };
   return {
     type: 'object',
-    properties: { ...tool.inputSchema.properties, ...extra },
+    properties: { ...tool.inputSchema.properties, ...extra, ...account },
     ...(required.length > 0 ? { required } : {}),
     additionalProperties: false,
   };
@@ -741,7 +770,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 20 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (7 read-only tools when readOnly=true, all 21 otherwise) (D8, D12, D24, D30, D32). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 

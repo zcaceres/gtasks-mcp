@@ -41,7 +41,7 @@ formatting/parsing, and composite cursor encode/decode), wire the app-level `src
 
 | Function | Definition |
 |---|---|
-| `mcpToolCatalog(options?)` | Returns the derived **MCP Tool Catalog** — 6 read-only `McpToolDefinition` objects when `options.readOnly === true`, all 13 otherwise — with flat `additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations (`D8`, `D12`, `D24`, `D30`, `D32`) |
+| `mcpToolCatalog(options?)` | Returns the derived **MCP Tool Catalog** — 7 read-only `McpToolDefinition` objects when `options.readOnly === true`, all 21 otherwise — with flat `additionalProperties: false` JSON Schemas and MCP `2025-11-25` annotations (`D8`, `D12`, `D24`, `D30`, `D32`) |
 | `isMutatingMcpTool(name)` | Returns `true` iff the MCP tool mutates Google Tasks state (`D30`, `I1`) |
 | `taskResourceTemplate()` | Returns the MCP Resource Template for `gtasks:///lists/{taskListId}/tasks/{taskId}` (`D9`) |
 | `formatTaskResourceUri(taskListId, taskId)` | Formats `gtasks:///lists/<encodedTaskListId>/tasks/<encodedTaskId>` (`D9`) |

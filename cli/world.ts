@@ -16,6 +16,8 @@ export type World = {
   readonly fs: FsMock;
   readonly oauth: OAuthMock;
   readonly gtasks: GTasksMock;
+  /** Other signed-in Accounts' Google Tasks, each its own mock (D43); `gtasks` is `default`'s. */
+  readonly gtasksAccounts: Map<string, GTasksMock>;
 };
 
 export const createWorld = (): World => {
@@ -26,5 +28,6 @@ export const createWorld = (): World => {
     fs: createFsMock(),
     oauth: createOAuthMock(clock.now),
     gtasks: createGTasksMock(clock.now),
+    gtasksAccounts: new Map(),
   };
 };

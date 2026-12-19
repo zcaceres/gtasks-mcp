@@ -1,0 +1,44 @@
+# MCP Interface Slice 05: Several Google accounts (D43)
+
+# With only the default sign-in, accounts_list shows "default", and an unknown account is refused (D43)
+> mcp-call-tool accounts_list
+[ok]
+Found 1 account:
+- default (used when no account is given)
+> mcp-call-tool tasklists_list {"account":"work"}
+[isError]
+Account "work" not found. Available: default. Run `gtasks auth login --account work` to add it.
+
+# A second account signs in; tools act on it when given "account", and on "default" otherwise (D43)
+> gtasks add-account work
+account work signed in with an empty "My Tasks" (id: list_4)
+> mcp-call-tool accounts_list
+[ok]
+Found 2 accounts:
+- default (used when no account is given)
+- work
+> mcp-call-tool tasks_create {"account":"work","taskListTitle":"My Tasks","title":"Send invoice"}
+[ok]
+created Send invoice (id: task_5)
+> mcp-call-tool tasks_tree {"account":"work","taskListTitle":"My Tasks"}
+[ok]
+My Tasks (id: list_4)
+- [ ] Send invoice (id: task_5)
+> mcp-call-tool tasks_tree {"taskListTitle":"My Tasks"}
+[ok]
+My Tasks (id: list_default)
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+  - [ ] Check pantry (id: task_3, parent: task_1)
+> mcp-call-tool tasks_tree {"account":"default","taskListTitle":"My Tasks"}
+[ok]
+My Tasks (id: list_default)
+- [ ] Buy milk (id: task_1, due: 2026-01-10)
+  - [ ] Check pantry (id: task_3, parent: task_1)
+
+# An account name is checked before anything else; read-only mode applies to every account (D30, D43, I1)
+> mcp-call-tool tasks_list {"account":"Not A Name"}
+[isError]
+Invalid account name "Not A Name": use 1-32 lowercase letters, digits, "-" or "_"
+> mcp-call-tool --read-only tasks_create {"account":"work","title":"Blocked"}
+[isError]
+Read-only mode is active: mutating operation "tasks_create" is refused.

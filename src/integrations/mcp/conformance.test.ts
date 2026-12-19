@@ -41,7 +41,7 @@ const walkSchemaKeys = (node: unknown, path = '$'): string[] => {
 };
 
 describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, I6)', () => {
-  it('passes Claude, Gemini, and OpenAI JSON Schema and annotation requirements for all 20 tools', async () => {
+  it('passes Claude, Gemini, and OpenAI JSON Schema and annotation requirements for all 21 tools', async () => {
     const mock = createGTasksMock();
     const service = createMcpService({ gtasks: mock });
     const server = createGTasksMcpServer(service);
@@ -52,7 +52,7 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
 
     try {
       const { tools } = await client.listTools();
-      expect(tools.length).toBe(20);
+      expect(tools.length).toBe(21);
 
       const names = new Set<string>();
       const readOnlyNames = new Set([
@@ -62,6 +62,7 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
         'tasks_get',
         'tasks_search',
         'tasks_tree',
+        'accounts_list',
       ]);
       const destructiveNames = new Set(['tasklists_delete', 'tasks_delete', 'tasks_clear']);
       const nonIdempotentNames = new Set(['tasklists_create', 'tasks_create', 'tasks_create_many']);

@@ -2,10 +2,12 @@ import { z } from 'zod';
 import { redactSecrets } from '../shared/redact.ts';
 import { err, ok, type Result } from '../shared/types.ts';
 import {
+  AccountName,
   type AuthError,
   type AuthorizationRequest,
   type ClientConfigLookup,
   type CredentialAction,
+  DEFAULT_ACCOUNT,
   type EnvSnapshot,
   type LoopbackCallbackResult,
   type OAuthClientConfig,
@@ -17,6 +19,9 @@ import {
 const CONFIG_DIR_NAME = 'gtasks-mcp';
 const DEFAULT_KEYS_FILENAME = 'gcp-oauth.keys.json';
 const DEFAULT_CREDENTIALS_FILENAME = 'credentials.json';
+const ACCOUNTS_DIR_NAME = 'accounts';
+const ACCOUNT_FILE_SUFFIX = '.json';
+const ACCOUNT_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,31}$/;
 
 const nonEmptyTrimmed = z.string().trim().min(1);
 
@@ -175,8 +180,42 @@ export const resolveClientConfig = (
   }
 };
 
-/** Resolves the OAuth Credentials file path from GTASKS_CREDENTIALS_PATH or the OS config directory (D6, D14). */
-export const resolveCredentialsPath = (env: EnvSnapshot): Result<string, AuthError> => {
+/** Parses an Account name: 1-32 lowercase letters, digits, `-` or `_`, starting with a letter or digit (D43). */
+export const parseAccountName = (raw: string): Result<AccountName, AuthError> => {
+  const name = raw.trim().toLowerCase();
+  if (!ACCOUNT_NAME_RE.test(name)) {
+    return err({
+      code: 'invalid_config',
+      message: `Invalid account name "${raw}": use 1-32 lowercase letters, digits, "-" or "_"`,
+    });
+  }
+  return ok(AccountName(name));
+};
+
+/** The directory holding each named Account's OAuth Credentials (D43). */
+export const accountsDir = (env: EnvSnapshot): string =>
+  joinPath(env.platform, defaultConfigDir(env), ACCOUNTS_DIR_NAME);
+
+/** The Accounts whose credentials files are among `files` (names in `accountsDir`), sorted, never `default` (D43). */
+export const accountNamesFromFiles = (files: readonly string[]): readonly AccountName[] =>
+  files
+    .filter((file) => file.endsWith(ACCOUNT_FILE_SUFFIX))
+    .map((file) => file.slice(0, -ACCOUNT_FILE_SUFFIX.length))
+    .filter((name) => ACCOUNT_NAME_RE.test(name) && name !== DEFAULT_ACCOUNT)
+    .sort()
+    .map(AccountName);
+
+/**
+ * Resolves the OAuth Credentials file path (D6, D14). The `default` Account uses GTASKS_CREDENTIALS_PATH or
+ * `<configDir>/credentials.json`; a named one uses `<configDir>/accounts/<name>.json` (D43).
+ */
+export const resolveCredentialsPath = (
+  env: EnvSnapshot,
+  account: AccountName = DEFAULT_ACCOUNT,
+): Result<string, AuthError> => {
+  if (account !== DEFAULT_ACCOUNT) {
+    return ok(joinPath(env.platform, accountsDir(env), `${account}${ACCOUNT_FILE_SUFFIX}`));
+  }
   const hasCredsPath =
     Object.hasOwn(env.vars, 'GTASKS_CREDENTIALS_PATH') && env.vars.GTASKS_CREDENTIALS_PATH !== undefined;
   if (hasCredsPath) {

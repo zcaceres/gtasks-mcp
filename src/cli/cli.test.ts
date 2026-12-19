@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { runCliCommand } from '../app/cli-runner.ts';
+import { runCliCommand, splitAccountFlag } from '../app/cli-runner.ts';
+import { AccountName } from '../auth/nouns.ts';
+import { resolveCredentialsPath } from '../auth/verbs.ts';
 import { createEnvMock } from '../integrations/env/mock.ts';
 import { createFsMock } from '../integrations/fs/mock.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
@@ -225,5 +227,54 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
     const jsonOut = await runCliCommand(['tasks', 'search', 'needle', '--json'], { auth, gtasks: pagedGTasks });
     expect(jsonOut.exitCode).toBe(0);
     expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true, stoppedBy: 'scan-cap' });
+  });
+});
+
+describe('Accounts on the CLI and in the auth runtime (D43)', () => {
+  it('takes --account out of the arguments wherever it is', () => {
+    expect(splitAccountFlag(['tasks', 'list', '--account', 'work', '--json'])).toEqual({
+      ok: true,
+      value: { account: AccountName('work'), argv: ['tasks', 'list', '--json'] },
+    });
+    expect(splitAccountFlag(['--account=home', 'lists', 'list'])).toEqual({
+      ok: true,
+      value: { account: AccountName('home'), argv: ['lists', 'list'] },
+    });
+    expect(splitAccountFlag(['lists', 'list'])).toEqual({ ok: true, value: { argv: ['lists', 'list'] } });
+    expect(splitAccountFlag(['--account'])).toEqual({ ok: false, error: '--account needs a name' });
+    expect(splitAccountFlag(['--account', 'a', '--account', 'b']).ok).toBe(false);
+    expect(splitAccountFlag(['--account', 'Bad Name']).ok).toBe(false);
+  });
+
+  it('lists signed-in accounts and points login hints at the named account', async () => {
+    const env = createEnvMock();
+    env.set('GTASKS_CLIENT_ID', 'client-id');
+    env.set('GTASKS_CLIENT_SECRET', 'client-secret');
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const ports = {
+      exchangeCode: oauth.exchangeCode,
+      refreshToken: oauth.refreshToken,
+      revokeToken: oauth.revokeToken,
+    };
+    const runtime = (account?: AccountName) =>
+      createAuthRuntime({ readEnv: env.read, fs, oauth: ports, now, ...(account !== undefined ? { account } : {}) });
+
+    expect(await runtime().listAccounts()).toEqual({ ok: true, value: [] });
+    const defaultPath = resolveCredentialsPath(env.read());
+    const workPath = resolveCredentialsPath(env.read(), AccountName('work'));
+    if (!defaultPath.ok || !workPath.ok) throw new Error('paths must resolve');
+    await fs.writeFile(defaultPath.value, '{"refresh_token":"r"}', 0o600);
+    await fs.writeFile(workPath.value, '{"refresh_token":"r"}', 0o600);
+    expect(await runtime().listAccounts()).toEqual({ ok: true, value: [AccountName('default'), AccountName('work')] });
+
+    const home = runtime(AccountName('home'));
+    const session = await home.loadActiveSession();
+    expect(session.ok).toBe(false);
+    if (!session.ok) expect(session.error.message).toContain('`gtasks auth login --account home`');
+    const status = await home.getStatus();
+    expect(status.ok && status.value.account).toBe(AccountName('home'));
+    expect(status.ok && status.value.credentialsPath.endsWith('accounts/home.json')).toBe(true);
   });
 });

@@ -134,7 +134,7 @@ describe('startStreamableHttpServer end-to-end (SH-1..SH-4, D12, D23, D26, I5, I
 
     try {
       const tools = await client.listTools();
-      expect(tools.tools.length).toBe(20);
+      expect(tools.tools.length).toBe(21);
 
       const templates = await client.listResourceTemplates();
       expect(templates.resourceTemplates[0]?.uriTemplate).toBe('gtasks:///lists/{taskListId}/tasks/{taskId}');
