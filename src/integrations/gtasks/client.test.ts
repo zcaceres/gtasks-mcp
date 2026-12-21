@@ -218,6 +218,7 @@ describe('createGTasksRestClient — tasks (TK-1..TK-8, D7, D8, D10, D11, D19, D
             title: parsed.title,
             notes: parsed.notes,
             due: parsed.due,
+            deadline: parsed.deadline,
             parent: 't_1',
             status: 'needsAction',
             webViewLink: 'https://tasks.google.com/task/t_new',
@@ -311,22 +312,27 @@ describe('createGTasksRestClient — tasks (TK-1..TK-8, D7, D8, D10, D11, D19, D
       title: 'Subtask',
       notes: 'Details',
       due: '2026-03-20T00:00:00.000Z',
+      deadline: '2026-03-27',
       parent: TaskId('t_1'),
       previous: TaskId('t_0'),
     });
     expect(created.ok).toBe(true);
     if (created.ok) expect(created.value.id).toBe(TaskId('t_new'));
+    // D41: a Deadline goes out as Google's { date: { year, month, day } } and comes back as a calendar date
+    expect(JSON.parse(calls[2]?.body ?? '{}').deadline).toEqual({ date: { year: 2026, month: 3, day: 27 } });
+    if (created.ok) expect(created.value.deadline).toBe('2026-03-27');
 
     const updated = await client.updateTask({
       taskListId: TaskListId('@default'),
       taskId: TaskId('t_new'),
-      patch: { title: 'Updated title', notes: null, due: null, status: 'needsAction', completed: null },
+      patch: { title: 'Updated title', notes: null, due: null, deadline: null, status: 'needsAction', completed: null },
     });
     expect(updated.ok).toBe(true);
     expect(JSON.parse(calls[3]?.body ?? '{}')).toEqual({
       title: 'Updated title',
       notes: null,
       due: null,
+      deadline: null,
       status: 'needsAction',
       completed: null,
     });

@@ -46,6 +46,7 @@ type MutableTask = {
   notes?: string;
   status: TaskStatus;
   due?: string;
+  deadline?: string;
   completed?: string;
   parent?: TaskId;
   position: string;
@@ -71,6 +72,8 @@ export type GTasksMock = {
   readonly clearTasks: ClearTasksPort;
   readonly failNext: (error: GTasksApiError) => void;
   readonly clearLists: () => void;
+  /** From now on every tasks.list page is empty yet names a next page, as a misbehaving server might (D20, D39). */
+  readonly endlessEmptyPages: () => void;
 };
 
 const defaultListFixtures = (): MutableTaskList[] => [
@@ -160,6 +163,7 @@ const toTask = (entry: MutableTask): Task => ({
   updated: entry.updated,
   ...(entry.notes !== undefined ? { notes: entry.notes } : {}),
   ...(entry.due !== undefined ? { due: entry.due } : {}),
+  ...(entry.deadline !== undefined ? { deadline: entry.deadline } : {}),
   ...(entry.completed !== undefined ? { completed: entry.completed } : {}),
   ...(entry.parent !== undefined ? { parent: entry.parent } : {}),
   ...(entry.hidden !== undefined ? { hidden: entry.hidden } : {}),
@@ -174,6 +178,7 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
   let nextListSeq = 4;
   let nextTaskSeq = 5;
   let nextError: GTasksApiError | undefined;
+  let emptyPagesForever = false;
 
   const consumeError = (): GTasksApiError | undefined => {
     const failure = nextError;
@@ -277,6 +282,7 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       const offsetRes = parseOffset(query.pageToken);
       if (!offsetRes.ok) return offsetRes;
       const offset = offsetRes.value;
+      if (emptyPagesForever) return ok({ items: [], nextPageToken: `page_${offset + query.maxResults}` });
 
       const filtered = tasks.filter((t) => {
         if (t.taskListId !== list.id) return false;
@@ -344,6 +350,7 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
         updated: now().toISOString(),
         ...(request.notes !== undefined ? { notes: request.notes } : {}),
         ...(request.due !== undefined ? { due: request.due } : {}),
+        ...(request.deadline !== undefined ? { deadline: request.deadline } : {}),
         ...(request.parent !== undefined ? { parent: request.parent } : {}),
       };
       if (request.previous !== undefined) {
@@ -366,10 +373,12 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       if (!list) {
         return err({ kind: 'http', status: 404, message: `Task list not found: ${request.taskListId}` });
       }
-      const found = tasks.find((t) => t.taskListId === list.id && t.id === request.taskId && !t.deleted);
+      const restoring = request.patch.deleted === false;
+      const found = tasks.find((t) => t.taskListId === list.id && t.id === request.taskId && (restoring || !t.deleted));
       if (!found) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${request.taskId}` });
       }
+      if (restoring) delete found.deleted;
       const { patch } = request;
       if (patch.title !== undefined) {
         found.title = patch.title;
@@ -392,6 +401,13 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
         found.status = patch.status;
         if (patch.status === 'completed' && found.completed === undefined) {
           found.completed = now().toISOString();
+        }
+      }
+      if (patch.deadline !== undefined) {
+        if (patch.deadline === null) {
+          delete found.deadline;
+        } else {
+          found.deadline = patch.deadline;
         }
       }
       if (patch.completed === null) {
@@ -464,7 +480,10 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       if (!exists) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${taskId}` });
       }
-      tasks = tasks.filter((t) => !(t.taskListId === list.id && (t.id === taskId || t.parent === taskId)));
+      // Google keeps a deleted Task (with its subtasks) flagged `deleted` until it is purged (D42).
+      for (const t of tasks) {
+        if (t.taskListId === list.id && (t.id === taskId || t.parent === taskId)) t.deleted = true;
+      }
       return ok(undefined);
     },
 
@@ -490,6 +509,10 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
     clearLists: (): void => {
       lists = [];
       tasks = [];
+    },
+
+    endlessEmptyPages: (): void => {
+      emptyPagesForever = true;
     },
   };
 };

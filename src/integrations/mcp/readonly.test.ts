@@ -50,6 +50,7 @@ describe('Read-only mode across MCP stdio/SDK, Streamable HTTP, and CLI (RO-1..R
         'tasks_list',
         'tasks_get',
         'tasks_search',
+        'tasks_tree',
       ]);
 
       // All 5 read-only tools & both MCP resource operations succeed (RO-4)
@@ -111,7 +112,7 @@ describe('Read-only mode across MCP stdio/SDK, Streamable HTTP, and CLI (RO-1..R
     await client.connect(transport);
     try {
       const tools = await client.listTools();
-      expect(tools.tools.length).toBe(5);
+      expect(tools.tools.length).toBe(6);
       const blocked = await client.callTool({ name: 'tasks_create', arguments: { title: 'Blocked' } });
       expect(blocked.isError).toBe(true);
     } finally {

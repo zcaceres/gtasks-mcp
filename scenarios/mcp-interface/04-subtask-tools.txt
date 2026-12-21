@@ -1,0 +1,103 @@
+# MCP Interface Slice 04: Subtask orchestration, deadline, and undelete (D40-D42)
+
+# Create several tasks with subtasks from an outline, in order (D40)
+> mcp-call-tool tasks_create_many {"taskListTitle":"Work","outline":"Plan offsite\n  - [ ] Book venue\n  - Send invites\nWrite report"}
+[ok]
+created 4 task(s):
+- Plan offsite (id: task_5)
+  - Book venue (id: task_6)
+  - Send invites (id: task_7)
+- Write report (id: task_8)
+> mcp-call-tool tasks_tree {"taskListTitle":"Work"}
+[ok]
+Work (id: list_work)
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+- [ ] Plan offsite (id: task_5)
+  - [ ] Book venue (id: task_6, parent: task_5)
+  - [ ] Send invites (id: task_7, parent: task_5)
+- [ ] Write report (id: task_8)
+
+# Move a task with its subtasks to another list, keeping them nested and in order (D40)
+> mcp-call-tool tasks_move_tree {"taskListTitle":"Work","taskId":"task_5","destinationTasklist":"list_groceries"}
+[ok]
+moved Plan offsite (id: task_5) with 2 subtask(s) to list_groceries
+> mcp-call-tool tasks_tree {"taskListTitle":"Groceries"}
+[ok]
+Groceries (id: list_groceries)
+- [ ] Oat milk (id: task_g1)
+- [ ] Plan offsite (id: task_5)
+  - [ ] Book venue (id: task_6, parent: task_5)
+  - [ ] Send invites (id: task_7, parent: task_5)
+
+# Complete a task and its open subtasks in one call (D40)
+> mcp-call-tool tasks_complete_tree {"taskListTitle":"Groceries","taskId":"task_5"}
+[ok]
+completed 3 task(s): Book venue (id: task_6), Send invites (id: task_7), Plan offsite (id: task_5)
+> mcp-call-tool tasks_tree {"taskListTitle":"Groceries","includeCompleted":true}
+[ok]
+Groceries (id: list_groceries)
+- [ ] Oat milk (id: task_g1)
+- [x] Plan offsite (id: task_5)
+  - [x] Book venue (id: task_6, parent: task_5)
+  - [x] Send invites (id: task_7, parent: task_5)
+> mcp-call-tool tasks_complete_tree {"taskListTitle":"Groceries","taskId":"task_5"}
+[isError]
+Task task_5 and its subtasks are already completed
+
+# Read-only mode hides and refuses every mutating subtask tool (D30, I1)
+> mcp-call-tool --read-only tasks_complete_tree {"taskId":"task_1"}
+[isError]
+Read-only mode is active: mutating operation "tasks_complete_tree" is refused.
+
+# A deadline is a calendar date distinct from due; set on create, cleared with "" (D41)
+> mcp-call-tool tasks_create {"taskListTitle":"Work","title":"File taxes","due":"2026-04-01","deadline":"2026-04-15"}
+[ok]
+created File taxes (id: task_9)
+> mcp-call-tool tasks_get {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+title: File taxes
+id: task_9
+taskListId: list_work
+status: needsAction
+due: 2026-04-01
+deadline: 2026-04-15
+webViewLink: https://tasks.google.com/task/task_9
+updated: 2026-01-05T09:00:00.000Z
+> mcp-call-tool tasks_update {"taskListTitle":"Work","taskId":"task_9","deadline":""}
+[ok]
+updated File taxes (id: task_9)
+> mcp-call-tool tasks_get {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+title: File taxes
+id: task_9
+taskListId: list_work
+status: needsAction
+due: 2026-04-01
+webViewLink: https://tasks.google.com/task/task_9
+updated: 2026-01-05T09:00:00.000Z
+> mcp-call-tool tasks_update {"taskListTitle":"Work","taskId":"task_9","deadline":"April 15"}
+[isError]
+Invalid deadline "April 15": expected YYYY-MM-DD or ISO 8601 date
+
+# A deleted task can be restored until Google purges it; it shows again in listings (D42)
+> mcp-call-tool tasks_delete {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+deleted task_9
+> mcp-call-tool tasks_list {"taskListTitle":"Work","showDeleted":true,"includeCompleted":true}
+[ok]
+Found 3 tasks:
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+- [ ] Write report (id: task_8)
+- [ ] File taxes (id: task_9, due: 2026-04-01, deleted)
+> mcp-call-tool tasks_undelete {"taskListTitle":"Work","taskId":"task_9"}
+[ok]
+restored File taxes (id: task_9)
+> mcp-call-tool tasks_list {"taskListTitle":"Work"}
+[ok]
+Found 3 tasks:
+- [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
+- [ ] Write report (id: task_8)
+- [ ] File taxes (id: task_9, due: 2026-04-01)
+> mcp-call-tool tasks_undelete {"taskListTitle":"Work","taskId":"task_missing"}
+[isError]
+Task not found: task_missing. Google may have purged it, or the task list is wrong.

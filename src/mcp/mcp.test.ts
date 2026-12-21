@@ -6,7 +6,7 @@ import { encodeResourceCursor, formatTaskResourceUri, mcpToolCatalog, taskResour
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from './verbs.ts';
 
 describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => {
-  it('exposes all 13 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
+  it('exposes all 18 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
     const tools = mcpToolCatalog();
     expect(tools.map((t) => t.name)).toEqual([
       'tasklists_list',
@@ -17,11 +17,16 @@ describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => 
       'tasks_list',
       'tasks_get',
       'tasks_search',
+      'tasks_tree',
       'tasks_create',
       'tasks_update',
       'tasks_move',
       'tasks_delete',
       'tasks_clear',
+      'tasks_move_tree',
+      'tasks_complete_tree',
+      'tasks_create_many',
+      'tasks_undelete',
     ]);
 
     for (const tool of tools) {
@@ -311,9 +316,46 @@ describe('Task lists by title (D38)', () => {
     const conflict = await service.callTool('tasks_list', { allLists: true, taskListTitle: 'Work' });
     expect(conflict).toEqual({ isError: true, text: 'Cannot combine allLists with taskListTitle' });
 
+    const treeConflict = await service.callTool('tasks_tree', { allLists: true, taskListTitle: 'Work' });
+    expect(treeConflict).toEqual({ isError: true, text: 'Cannot combine allLists with taskListTitle' });
+
     const blankTitle = await service.callTool('tasks_list', { taskListTitle: '   ' });
     expect(blankTitle).toEqual({ isError: true, text: 'taskListTitle must not be blank' });
 
     expect(listCalls).toBe(0);
+  });
+});
+
+describe('Paging caps (D20, D39)', () => {
+  it('stops tasks_tree after 20 pages even when Google keeps sending empty pages with a next token', async () => {
+    const mock = createGTasksMock();
+    mock.endlessEmptyPages();
+    let pages = 0;
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTasks: async (query) => {
+          pages += 1;
+          return mock.listTasks(query);
+        },
+      },
+    });
+    const tree = await service.callTool('tasks_tree', { taskListId: 'list_work' });
+    expect(pages).toBe(20);
+    expect(tree).toMatchObject({
+      isError: false,
+      structured: { taskLists: [{ taskList: { id: 'list_work' }, tasks: [], truncated: true }] },
+    });
+    expect(tree.text).toContain('(stopped after 20 pages)');
+
+    pages = 0;
+    const searched = await service.callTool('tasks_search', { query: 'x', taskListId: 'list_work' });
+    expect(pages).toBe(20);
+    expect(searched).toMatchObject({ isError: false, structured: { truncated: true } });
+
+    pages = 0;
+    const completed = await service.callTool('tasks_complete_tree', { taskListId: 'list_work', taskId: 'task_w1' });
+    expect(pages).toBe(20);
+    expect(completed.isError).toBe(true);
   });
 });

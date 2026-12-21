@@ -3,9 +3,14 @@ import type { Command } from '../command.ts';
 
 export const gtasks: Command = {
   kind: 'world',
-  usage: 'gtasks fail-next <400|401|403|404|429|500|timeout> [detail...] | gtasks clear-lists',
+  usage: 'gtasks fail-next <400|401|403|404|429|500|timeout> [detail...] | gtasks clear-lists | gtasks endless-pages',
   summary: 'control how the mocked Google Tasks API v1 server responds',
   run: async ([action, code, ...rest], world) => {
+    if (action === 'endless-pages') {
+      // Google keeps answering tasks.list with an empty page that names a next one (D20, D39).
+      world.gtasks.endlessEmptyPages();
+      return ok(['every tasks.list page is now empty with a next page token']);
+    }
     if (action === 'clear-lists') {
       world.gtasks.clearLists();
       return ok(['cleared all task lists']);

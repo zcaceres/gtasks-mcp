@@ -13,11 +13,16 @@ export const MCP_TOOL_NAMES = [
   'tasks_list',
   'tasks_get',
   'tasks_search',
+  'tasks_tree',
   'tasks_create',
   'tasks_update',
   'tasks_move',
   'tasks_delete',
   'tasks_clear',
+  'tasks_move_tree',
+  'tasks_complete_tree',
+  'tasks_create_many',
+  'tasks_undelete',
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -149,12 +154,17 @@ export type McpToolCall =
       };
     }
   | {
+      readonly tool: 'tasks_tree';
+      readonly args: { readonly taskListId?: string; readonly allLists?: boolean; readonly includeCompleted?: boolean };
+    }
+  | {
       readonly tool: 'tasks_create';
       readonly args: {
         readonly taskListId?: string;
         readonly title: string;
         readonly notes?: string;
         readonly due?: string;
+        readonly deadline?: string;
         readonly parent?: string;
         readonly previous?: string;
       };
@@ -167,6 +177,7 @@ export type McpToolCall =
         readonly title?: string;
         readonly notes?: string | null;
         readonly due?: string | null;
+        readonly deadline?: string | null;
         readonly status?: 'needsAction' | 'completed';
       };
     }
@@ -187,10 +198,20 @@ export type McpToolCall =
   | {
       readonly tool: 'tasks_clear';
       readonly args: { readonly taskListId?: string };
-    };
+    }
+  | {
+      readonly tool: 'tasks_move_tree';
+      readonly args: OneTaskArgs & { readonly destinationTasklist: string; readonly previous?: string };
+    }
+  | { readonly tool: 'tasks_complete_tree'; readonly args: OneTaskArgs }
+  | { readonly tool: 'tasks_undelete'; readonly args: OneTaskArgs }
+  | { readonly tool: 'tasks_create_many'; readonly args: { readonly taskListId?: string; readonly outline: string } };
 
 /** Structured Content: the JSON object a successful tool call returns beside its text (D37). */
 export type McpStructuredContent = Readonly<Record<string, unknown>>;
+
+/** Arguments of the tools that act on one task by id (D40, D42). */
+type OneTaskArgs = { readonly taskListId?: string; readonly taskId: string };
 
 export type McpToolResult =
   | { readonly isError: false; readonly text: string; readonly structured: McpStructuredContent }

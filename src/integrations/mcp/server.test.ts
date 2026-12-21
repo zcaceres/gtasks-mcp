@@ -24,7 +24,7 @@ describe('createGTasksMcpServer over MCP SDK InMemoryTransport (MC-1..MC-5, D8, 
 
     try {
       const toolsRes = await client.listTools();
-      expect(toolsRes.tools.length).toBe(13);
+      expect(toolsRes.tools.length).toBe(18);
       expect(toolsRes.tools.map((t) => t.name)).toContain('tasks_list');
       expect(toolsRes.tools.map((t) => t.name)).toContain('tasklists_delete');
 
@@ -186,7 +186,7 @@ describe('gtasks-mcp stdio subprocess hygiene & lazy auth (MC-1, MC-3, D23, I3, 
         const parsed = stdoutLines.map((line) => JSON.parse(line));
         expect(parsed.every((msg) => msg.jsonrpc === '2.0')).toBe(true);
         expect(parsed[0]?.result?.serverInfo?.name).toBe('gtasks-mcp');
-        expect(parsed[1]?.result?.tools?.length).toBe(13);
+        expect(parsed[1]?.result?.tools?.length).toBe(18);
         expect(parsed[2]?.result?.resourceTemplates?.[0]?.uriTemplate).toBe(
           'gtasks:///lists/{taskListId}/tasks/{taskId}',
         );

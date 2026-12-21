@@ -12,6 +12,9 @@ export type TaskStatus = 'needsAction' | 'completed';
 /** Normalized RFC 3339 calendar-date midnight UTC Due Date (`YYYY-MM-DDT00:00:00.000Z`, D10). */
 export type DueDate = string;
 
+/** A Task's Deadline: a calendar date `YYYY-MM-DD`, distinct from its Due Date (D41). */
+export type Deadline = string;
+
 export type AssignmentInfo = {
   readonly surfaceType?: string;
   readonly linkToTask?: string;
@@ -37,6 +40,7 @@ export type Task = {
   readonly notes?: string;
   readonly status: TaskStatus;
   readonly due?: DueDate;
+  readonly deadline?: Deadline;
   readonly completed?: string;
   readonly parent?: TaskId;
   readonly position?: string;
@@ -124,6 +128,7 @@ export type CreateTaskRequest = {
   readonly title: string;
   readonly notes?: string;
   readonly due?: DueDate;
+  readonly deadline?: Deadline;
   readonly parent?: TaskId;
   readonly previous?: TaskId;
 };
@@ -132,6 +137,9 @@ export type UpdateTaskPatch = {
   readonly title?: string;
   readonly notes?: string | null;
   readonly due?: DueDate | null;
+  readonly deadline?: Deadline | null;
+  /** `false` restores a deleted Task (D42). */
+  readonly deleted?: false;
   readonly status?: TaskStatus;
   readonly completed?: null;
 };
@@ -168,3 +176,19 @@ export type TaskError = {
   readonly code: TaskErrorCode;
   readonly message: string;
 };
+
+/** One Task in a Task Tree, with its subtasks in position order (D39). */
+export type TaskTreeNode = {
+  readonly task: Task;
+  readonly subtasks: readonly TaskTreeNode[];
+};
+
+export type TaskTreeRequest =
+  | { readonly kind: 'single-list'; readonly taskListId: TaskListId; readonly includeCompleted: boolean }
+  | { readonly kind: 'all-lists'; readonly includeCompleted: boolean };
+
+/** Most tasks one `tasks_create_many` call creates, subtasks included (D40). */
+export const MAX_CREATE_MANY_TASKS = 50;
+
+/** One top-level task of a `tasks_create_many` outline, with its subtasks' titles in order (D40). */
+export type OutlineItem = { readonly title: string; readonly subtasks: readonly string[] };

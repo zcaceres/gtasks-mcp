@@ -20,38 +20,41 @@ const TASK_LIST_SCHEMA: McpOutputSchemaNode = {
   required: ['id', 'title'],
 };
 
+const TASK_PROPERTIES: Readonly<Record<string, McpOutputSchemaNode>> = {
+  id: STR,
+  taskListId: STR,
+  title: STR,
+  notes: STR,
+  status: { type: 'string', enum: ['needsAction', 'completed'] },
+  due: STR,
+  deadline: { type: 'string', description: 'Deadline as a calendar date YYYY-MM-DD (distinct from due).' },
+  completed: STR,
+  parent: { type: 'string', description: 'ID of the parent task when this is a subtask.' },
+  position: STR,
+  hidden: { type: 'boolean' },
+  deleted: { type: 'boolean' },
+  links: {
+    type: 'array',
+    items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
+  },
+  webViewLink: STR,
+  assignmentInfo: {
+    type: 'object',
+    properties: {
+      surfaceType: STR,
+      linkToTask: STR,
+      driveResourceInfo: { type: 'object', properties: { driveFileId: STR, resourceKey: STR } },
+      spaceInfo: { type: 'object', properties: { space: STR } },
+    },
+  },
+  updated: STR,
+  etag: STR,
+};
+
 const TASK_SCHEMA: McpOutputSchemaNode = {
   type: 'object',
   description: 'A Google Task. Unset fields are omitted; due is a calendar date at midnight UTC.',
-  properties: {
-    id: STR,
-    taskListId: STR,
-    title: STR,
-    notes: STR,
-    status: { type: 'string', enum: ['needsAction', 'completed'] },
-    due: STR,
-    completed: STR,
-    parent: { type: 'string', description: 'ID of the parent task when this is a subtask.' },
-    position: STR,
-    hidden: { type: 'boolean' },
-    deleted: { type: 'boolean' },
-    links: {
-      type: 'array',
-      items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
-    },
-    webViewLink: STR,
-    assignmentInfo: {
-      type: 'object',
-      properties: {
-        surfaceType: STR,
-        linkToTask: STR,
-        driveResourceInfo: { type: 'object', properties: { driveFileId: STR, resourceKey: STR } },
-        spaceInfo: { type: 'object', properties: { space: STR } },
-      },
-    },
-    updated: STR,
-    etag: STR,
-  },
+  properties: TASK_PROPERTIES,
   required: ['id', 'taskListId', 'title', 'status'],
 };
 
@@ -106,6 +109,39 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
     },
     required: ['query', 'tasks', 'truncated'],
   },
+  tasks_tree: {
+    type: 'object',
+    properties: {
+      taskLists: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            taskList: TASK_LIST_SCHEMA,
+            tasks: {
+              type: 'array',
+              description: 'Top-level tasks in position order; each carries its subtasks under "subtasks".',
+              items: {
+                type: 'object',
+                properties: {
+                  ...TASK_PROPERTIES,
+                  subtasks: {
+                    type: 'array',
+                    description: 'Subtasks in position order, shaped like their parent task.',
+                    items: { type: 'object', properties: TASK_PROPERTIES },
+                  },
+                },
+                required: ['id', 'taskListId', 'title', 'status', 'subtasks'],
+              },
+            },
+            truncated: { type: 'boolean', description: 'True when the list had more tasks than were read.' },
+          },
+          required: ['taskList', 'tasks', 'truncated'],
+        },
+      },
+    },
+    required: ['taskLists'],
+  },
   tasks_create: ONE_TASK_OUTPUT,
   tasks_update: ONE_TASK_OUTPUT,
   tasks_move: ONE_TASK_OUTPUT,
@@ -120,6 +156,37 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
     type: 'object',
     properties: { cleared: { type: 'object', properties: { taskListId: STR }, required: ['taskListId'] } },
     required: ['cleared'],
+  },
+  tasks_move_tree: {
+    type: 'object',
+    properties: {
+      task: TASK_SCHEMA,
+      subtasks: { type: 'array', description: 'The moved subtasks, in order.', items: TASK_SCHEMA },
+    },
+    required: ['task', 'subtasks'],
+  },
+  tasks_undelete: ONE_TASK_OUTPUT,
+  tasks_complete_tree: {
+    type: 'object',
+    properties: {
+      tasks: { type: 'array', description: 'The tasks completed by this call: subtasks first.', items: TASK_SCHEMA },
+    },
+    required: ['tasks'],
+  },
+  tasks_create_many: {
+    type: 'object',
+    properties: {
+      tasks: {
+        type: 'array',
+        description: 'The created top-level tasks in order, each with its created subtasks.',
+        items: {
+          type: 'object',
+          properties: { ...TASK_PROPERTIES, subtasks: { type: 'array', items: TASK_SCHEMA } },
+          required: ['id', 'taskListId', 'title', 'status', 'subtasks'],
+        },
+      },
+    },
+    required: ['tasks'],
   },
 };
 
@@ -332,6 +399,30 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
   },
   {
+    name: 'tasks_tree',
+    description:
+      'Show a task list (default @default, or allLists=true) as an indented outline: each top-level task with its subtasks under it, in the order Google Tasks shows them. Hides completed tasks by default.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: {
+          type: 'string',
+          description: 'Task list ID (defaults to "@default"). Cannot be combined with allLists=true.',
+        },
+        allLists: {
+          type: 'boolean',
+          description: 'Set true to outline every task list, one section each. Cannot combine with taskListId.',
+        },
+        includeCompleted: {
+          type: 'boolean',
+          description: 'Include completed and hidden completed tasks (default false).',
+        },
+      },
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
     name: 'tasks_create',
     description: 'Create a new Google Task or 1-level subtask with optional calendar due date and positioning.',
     inputSchema: {
@@ -352,6 +443,11 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
         due: {
           type: 'string',
           description: 'Optional calendar due date (YYYY-MM-DD or ISO 8601 date).',
+        },
+        deadline: {
+          type: 'string',
+          description:
+            'Optional deadline date (YYYY-MM-DD): when the task must be done by, distinct from due (when it is planned). Not allowed on recurring tasks.',
         },
         parent: {
           type: 'string',
@@ -393,6 +489,10 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
         due: {
           type: 'string',
           description: 'Updated calendar due date (YYYY-MM-DD or ISO 8601). Pass empty string "" to clear.',
+        },
+        deadline: {
+          type: 'string',
+          description: 'Updated deadline date (YYYY-MM-DD), distinct from due. Pass empty string "" to clear.',
         },
         status: {
           type: 'string',
@@ -473,6 +573,73 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
+  {
+    name: 'tasks_move_tree',
+    description:
+      'Move a top-level task together with its subtasks to another task list, keeping them nested under it in the same order (tasks_move moves one task only).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Source task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the top-level task to move with its subtasks.' },
+        destinationTasklist: { type: 'string', description: 'ID of the task list to move it to.' },
+        previous: {
+          type: 'string',
+          description: 'Optional top-level task in the destination to place it after (default: first).',
+        },
+      },
+      required: ['taskId', 'destinationTasklist'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_complete_tree',
+    description: 'Mark a task and all its open subtasks completed in one call (subtasks first, then the task).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the task to complete with its subtasks.' },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
+  {
+    name: 'tasks_create_many',
+    description:
+      'Create up to 50 tasks in one call from an outline: one title per line, in order; an indented line becomes a subtask of the line above it. Leading "- ", "* " or "[ ] " is ignored. Example: "Groceries\\n  Milk\\n  Eggs\\nCall plumber".',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        outline: {
+          type: 'string',
+          description: 'Newline-separated task titles; indent a line (spaces or tab) to make it a subtask.',
+        },
+      },
+      required: ['outline'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+  },
+  {
+    name: 'tasks_undelete',
+    description:
+      'Restore a deleted task (find its id with tasks_list showDeleted: true). Works until Google purges it; restores that one task only, not its subtasks.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
+        taskId: { type: 'string', description: 'ID of the deleted task to restore.' },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+  },
 ];
 
 const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
@@ -488,11 +655,16 @@ const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasks_list: [LIST_TITLE],
   tasks_get: [LIST_TITLE],
   tasks_search: [LIST_TITLE],
+  tasks_tree: [LIST_TITLE],
   tasks_create: [LIST_TITLE],
   tasks_update: [LIST_TITLE],
   tasks_move: [LIST_TITLE, DESTINATION_TITLE],
   tasks_delete: [LIST_TITLE],
   tasks_clear: [LIST_TITLE],
+  tasks_move_tree: [LIST_TITLE, DESTINATION_TITLE],
+  tasks_complete_tree: [LIST_TITLE],
+  tasks_create_many: [LIST_TITLE],
+  tasks_undelete: [LIST_TITLE],
 };
 
 const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], string>> = {
@@ -544,7 +716,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (5 read-only tools when readOnly=true, all 13 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (6 read-only tools when readOnly=true, all 18 otherwise) (D8, D12, D24, D30, D32). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 

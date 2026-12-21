@@ -312,6 +312,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let taskListId: string | undefined;
       let notes: string | undefined;
       let due: string | undefined;
+      let deadline: string | undefined;
       let parent: string | undefined;
       let previous: string | undefined;
       let readOnly = false;
@@ -332,6 +333,10 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
           const v = requireValue('--due', rest[++i]);
           if (!v.ok) return v;
           due = v.value;
+        } else if (arg === '--deadline') {
+          const v = requireValue('--deadline', rest[++i]);
+          if (!v.ok) return v;
+          deadline = v.value;
         } else if (arg === '--parent') {
           const v = requireValue('--parent', rest[++i]);
           if (!v.ok) return v;
@@ -357,6 +362,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
         ...(taskListId !== undefined ? { taskListId } : {}),
         ...(notes !== undefined ? { notes } : {}),
         ...(due !== undefined ? { due } : {}),
+        ...(deadline !== undefined ? { deadline } : {}),
         ...(parent !== undefined ? { parent } : {}),
         ...(previous !== undefined ? { previous } : {}),
       });
@@ -368,6 +374,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
       let title: string | undefined;
       let notes: string | null | undefined;
       let due: string | null | undefined;
+      let deadline: string | null | undefined;
       let status: 'needsAction' | 'completed' | undefined;
       let readOnly = false;
       let json = false;
@@ -377,6 +384,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
         else if (arg === '--read-only') readOnly = true;
         else if (arg === '--clear-notes') notes = null;
         else if (arg === '--clear-due') due = null;
+        else if (arg === '--clear-deadline') deadline = null;
         else if (arg === '--list') {
           const v = requireValue('--list', rest[++i]);
           if (!v.ok) return v;
@@ -393,6 +401,10 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
           const v = requireValue('--due', rest[++i]);
           if (!v.ok) return v;
           due = v.value;
+        } else if (arg === '--deadline') {
+          const v = requireValue('--deadline', rest[++i]);
+          if (!v.ok) return v;
+          deadline = v.value;
         } else if (arg === '--status') {
           const v = requireValue('--status', rest[++i]);
           if (!v.ok) return v;
@@ -418,6 +430,7 @@ export const parseCliArgs = (argv: readonly string[]): Result<CliCommand, string
         ...(title !== undefined ? { title } : {}),
         ...(notes !== undefined ? { notes } : {}),
         ...(due !== undefined ? { due } : {}),
+        ...(deadline !== undefined ? { deadline } : {}),
         ...(status !== undefined ? { status } : {}),
       });
     }

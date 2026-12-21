@@ -84,6 +84,13 @@ const taskWireSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['needsAction', 'completed']).optional(),
   due: z.string().optional(),
+  deadline: z
+    .object({
+      date: z
+        .object({ year: z.number().optional(), month: z.number().optional(), day: z.number().optional() })
+        .optional(),
+    })
+    .optional(),
   completed: z.string().optional(),
   parent: z.string().min(1).optional(),
   position: z.string().optional(),
@@ -218,24 +225,50 @@ const toAssignmentInfo = (raw: z.infer<typeof assignmentInfoWireSchema>): Assign
     : {}),
 });
 
-const toTask = (raw: z.infer<typeof taskWireSchema>, taskListId: TaskListId): Task => ({
-  id: TaskId(raw.id),
-  taskListId,
-  title: raw.title ?? '',
-  status: raw.status ?? 'needsAction',
-  ...(raw.notes !== undefined ? { notes: raw.notes } : {}),
-  ...(raw.due !== undefined ? { due: raw.due } : {}),
-  ...(raw.completed !== undefined ? { completed: raw.completed } : {}),
-  ...(raw.parent !== undefined ? { parent: TaskId(raw.parent) } : {}),
-  ...(raw.position !== undefined ? { position: raw.position } : {}),
-  ...(raw.hidden !== undefined ? { hidden: raw.hidden } : {}),
-  ...(raw.deleted !== undefined ? { deleted: raw.deleted } : {}),
-  ...(raw.links !== undefined ? { links: raw.links.map(toTaskLink) } : {}),
-  ...(raw.webViewLink !== undefined ? { webViewLink: raw.webViewLink } : {}),
-  ...(raw.assignmentInfo !== undefined ? { assignmentInfo: toAssignmentInfo(raw.assignmentInfo) } : {}),
-  ...(raw.updated !== undefined ? { updated: raw.updated } : {}),
-  ...(raw.etag !== undefined ? { etag: raw.etag } : {}),
-});
+const pad = (n: number, width: number): string => String(n).padStart(width, '0');
+
+/** Google's `Deadline { date: { year, month, day } }` as a calendar date, when all three are set (D41). */
+const fromWireDeadline = (raw: z.infer<typeof taskWireSchema>['deadline']): string | undefined => {
+  const date = raw?.date;
+  if (date?.year === undefined || date.month === undefined || date.day === undefined) return undefined;
+  return `${pad(date.year, 4)}-${pad(date.month, 2)}-${pad(date.day, 2)}`;
+};
+
+/**
+ * A calendar date `YYYY-MM-DD` as Google's `Deadline`; `null` stays `null`, which is what clears it on `tasks.patch`
+ * (an empty `{}` is ignored there, checked live 2026-12-19) (D41).
+ */
+const toWireDeadline = (
+  deadline: string | null,
+): { readonly date: { readonly year: number; readonly month: number; readonly day: number } } | null => {
+  if (deadline === null) return null;
+  const [year, month, day] = deadline.split('-').map((part) => Number.parseInt(part, 10));
+  if (year === undefined || month === undefined || day === undefined) return null;
+  return { date: { year, month, day } };
+};
+
+const toTask = (raw: z.infer<typeof taskWireSchema>, taskListId: TaskListId): Task => {
+  const deadline = fromWireDeadline(raw.deadline);
+  return {
+    id: TaskId(raw.id),
+    taskListId,
+    title: raw.title ?? '',
+    status: raw.status ?? 'needsAction',
+    ...(raw.notes !== undefined ? { notes: raw.notes } : {}),
+    ...(raw.due !== undefined ? { due: raw.due } : {}),
+    ...(deadline !== undefined ? { deadline } : {}),
+    ...(raw.completed !== undefined ? { completed: raw.completed } : {}),
+    ...(raw.parent !== undefined ? { parent: TaskId(raw.parent) } : {}),
+    ...(raw.position !== undefined ? { position: raw.position } : {}),
+    ...(raw.hidden !== undefined ? { hidden: raw.hidden } : {}),
+    ...(raw.deleted !== undefined ? { deleted: raw.deleted } : {}),
+    ...(raw.links !== undefined ? { links: raw.links.map(toTaskLink) } : {}),
+    ...(raw.webViewLink !== undefined ? { webViewLink: raw.webViewLink } : {}),
+    ...(raw.assignmentInfo !== undefined ? { assignmentInfo: toAssignmentInfo(raw.assignmentInfo) } : {}),
+    ...(raw.updated !== undefined ? { updated: raw.updated } : {}),
+    ...(raw.etag !== undefined ? { etag: raw.etag } : {}),
+  };
+};
 
 /** Encodes one path segment; `@default` stays literal. */
 const encodeSegment = (segment: string): string => (segment === '@default' ? '@default' : encodeURIComponent(segment));
@@ -565,6 +598,7 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
           title: request.title,
           ...(request.notes !== undefined ? { notes: request.notes } : {}),
           ...(request.due !== undefined ? { due: request.due } : {}),
+          ...(request.deadline !== undefined ? { deadline: toWireDeadline(request.deadline) } : {}),
         },
       });
       if (!res.ok) return res;
@@ -577,7 +611,10 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
         `/lists/${encodeSegment(request.taskListId)}/tasks/${encodeSegment(request.taskId)}`,
         taskWireSchema,
         {
-          body: request.patch,
+          body: {
+            ...request.patch,
+            ...(request.patch.deadline !== undefined ? { deadline: toWireDeadline(request.patch.deadline) } : {}),
+          },
         },
       );
       if (!res.ok) return res;
