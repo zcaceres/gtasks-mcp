@@ -53,7 +53,7 @@ const pageToTheEnd = async (args: Parameters<typeof validateListTasksRequest>[0]
   return { ids, queries, pages, gtasks, lists };
 };
 
-describe('tasks_list allLists=true pages through every task (D61)', () => {
+describe('tasks_list allLists=true pages through every task (D35)', () => {
   it('reads every task of every list, more than one page, past an empty list, none twice', async () => {
     const { ids, pages, gtasks, lists } = await pageToTheEnd({ maxResults: 100 });
     let expected = 0;

@@ -33,8 +33,8 @@ tests, and Slice 02 scenario.
 | Function | Rule | Error |
 |---|---|---|
 | `validateCreateTaskListRequest(input)` | Trims `title`; requires `1`–`1,024` chars (D18) | `Task list title must not be empty` / `Task list title must be at most 1024 characters` |
-| `validateUpdateTaskListRequest(input)` | Validates non-blank `taskListId` and trimmed `1`–`1,024`-char `title` (D18) | `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D44) / `Task list title must not be empty` / `Task list title must be at most 1024 characters` |
-| `validateDeleteTaskListRequest(input)` | Validates non-blank `taskListId` and refuses literal `@default` before calling API (D18, I4) | `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D44) / `Cannot delete the @default task list` |
+| `validateUpdateTaskListRequest(input)` | Validates non-blank `taskListId` and trimmed `1`–`1,024`-char `title` (D18) | `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D34) / `Task list title must not be empty` / `Task list title must be at most 1024 characters` |
+| `validateDeleteTaskListRequest(input)` | Validates non-blank `taskListId` and refuses literal `@default` before calling API (D18, I4) | `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D34) / `Cannot delete the @default task list` |
 
 ## Harness
 

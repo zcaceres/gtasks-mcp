@@ -26,7 +26,7 @@ something they cover.
 - [src/](src/): Functional DDD implementation (`shared/`, `auth/`, `tasklists/`, `tasks/`, `mcp/`, `http/`, `cli/`, `app/`, `integrations/`, `index.ts`, `cli.ts`) and slim multi-stage Node 22 [Dockerfile](Dockerfile).
 - [site/](site/) & [.github/workflows/](.github/workflows/): static landing page + `llms.txt` deployed to `gtasks.zach.dev` via GitHub Pages and CI workflow.
 - Legacy v0.0.1 archive (preserved in git history prior to `dd/release-v2`): original `@modelcontextprotocol/server-gtasks` implementation, `smithery.yaml`, and old `Dockerfile`.
-- `github-archive/` (local gitignored snapshot, 2026-09-27) & live GitHub (`zcaceres/gtasks-mcp`, checked 2026-11-30): open issues (`#4`, `#6`, `#7`, `#8`, `#10`, `#11`, `#13`, `#18`, `#30`), open PRs (`#5`, `#12`, `#19`, `#21`, `#23`, `#27`, `#31`, `#33`, `#34`, `#36`), and Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`).
+- `github-archive/` (local gitignored snapshot, 2026-09-27) & live GitHub (`zcaceres/gtasks-mcp`, checked 2026-11-30; Issue `#40` & PRs `#41`–`#44` by `nijaba`, reviewed 2026-12-20): open issues (`#4`, `#6`, `#7`, `#8`, `#10`, `#11`, `#13`, `#18`, `#30`, `#40`), PRs (`#5`, `#12`, `#19`, `#21`, `#23`, `#27`, `#31`, `#33`, `#34`, `#36`, `#41`–`#44`), and Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`).
 - `~/fetch-mcp` (`REQUIREMENTS.md`, `AGENTS.md`, `site/`, `.github/workflows/`): sibling project reference for DD architecture, dual CLI + MCP (`stdio` / Streamable HTTP) form factors, cross-vendor MCP conformance, and GitHub Pages landing page (`*.zach.dev`).
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest`, reviewed 2026-11-30): `tasklists` & `tasks` resources, `tasks.move` (`destinationTasklist`/`parent`/`previous`), `tasks.list` filters (`showCompleted`/`showHidden`/`showDeleted`/`showAssigned`/`dueMin`/`dueMax`), `webViewLink`/`assignmentInfo`, field/account limits, and OAuth scopes.
 
@@ -78,7 +78,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 | Google Tasks API v1 | Direct REST v1 calls over native `fetch` (`tasklists` `list`/`get`/`insert`/`patch`/`delete` and `tasks` `list`/`get`/`insert`/`patch`/`move`/`delete`/`clear`); enforces title ≤ 1,024 chars, notes ≤ 8,192 chars, 1-level subtask nesting, date-only `due`, non-deletable `@default`, and read-only restrictions on externally assigned tasks | D2, D7, D8, D11 |
 | Google OAuth 2.0 | Loopback authorization code exchange and token refresh via `google-auth-library` for `https://www.googleapis.com/auth/tasks` or `https://www.googleapis.com/auth/tasks.readonly` scope | D2, D6, D11, D30 |
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
-| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D5, D6, D26, D28, D30, D46 |
+| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D5, D6, D26, D28, D30, D33 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
 | Clock | Token expiry checks and request timeouts | D6 |
 
@@ -210,7 +210,7 @@ for an undecided rule and will change with it.
 
 ### D20. Scoped `search tasks` defaults, matching rules, and per-list scan cap
 
-- **Decided (2026-12-02):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, reports the exact matched count (`#33`), and enforces a `20`-page (`2,000`-task) per-list scan cap (`MAX_SEARCH_SCAN_PAGES = 20`) — setting `truncated: true` and appending a truncation note when a list has unscanned pages remaining. Resolves U1.
+- **Decided (2026-12-20):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, reports the exact matched count (`#33`), and enforces a `20`-page (`2,000`-task) per-list scan cap (`MAX_SEARCH_SCAN_PAGES = 20`) — reporting `truncated` with `stoppedBy` (`"scan-cap"` or `"max-results"`, per `D35`) and a text note whenever it stops with unread tasks or lists remaining. Resolves U1.
 
 ### D21. Task field validation, explicit clearing, and status transitions
 
@@ -218,7 +218,7 @@ for an undecided rule and will change with it.
 
 ### D22. `move task` and `allLists` combination rules
 
-- **Decided (2026-12-01):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` is refused locally; how `allLists: true` pages is D61.
+- **Decided (2026-12-20):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` is refused locally; how `allLists: true` pages is `D35`.
 
 ### D23. Lazy MCP credential resolution on tool and resource calls
 
@@ -234,7 +234,7 @@ for an undecided rule and will change with it.
 
 ### D26. Streamable HTTP startup flags, routing, and loopback/non-loopback DNS-rebinding guards
 
-- **Decided (2026-12-01):** `gtasks-mcp` defaults to `stdio` and enables MCP `2025-11-25` Streamable HTTP with `--http [--host <addr>] [--port <1..65535>]` (defaulting to `127.0.0.1:3000`; `--host` and `--port` require `--http`; unknown flags fail fast). HTTP serves `POST /mcp` exclusively with stateless per-request `StreamableHTTPServerTransport` and `enableJsonResponse: true` (unknown paths including `/sse` return `404`; non-`POST` methods on `/mcp` return `405` with `Allow: POST`). When bound to loopback (`127.0.0.1`, `localhost`, `::1`), `Host` must be a loopback host on the exact bound port or match a `GTASKS_ALLOWED_HOSTS` entry, and any present `Origin` must be a loopback `http:`/`https:` origin or be listed in `GTASKS_ALLOWED_ORIGINS` (`D46`; `403` otherwise; I5). When bound to a non-loopback host, startup warns on `stderr` to run behind an authenticating reverse proxy, `Host` must match `GTASKS_ALLOWED_HOSTS` (or the explicit non-wildcard bound host + port, or any syntactically valid `Host` when bound to `0.0.0.0`/`::` without `GTASKS_ALLOWED_HOSTS`), and any present `Origin` is rejected (`403`) unless listed in `GTASKS_ALLOWED_ORIGINS` (or matching an explicit non-wildcard bound host).
+- **Decided (2026-12-20):** `gtasks-mcp` defaults to `stdio` and enables MCP `2025-11-25` Streamable HTTP with `--http [--host <addr>] [--port <1..65535>]` (defaulting to `127.0.0.1:3000`; `--host` and `--port` require `--http`; unknown flags fail fast). HTTP serves `POST /mcp` exclusively with stateless per-request `StreamableHTTPServerTransport` and `enableJsonResponse: true` (unknown paths including `/sse` return `404`; non-`POST` methods on `/mcp` return `405` with `Allow: POST`). When bound to loopback (`127.0.0.1`, `localhost`, `::1`), `Host` must be a loopback host on the exact bound port or match a `GTASKS_ALLOWED_HOSTS` entry, and any present `Origin` must be a loopback `http:`/`https:` origin or be listed in `GTASKS_ALLOWED_ORIGINS` (`D33`; `403` otherwise; I5). When bound to a non-loopback host, startup warns on `stderr` to run behind an authenticating reverse proxy, `Host` must match `GTASKS_ALLOWED_HOSTS` (or the explicit non-wildcard bound host + port, or any syntactically valid `Host` when bound to `0.0.0.0`/`::` without `GTASKS_ALLOWED_HOSTS`), and any present `Origin` is rejected (`403`) unless listed in `GTASKS_ALLOWED_ORIGINS` (or matching an explicit non-wildcard bound host).
 
 ### D27. Slim multi-stage Node 22 `Dockerfile` and removal of `smithery.yaml`
 
@@ -260,20 +260,20 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-02):** Add **MCP Tool Catalog** *(derived)* to Terminology → Nouns (matching `mcpToolCatalog` in `src/mcp/queries.ts` and `mcp-tool-catalog` in the harness; `D8`, `D12`, `D30`), while treating transport/CLI envelope harness helpers (`mcp-call-tool`, `validate-http-request`, `run-cli`) as protocol/CLI plumbing outside domain Terminology.
 
-### D46. Loopback binds accept allowlisted proxy `Host` and `Origin`
+### D33. Loopback binds accept allowlisted proxy `Host` and `Origin`
 
-- **Decided (2026-12-18):** A server bound to loopback behind a local reverse proxy (such as `tailscale serve`) receives the proxy's own `Host`. On a loopback bind, `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS` add to the loopback `Host`/`Origin` values `D26` accepts, rather than replacing them, so the proxy's hostname is accepted without widening the bind address. Entries match as they do on a non-loopback bind: a `Host` entry without a port matches that hostname on any port, one with a port matches exactly; an `Origin` entry matches its exact `scheme://host[:port]`. With neither variable set, a loopback bind accepts only loopback values (`I5`).
+- **Decided (2026-12-20):** A server bound to loopback behind a local reverse proxy (such as `tailscale serve`) receives the proxy's own `Host`. On a loopback bind, `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS` add to the loopback `Host`/`Origin` values `D26` accepts, rather than replacing them, so the proxy's hostname is accepted without widening the bind address. Entries match as they do on a non-loopback bind: a `Host` entry without a port matches that hostname on any port, one with a port matches exactly; an `Origin` entry matches its exact `scheme://host[:port]`. With neither variable set, a loopback bind accepts only loopback values (`I5`).
 
-### D44. `.` and `..` are never ids
+### D34. `.` and `..` are never ids
 
-- **Decided (2026-12-19):** A `taskListId`, `taskId`, `parent`, `previous` or `destinationTasklist` that is `.` or `..` after trimming is refused locally as `invalid_request` before any Google Tasks API call, on every tool, CLI command and Task Resource URI (percent-encoded `%2E` forms included), because a URL collapses such a path segment into another path. Ids that merely contain dots, and `@default`, are unaffected; no other character rule is added, as Google's id format is not published. As a second guard, the REST client (`D19`) never sends a request whose path holds such a segment.
+- **Decided (2026-12-20):** A `taskListId`, `taskId`, `parent`, `previous` or `destinationTasklist` that is `.` or `..` after trimming is refused locally as `invalid_request` before any Google Tasks API call, on every tool, CLI command and Task Resource URI (percent-encoded `%2E` forms included), because a URL collapses such a path segment into another path. Ids that merely contain dots, and `@default`, are unaffected; no other character rule is added, as Google's id format is not published. As a second guard, the REST client (`D19`) never sends a request whose path holds such a segment.
 
-### D61. Every read says when it stopped before the end
+### D35. Every read says when it stopped before the end
 
-- **Decided (2026-12-19):** No read stops silently.
-  - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any task is left unread. Paging on until there is none reads every task of every list once.
+- **Decided (2026-12-20):** No read stops silently.
+  - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any list or page is left unread (which may yield an empty trailing page if remaining lists are empty). Paging on until there is none reads every task of every list once.
   - That token is opaque. It carries the Task List to go on in, that list's own page token, and a key of the filters. It is accepted only back with `allLists: true` and the same filters (`maxResults` may change). A single-list token is refused with `allLists: true`, and an all-lists token without it. If the Task List it points to is gone, the read is refused, so the caller starts again.
-  - `search tasks` reports `truncated` whenever it stopped with tasks left unsearched, and says why (`stoppedBy`). That is either the per-list scan cap (D20) or `maxResults` matches found while tasks or lists were left unread. It says so in the text too.
+  - `search tasks` reports `truncated` whenever it stopped with tasks or lists left unsearched, and says why (`stoppedBy`: `"scan-cap"` for the per-list scan cap in `D20`, or `"max-results"` when `maxResults` matches stopped the search early). It reports `stoppedBy` in CLI `--json` (`D29`) and appends a text note too.
 
 ## Undecided Questions
 

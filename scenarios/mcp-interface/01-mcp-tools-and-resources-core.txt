@@ -91,6 +91,6 @@ updated: 2026-01-05T08:20:00.000Z
 > read-task-resource gtasks:///legacy_id_only
 error: Invalid Task Resource URI "gtasks:///legacy_id_only": expected gtasks:///lists/<taskListId>/tasks/<taskId>
 
-# A "." or ".." id in a Task Resource URI, raw or percent-encoded, is refused (D44)
+# A "." or ".." id in a Task Resource URI, raw or percent-encoded, is refused (D34)
 > read-task-resource gtasks:///lists/%2E%2E/tasks/task_w1
 error: Invalid Task Resource URI "gtasks:///lists/%2E%2E/tasks/task_w1": expected gtasks:///lists/<taskListId>/tasks/<taskId>

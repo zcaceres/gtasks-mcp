@@ -7,7 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D12, D23, D26, D46, I3, I5, I6.
+- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D12, D23, D26, D33, I3, I5, I6.
 - Sibling `~/fetch-mcp/src/mcp/http.ts` (`D32`) and `~/markdownify-mcp/REQUIREMENTS.md` (`D33`): loopback/non-loopback `Host`/`Origin` DNS-rebinding guards, stateless `StreamableHTTPServerTransport` with `enableJsonResponse: true`, `403`/`404`/`405` (`Allow: POST`) routing, and non-loopback `stderr` warning.
 - MCP `2025-11-25` Streamable HTTP transport specification (`@modelcontextprotocol/sdk@1.32.2` `StreamableHTTPServerTransport`).
 

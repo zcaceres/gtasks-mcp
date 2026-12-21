@@ -153,7 +153,7 @@ describe('Task list mutations validation (TL-3, TL-4, TL-5, D18, I4)', () => {
     });
   });
 });
-describe('Dot-segment ids (D44)', () => {
+describe('Dot-segment ids (D34)', () => {
   it('refuses "." and ".." as a task list id', () => {
     for (const dot of ['.', '..']) {
       for (const res of [

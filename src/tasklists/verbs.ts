@@ -15,7 +15,7 @@ import {
 
 /**
  * Why a trimmed id (a task list) is refused: blank, or a "." or ".." path
- * segment a URL would collapse (D18, D44). Undefined when it is usable.
+ * segment a URL would collapse (D18, D34). Undefined when it is usable.
  */
 const refuseId = (trimmed: string, field: string): TaskListError | undefined => {
   if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };

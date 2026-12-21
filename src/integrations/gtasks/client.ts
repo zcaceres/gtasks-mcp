@@ -167,7 +167,7 @@ const encodeSegment = (segment: string): string => (segment === '@default' ? '@d
 
 /**
  * A "." or ".." path segment, also percent-encoded: `new URL()` collapses all of them into another path, so a
- * request whose path holds one is never sent (D44).
+ * request whose path holds one is never sent (D34).
  */
 const DOT_SEGMENT_RE = /^(?:\.|%2e){1,2}$/i;
 const hasDotSegment = (path: string): boolean => path.split('/').some((segment) => DOT_SEGMENT_RE.test(segment));

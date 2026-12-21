@@ -45,10 +45,10 @@ Scenario: Get a task list by explicit ID or @default
   When the actor gets "@default" or an explicit taskListId
   Then the task list details are returned cleanly without undefined fields (D10)
 
-@TL-2 @D18 @D19 @D44
+@TL-2 @D18 @D19 @D34
 Scenario: Refuse blank taskListId or missing task list
   When the actor gets a blank taskListId, a "." or ".." taskListId, or an unknown taskListId
-  Then a blank taskListId (D18) or a "." or ".." one (D44) is refused locally, and an unknown taskListId returns a typed not_found error (D19)
+  Then a blank taskListId (D18) or a "." or ".." one (D34) is refused locally, and an unknown taskListId returns a typed not_found error (D19)
 ```
 
 ## 3. Create Task List
