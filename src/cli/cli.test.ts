@@ -149,7 +149,7 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
     });
 
     const version = await runCliCommand(['--version'], { auth, gtasks });
-    expect(version).toEqual({ exitCode: 0, stdout: 'gtasks 2.0.0', stderr: '' });
+    expect(version).toEqual({ exitCode: 0, stdout: 'gtasks 2.1.0', stderr: '' });
 
     const listsJson = await runCliCommand(['lists', 'list', '--json'], { auth, gtasks });
     expect(listsJson.exitCode).toBe(0);

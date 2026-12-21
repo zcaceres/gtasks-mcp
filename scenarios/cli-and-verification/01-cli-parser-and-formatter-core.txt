@@ -3,7 +3,7 @@
 # Version and help output (CV-1, D29)
 > run-cli --version
 [exit 0]
-gtasks 2.0.0
+gtasks 2.1.0
 
 > run-cli unknown-cmd
 [exit 1]

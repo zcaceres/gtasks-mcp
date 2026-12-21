@@ -1,4 +1,4 @@
-export const BASE_VERSION = '2.0.0' as const;
+export const BASE_VERSION = '2.1.0' as const;
 
 declare const __GTASKS_BUILD_COMMIT__: string | undefined;
 

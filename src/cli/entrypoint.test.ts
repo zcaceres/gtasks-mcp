@@ -22,7 +22,7 @@ describe('gtasks CLI entrypoint & built dist/ artifacts (CV-2, CV-3, CV-4, D3, D
         encoding: 'utf8',
       });
       expect(ver.status).toBe(0);
-      expect(ver.stdout.trim()).toBe('gtasks 2.0.0');
+      expect(ver.stdout.trim()).toBe('gtasks 2.1.0');
 
       const status = spawnSync(process.execPath, ['run', 'src/cli.ts', 'auth', 'status', '--json'], {
         cwd: process.cwd(),
@@ -63,7 +63,7 @@ describe('gtasks CLI entrypoint & built dist/ artifacts (CV-2, CV-3, CV-4, D3, D
       encoding: 'utf8',
     });
     expect(bunRun.status).toBe(0);
-    expect(bunRun.stdout.trim()).toBe('gtasks 2.0.0');
+    expect(bunRun.stdout.trim()).toBe('gtasks 2.1.0');
 
     const nodeCheck = spawnSync('node', ['dist/cli.js', '--version'], {
       cwd: process.cwd(),
@@ -71,7 +71,7 @@ describe('gtasks CLI entrypoint & built dist/ artifacts (CV-2, CV-3, CV-4, D3, D
     });
     if (nodeCheck.error === undefined) {
       expect(nodeCheck.status).toBe(0);
-      expect(nodeCheck.stdout.trim()).toBe('gtasks 2.0.0');
+      expect(nodeCheck.stdout.trim()).toBe('gtasks 2.1.0');
     }
   });
 

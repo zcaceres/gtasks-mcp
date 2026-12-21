@@ -89,7 +89,7 @@ jobs:
               assert.equal(failed, true);
             }
 
-            // 3. MCP server 2025-11-25 handshake, 13 tools, resources/templates/list (MC-1..MC-6, D12, D23)
+            // 3. MCP server 2025-11-25 handshake, 19 tools, resources/templates/list (MC-1..MC-6, D12, D23)
             const input = [
               JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "ci-smoke", version: "1.0.0" } } }),
               JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
@@ -106,7 +106,7 @@ jobs:
             assert.ok(init.result.capabilities.resources);
 
             const listed = responses.find((r) => r.id === 2);
-            assert.equal(listed.result.tools.length, 13);
+            assert.equal(listed.result.tools.length, 19);
             for (const tool of listed.result.tools) {
               assert.equal(tool.inputSchema.additionalProperties, false);
               assert.equal(typeof tool.annotations.readOnlyHint, "boolean");
@@ -115,13 +115,13 @@ jobs:
             const templates = responses.find((r) => r.id === 3);
             assert.equal(templates.result.resourceTemplates[0].uriTemplate, "gtasks:///lists/{taskListId}/tasks/{taskId}");
 
-            // 4. Read-only mode exposes only the 5 read-only tools (RO-3, D30)
+            // 4. Read-only mode exposes only the 7 read-only tools (RO-3, D30)
             const roOut = execFileSync(process.execPath, ["dist/index.js", "--read-only"], { input, encoding: "utf-8" });
             const roResponses = roOut.trim().split("\n").map((line) => JSON.parse(line));
             const roListed = roResponses.find((r) => r.id === 2);
             assert.deepEqual(
               roListed.result.tools.map((t) => t.name),
-              ["tasklists_list", "tasklists_get", "tasks_list", "tasks_get", "tasks_search"],
+              ["tasklists_list", "tasklists_get", "tasks_list", "tasks_get", "tasks_search", "tasks_tree", "accounts_list"],
             );
 
             console.log("Node.js", process.version, "bundle smoke checks passed");

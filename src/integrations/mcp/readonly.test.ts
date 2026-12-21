@@ -54,7 +54,7 @@ describe('Read-only mode across MCP stdio/SDK, Streamable HTTP, and CLI (RO-1..R
         'accounts_list',
       ]);
 
-      // All 5 read-only tools & both MCP resource operations succeed (RO-4)
+      // Read-only tools & both MCP resource operations succeed (RO-4)
       for (const readCall of [
         { name: 'tasklists_list', args: {} },
         { name: 'tasklists_get', args: { taskListId: '@default' } },

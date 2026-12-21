@@ -1,4 +1,4 @@
-# Google Tasks MCP (`gtasks` v2.0.0)
+# Google Tasks MCP (`gtasks` v2.1.0)
 
 > MCP server (`stdio` and `2025-11-25` Streamable HTTP) and local `gtasks` CLI for managing Google Tasks lists, tasks, and subtasks. Supports Node.js `>= 22` and Bun.
 

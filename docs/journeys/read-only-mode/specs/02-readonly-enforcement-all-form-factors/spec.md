@@ -43,5 +43,5 @@ Enforce invariant **`I1`** across all three Form Factors (`cli`, `mcp-stdio`, `m
 
 ## Tests
 
-- **Integration tests** (`src/integrations/mcp/readonly.test.ts`): `--read-only` parsing in `stdio` and `--http` server args, 5-tool filtering & all 8 local mutation refusals across MCP SDK, live Streamable HTTP, and CLI (including `tasks.readonly` stored credentials and invalid `GTASKS_READ_ONLY` fail-fast), while allowing all 5 read-only tools and MCP resources (`RO-1..RO-4`, `D30`, `I1`).
+- **Integration tests** (`src/integrations/mcp/readonly.test.ts`): `--read-only` parsing in `stdio` and `--http` server args, 7-tool filtering & local mutation refusals across MCP SDK, live Streamable HTTP, and CLI (including `tasks.readonly` stored credentials and invalid `GTASKS_READ_ONLY` fail-fast), while allowing read-only tools and MCP resources (`RO-1..RO-4`, `D30`, `I1`).
 - **Scenario:** `scenarios/read-only-mode/02-readonly-enforcement-all-form-factors.txt`.
