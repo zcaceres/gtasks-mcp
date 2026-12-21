@@ -66,7 +66,7 @@ gtasks tasks list --json
 
 ## MCP Tools (19)
 
-All 19 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
+All 19 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `outputSchema` + `structuredContent` on success, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures. Wherever a tool takes `taskListId`, it also accepts `taskListTitle` (and `tasks_move` / `tasks_move_tree` accept `destinationTasklistTitle`) via exact case-insensitive trimmed matching. Every tool accepts an optional `account` (default `default`).
 
 ### Task Lists (5)
 
@@ -90,8 +90,11 @@ All 19 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 - `tasks_move_tree`: Move a top-level task with its subtasks to another list (`taskId`, `destinationTasklist`, optional `previous`).
 - `tasks_complete_tree`: Complete a task and all its open subtasks (`taskId`).
 - `tasks_undelete`: Restore a deleted task until Google purges it (`taskId`; find it with `tasks_list` `showDeleted: true`).
-- `accounts_list` (read-only): The signed-in Google accounts. Every other tool takes an optional `account` (default `default`).
 - `tasks_create_many`: Create up to 50 tasks in order from an outline; indented lines become subtasks (`outline`).
+
+### Accounts (1)
+
+- `accounts_list` (read-only): List signed-in Google accounts. Every other tool takes an optional `account` (default `default`).
 
 ## MCP Resources
 
@@ -110,7 +113,7 @@ Enable read-only mode via `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`fa
 
 - `GTASKS_CLIENT_ID` & `GTASKS_CLIENT_SECRET`: Inline Desktop OAuth credentials (highest precedence; both must be set if either is used).
 - `GTASKS_OAUTH_KEYS_PATH`: Explicit path to `gcp-oauth.keys.json` (fails explicitly if missing or invalid).
-- `GTASKS_CREDENTIALS_PATH`: Explicit path to `credentials.json` (overrides OS config dir).
+- `GTASKS_CREDENTIALS_PATH`: Explicit path to `credentials.json` (overrides OS config dir and disables `<configDir>/accounts/` scanning).
 - `GTASKS_READ_ONLY`: Strict boolean (`true`/`1`/`false`/`0`) enabling read-only mode.
 - `GTASKS_ALLOWED_HOSTS` / `GTASKS_ALLOWED_ORIGINS`: Comma-separated allowlists for `--http` binds (on a loopback bind they add to the loopback values, for a local reverse proxy).
 - `GTASKS_API_BASE_URL`: Optional API base URL override (`https://` or loopback `http://127.0.0.1` / `http://localhost` only).

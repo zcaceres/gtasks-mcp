@@ -62,7 +62,7 @@
             <rect x="17" y="5" width="2" height="3" fill="#FFFFFF" />
           </svg>
           <span class="brand-wordmark">GTasks MCP</span>
-          <span class="badge-highlight">v2.0</span>
+          <span class="badge-highlight">v2.1</span>
         </a>
       </div>
 
@@ -206,13 +206,18 @@
 npx gtasks auth login --no-browser
 
 # Read-only OAuth scope (tasks.readonly)
-npx gtasks auth login --read-only</code></pre>
+npx gtasks auth login --read-only
+
+# Sign in an additional named Google account (default stays "default")
+npx gtasks auth login --account work</code></pre>
             </div>
           </div>
 
           <p class="section-prose">
-            Credentials are saved to <code>~/.config/gtasks-mcp/credentials.json</code> with <code>0600</code>
-            permissions. Next, connect an MCP client or run the CLI directly:
+            Credentials are saved to <code>~/.config/gtasks-mcp/credentials.json</code> (and
+            <code>accounts/&lt;name&gt;.json</code> for named accounts) with <code>0600</code> permissions. Give
+            <code>gtasks-mcp</code> its own dedicated Google Cloud project so another OAuth client in the same project
+            cannot overwrite its refresh token. Next, connect an MCP client or run the CLI directly:
           </p>
 
           <div class="terminal-block" data-tabs>
@@ -317,8 +322,11 @@ docker run --rm -i \
         <section id="tools" class="doc-section" data-section>
           <h2 class="section-title">MCP Tools &amp; Resources</h2>
           <p class="section-prose">
-            19 tools covering the Google Tasks v1 API, built for MCP <code>2025-11-25</code> with flat JSON Schemas
-            and read-only/destructive annotations for Claude, Gemini, OpenAI, and Cursor.
+            19 tools covering the Google Tasks v1 API, built for MCP <code>2025-11-25</code> with flat JSON Schemas,
+            <code>outputSchema</code> / <code>structuredContent</code> on success, and read-only/destructive annotations
+            for Claude, Gemini, OpenAI, and Cursor. Wherever a tool takes <code>taskListId</code>, it also accepts
+            <code>taskListTitle</code> (exact case-insensitive trimmed match), and every tool accepts an optional
+            <code>account</code> name.
           </p>
 
           <h3 class="subsection-kicker">Task Lists</h3>
@@ -358,7 +366,8 @@ docker run --rm -i \
               <span class="spec-key">tasks_list</span>
               <span class="spec-desc"
                 >List active tasks in <code>@default</code> (<code>maxResults: 20</code>,
-                <code>includeCompleted: false</code>). Supports <code>taskListId</code>, <code>allLists</code>,
+                <code>includeCompleted: false</code>). Supports <code>taskListId</code>/<code>taskListTitle</code>,
+                <code>allLists</code> (with cross-list <code>nextPageToken</code> pagination),
                 <code>showAssigned</code>, <code>showDeleted</code>, and <code>dueMin</code>/<code>dueMax</code>.</span
               >
               <span class="spec-tag">read-only</span>
@@ -367,7 +376,7 @@ docker run --rm -i \
               <span class="spec-key">tasks_get</span>
               <span class="spec-desc"
                 >Fetch a task by <code>taskId</code> (optional <code>taskListId</code>), including
-                <code>webViewLink</code> and <code>assignmentInfo</code>.</span
+                <code>webViewLink</code>, <code>deadline</code>, and <code>assignmentInfo</code>.</span
               >
               <span class="spec-tag">read-only</span>
             </div>
@@ -376,24 +385,34 @@ docker run --rm -i \
               <span class="spec-desc"
                 >Case-insensitive search across <code>title</code> and <code>notes</code>. Defaults to
                 <code>@default</code> and active tasks; opt in to <code>allLists</code> or
-                <code>includeCompleted</code> (scans up to 2,000 tasks per list).</span
+                <code>includeCompleted</code> (scans up to 2,000 tasks per list and reports <code>truncated</code> /
+                <code>stoppedBy</code>).</span
+              >
+              <span class="spec-tag">read-only</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">tasks_tree</span>
+              <span class="spec-desc"
+                >Render a task list (or <code>allLists</code>) as an indented outline with subtasks nested under their
+                parent (reads up to 20 pages per list).</span
               >
               <span class="spec-tag">read-only</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_create</span>
               <span class="spec-desc"
-                >Create a task or subtask with a calendar due date (<code>YYYY-MM-DD</code>), <code>notes</code>,
-                <code>parent</code>, and <code>previous</code>.</span
+                >Create a task or subtask with calendar <code>due</code> and <code>deadline</code> dates
+                (<code>YYYY-MM-DD</code>), <code>notes</code>, <code>parent</code>, and <code>previous</code>.</span
               >
               <span class="spec-tag">write</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">tasks_update</span>
               <span class="spec-desc"
-                >Patch <code>title</code>, <code>notes</code>, <code>due</code>, or <code>status</code>. Pass
-                <code>""</code> or <code>null</code> to clear <code>notes</code> or <code>due</code>; setting
-                <code>status: "needsAction"</code> clears <code>completed</code>.</span
+                >Patch <code>title</code>, <code>notes</code>, <code>due</code>, <code>deadline</code>, or
+                <code>status</code>. Pass <code>""</code> or <code>null</code> to clear <code>notes</code>,
+                <code>due</code>, or <code>deadline</code>; setting <code>status: "needsAction"</code> clears
+                <code>completed</code>.</span
               >
               <span class="spec-tag">write</span>
             </div>
@@ -401,7 +420,38 @@ docker run --rm -i \
               <span class="spec-key">tasks_move</span>
               <span class="spec-desc"
                 >Reorder a task, nest it under <code>parent</code>, place it after <code>previous</code>, or move it to
-                another list with <code>destinationTasklist</code>.</span
+                another list with <code>destinationTasklist</code> or <code>destinationTasklistTitle</code>.</span
+              >
+              <span class="spec-tag">write</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">tasks_move_tree</span>
+              <span class="spec-desc"
+                >Move a top-level task together with its subtasks to another list in order
+                (<code>destinationTasklist</code> / <code>destinationTasklistTitle</code>).</span
+              >
+              <span class="spec-tag">write</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">tasks_complete_tree</span>
+              <span class="spec-desc"
+                >Complete a task and all of its open subtasks in one tool call (<code>taskId</code>).</span
+              >
+              <span class="spec-tag">write</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">tasks_create_many</span>
+              <span class="spec-desc"
+                >Create up to 50 tasks in order from an indented text <code>outline</code> (indented lines become
+                subtasks).</span
+              >
+              <span class="spec-tag">write</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">tasks_undelete</span>
+              <span class="spec-desc"
+                >Restore a deleted task before Google purges it (<code>taskId</code>; find deleted tasks with
+                <code>tasks_list</code> <code>showDeleted: true</code>).</span
               >
               <span class="spec-tag">write</span>
             </div>
@@ -417,6 +467,18 @@ docker run --rm -i \
                 <code>@default</code>).</span
               >
               <span class="spec-tag is-destructive">destructive</span>
+            </div>
+          </div>
+
+          <h3 class="subsection-kicker">Accounts</h3>
+          <div class="spec-list">
+            <div class="spec-row">
+              <span class="spec-key">accounts_list</span>
+              <span class="spec-desc"
+                >List signed-in Google accounts. Every other tool accepts an optional <code>account</code> parameter
+                (default <code>default</code>).</span
+              >
+              <span class="spec-tag">read-only</span>
             </div>
           </div>
 
@@ -451,8 +513,8 @@ docker run --rm -i \
             <div class="spec-row">
               <span class="spec-key">gtasks auth</span>
               <span class="spec-desc"
-                ><code>login [--no-browser] [--read-only]</code>, <code>status [--read-only]</code>, and
-                <code>logout</code>.</span
+                ><code>login [--no-browser] [--read-only] [--account &lt;name&gt;]</code>,
+                <code>status [--read-only]</code>, and <code>logout</code>.</span
               >
             </div>
             <div class="spec-row">
@@ -463,7 +525,8 @@ docker run --rm -i \
               <span class="spec-key">gtasks tasks</span>
               <span class="spec-desc"
                 ><code>list</code>, <code>get</code>, <code>search</code>, <code>create</code>, <code>update</code>,
-                <code>move</code>, <code>delete</code>, and <code>clear</code>.</span
+                <code>move</code>, <code>delete</code>, and <code>clear</code> (supports <code>--due</code>,
+                <code>--deadline</code>, <code>--clear-due</code>, <code>--clear-deadline</code>).</span
               >
             </div>
             <div class="spec-row">
@@ -474,10 +537,9 @@ docker run --rm -i \
               >
             </div>
             <div class="spec-row">
-              <span class="spec-key">--json / --read-only</span>
+              <span class="spec-key">--json / --read-only<br />--account &lt;name&gt;</span>
               <span class="spec-desc"
-                >Global flags for JSON output or blocking mutations on any <code>lists</code> or <code>tasks</code>
-                command.</span
+                >Global flags for JSON output, blocking mutations, or targeting a named Google account.</span
               >
             </div>
           </div>
@@ -491,15 +553,16 @@ docker run --rm -i \
               <pre><code># Check credentials and current mode
 gtasks auth status
 
-# List active tasks across all lists as JSON
+# List active tasks across all lists as JSON (or target a named account)
 gtasks tasks list --all-lists --json
+gtasks tasks list --account work
 
-# Create a task, then add a subtask under it
-gtasks tasks create "Prepare release notes" --due 2026-07-15 --notes "Include CLI flags"
+# Create a task with a due date and deadline, then add a subtask under it
+gtasks tasks create "Prepare release notes" --due 2026-07-15 --deadline 2026-07-18 --notes "Include CLI flags"
 gtasks tasks create "Verify Docker image" --parent &lt;taskId&gt;
 
-# Clear a due date, mark complete, or move to another list
-gtasks tasks update &lt;taskId&gt; --clear-due --status completed
+# Clear a due date or deadline, mark complete, or move to another list
+gtasks tasks update &lt;taskId&gt; --clear-due --clear-deadline --status completed
 gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             </div>
           </div>
@@ -532,12 +595,12 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_ALLOWED_HOSTS</span>
-              <span class="spec-desc">Comma-separated <code>Host</code> allowlist when running behind a proxy or non-loopback interface.</span>
+              <span class="spec-desc">Comma-separated <code>Host</code> allowlist for non-loopback binds, or added alongside loopback defaults behind a local reverse proxy (e.g. <code>tailscale serve</code>).</span>
               <span class="spec-tag">optional</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_ALLOWED_ORIGINS</span>
-              <span class="spec-desc">Comma-separated <code>Origin</code> allowlist for browser clients on non-loopback binds.</span>
+              <span class="spec-desc">Comma-separated <code>Origin</code> allowlist for non-loopback binds or local reverse-proxy hostnames on loopback binds.</span>
               <span class="spec-tag">optional</span>
             </div>
           </div>
@@ -603,7 +666,15 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             <div class="spec-row">
               <span class="spec-key">@default protection</span>
               <span class="spec-desc"
-                >Attempts to delete the <code>@default</code> task list are rejected locally before calling Google.</span
+                >Attempts to delete the <code>@default</code> task list or pass <code>.</code> / <code>..</code> IDs are
+                rejected locally before calling Google.</span
+              >
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Retries &amp; deadlines</span>
+              <span class="spec-desc"
+                >Up to 3 bounded retries for rate limits and transient failures (never retrying <code>POST</code> after
+                send), with a 120-second per-call MCP tool deadline.</span
               >
             </div>
           </div>
@@ -624,7 +695,7 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_CREDENTIALS_PATH</span>
-              <span class="spec-desc">Custom path for stored OAuth credentials (overrides the OS config directory).</span>
+              <span class="spec-desc">Custom path for stored OAuth credentials (overrides the OS config directory and disables <code>accounts/</code> scanning).</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_READ_ONLY</span>
