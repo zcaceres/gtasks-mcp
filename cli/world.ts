@@ -18,7 +18,7 @@ export type World = {
   readonly gtasks: GTasksMock;
   /** Other signed-in Accounts' Google Tasks, each its own mock (D43); `gtasks` is `default`'s. */
   readonly gtasksAccounts: Map<string, GTasksMock>;
-  /** How long each Google Tasks API call takes on the world clock (`gtasks slow 70s`); 0 by default (D45). */
+  /** How long each Google Tasks API call takes on the world clock (`gtasks slow 70s`); 0 by default (D44). */
   readonly gtasksLatency: { ms: number };
 };
 

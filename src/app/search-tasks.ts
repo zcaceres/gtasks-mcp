@@ -7,7 +7,7 @@ import { filterTasksByQuery } from '../tasks/queries.ts';
 export type SearchTasksError = { readonly taskListId: TaskListId; readonly error: GTasksApiError };
 
 /**
- * Searches one Task List, or every list in order (D20, D61): reads each list page by page up to the scan cap, and stops
+ * Searches one Task List, or every list in order (D20, D35): reads each list page by page up to the scan cap, and stops
  * at maxResults matches. Whenever it stops with tasks left unread, it says why, so a short answer is never mistaken
  * for a complete one.
  */

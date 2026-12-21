@@ -46,6 +46,7 @@ export const createLiveMcpService = (
     });
     return createMcpService({
       gtasks,
+      account,
       ...(configuredReadOnly ? { readOnly: true } : {}),
       ...(accounts !== undefined ? { accounts } : {}),
       getAccessMode: async (): Promise<Result<'read-only' | 'read-write', string>> => {

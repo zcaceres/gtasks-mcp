@@ -21,14 +21,14 @@ export const gtasks: Command = {
       return ok([`account ${account.value} signed in with an empty "My Tasks" (id: ${created.value.id})`]);
     }
     if (action === 'slow' && code) {
-      // Each Google Tasks API call now takes this long on the world clock (D45).
+      // Each Google Tasks API call now takes this long on the world clock (D44).
       const match = /^(\d+)s$/.exec(code);
       if (!match?.[1]) return err(`usage: ${gtasks.usage}`);
       world.gtasksLatency.ms = Number.parseInt(match[1], 10) * 1000;
       return ok([`each gtasks call now takes ${match[1]}s`]);
     }
     if (action === 'endless-pages') {
-      // Google keeps answering tasks.list with an empty page that names a next one (D20, D36).
+      // Google keeps answering tasks.list with an empty page that names a next one (D20, D39).
       world.gtasks.endlessEmptyPages();
       return ok(['every tasks.list page is now empty with a next page token']);
     }

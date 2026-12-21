@@ -1,4 +1,6 @@
-export const CLI_VERSION = '2.0.0' as const;
+import { APP_VERSION } from '../shared/version.ts';
+
+export const CLI_VERSION = APP_VERSION;
 
 export type CliCommand =
   | { readonly kind: 'help' }
@@ -63,6 +65,7 @@ export type CliCommand =
       readonly taskListId?: string;
       readonly notes?: string;
       readonly due?: string;
+      readonly deadline?: string;
       readonly parent?: string;
       readonly previous?: string;
       readonly readOnly?: boolean;
@@ -75,6 +78,7 @@ export type CliCommand =
       readonly title?: string;
       readonly notes?: string | null;
       readonly due?: string | null;
+      readonly deadline?: string | null;
       readonly status?: 'needsAction' | 'completed';
       readonly readOnly?: boolean;
       readonly json: boolean;

@@ -53,6 +53,7 @@ export const runCliMain = async (argv: readonly string[]): Promise<number> => {
   const result = await runCliCommand(commandArgv, {
     auth,
     gtasks,
+    ...(split.value.account !== undefined ? { account: split.value.account } : {}),
     onAuthUrl: (authUrl: string) => {
       process.stderr.write(`Open this URL in your browser to authorize Google Tasks:\n${authUrl}\n`);
     },

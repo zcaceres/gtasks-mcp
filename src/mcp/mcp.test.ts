@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { createMcpService } from '../app/mcp-service.ts';
+import { AccountName } from '../auth/nouns.ts';
 import { createClockMock } from '../integrations/clock/mock.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { TaskId, TaskListId } from '../shared/types.ts';
@@ -7,7 +8,7 @@ import { encodeResourceCursor, formatTaskResourceUri, mcpToolCatalog, taskResour
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from './verbs.ts';
 
 describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => {
-  it('exposes all 21 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
+  it('exposes all 19 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
     const tools = mcpToolCatalog();
     expect(tools.map((t) => t.name)).toEqual([
       'tasklists_list',
@@ -24,8 +25,6 @@ describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => 
       'tasks_move',
       'tasks_delete',
       'tasks_clear',
-      'tasks_indent',
-      'tasks_outdent',
       'tasks_move_tree',
       'tasks_complete_tree',
       'tasks_create_many',
@@ -77,7 +76,7 @@ describe('Task Resource URI & composite cursor parsing (MC-4, MC-5, D9, D25)', (
       'gtasks:///lists/list_1/tasks/',
       'gtasks:///lists/list_1/tasks/task_1?extra=1',
       'gtasks:///lists/list_1/other/task_1',
-      // Dot segments, raw or percent-encoded (D44).
+      // Dot segments, raw or percent-encoded (D34).
       'gtasks:///lists/../tasks/task_1',
       'gtasks:///lists/list_1/tasks/.',
       'gtasks:///lists/%2E%2E/tasks/task_1',
@@ -225,7 +224,7 @@ describe('App-level MCP service dispatch & resource pagination (MC-2..MC-5)', ()
   });
 });
 
-describe('Task lists by title (D35)', () => {
+describe('Task lists by title (D38)', () => {
   it('advertises taskListTitle wherever a task list id is taken, and destinationTasklistTitle on tasks_move', () => {
     const catalog = mcpToolCatalog();
     const byName = new Map(catalog.map((tool) => [tool.name, tool]));
@@ -297,9 +296,40 @@ describe('Task lists by title (D35)', () => {
     });
     expect(listCalls).toBe(0);
   });
+
+  it('validates arguments and allLists conflicts locally before calling listTaskLists (D38)', async () => {
+    const mock = createGTasksMock();
+    let listCalls = 0;
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTaskLists: async (req) => {
+          listCalls += 1;
+          return mock.listTaskLists(req);
+        },
+      },
+    });
+    const extraKey = await service.callTool('tasks_list', { taskListTitle: 'Work', bogus: true });
+    expect(extraKey.isError).toBe(true);
+    expect(extraKey.text).toContain('unrecognized key(s)');
+
+    const missingTitle = await service.callTool('tasks_create', { taskListTitle: 'Work' });
+    expect(missingTitle.isError).toBe(true);
+
+    const conflict = await service.callTool('tasks_list', { allLists: true, taskListTitle: 'Work' });
+    expect(conflict).toEqual({ isError: true, text: 'Cannot combine allLists with taskListTitle' });
+
+    const treeConflict = await service.callTool('tasks_tree', { allLists: true, taskListTitle: 'Work' });
+    expect(treeConflict).toEqual({ isError: true, text: 'Cannot combine allLists with taskListTitle' });
+
+    const blankTitle = await service.callTool('tasks_list', { taskListTitle: '   ' });
+    expect(blankTitle).toEqual({ isError: true, text: 'taskListTitle must not be blank' });
+
+    expect(listCalls).toBe(0);
+  });
 });
 
-describe('Paging caps (D20, D36)', () => {
+describe('Paging caps (D20, D39)', () => {
   it('stops tasks_tree after 20 pages even when Google keeps sending empty pages with a next token', async () => {
     const mock = createGTasksMock();
     mock.endlessEmptyPages();
@@ -327,13 +357,13 @@ describe('Paging caps (D20, D36)', () => {
     expect(searched).toMatchObject({ isError: false, structured: { truncated: true } });
 
     pages = 0;
-    const indented = await service.callTool('tasks_indent', { taskListId: 'list_work', taskId: 'task_w1' });
+    const completed = await service.callTool('tasks_complete_tree', { taskListId: 'list_work', taskId: 'task_w1' });
     expect(pages).toBe(20);
-    expect(indented.isError).toBe(true);
+    expect(completed.isError).toBe(true);
   });
 });
 
-describe('Tool call deadline (D45)', () => {
+describe('Tool call deadline (D44)', () => {
   const limit = 'Stopped: this tool call reached its 120s limit';
 
   it('stops a fanned-out read between Google calls once 120s have passed, naming how far it got', async () => {
@@ -379,5 +409,35 @@ describe('Tool call deadline (D45)', () => {
     // The next call has its own 120s.
     const again = await service.callTool('tasks_get', { taskId: 'task_1' });
     expect(again.isError).toBe(false);
+  });
+
+  it('refuses unknown tools and server-level read-only writes before looking up accounts, and names the account on 401 (D43, I1)', async () => {
+    let lookups = 0;
+    const mock = createGTasksMock();
+    const service = createMcpService({
+      gtasks: mock,
+      readOnly: true,
+      accounts: {
+        list: async () => ({ ok: true, value: ['default', 'work'] }),
+        serviceFor: async () => {
+          lookups += 1;
+          return { ok: false, error: 'should not be called' };
+        },
+      },
+    });
+    const unknown = await service.callTool('bogus_tool', { account: 'missing' });
+    expect(unknown).toEqual({ isError: true, text: 'Unknown tool: bogus_tool' });
+    const blocked = await service.callTool('tasks_create', { account: 'missing', title: 'Nope' });
+    expect(blocked).toEqual({
+      isError: true,
+      text: 'Read-only mode is active: mutating operation "tasks_create" is refused.',
+    });
+    expect(lookups).toBe(0);
+
+    mock.failNext({ kind: 'http', status: 401, message: 'unauthorized' });
+    const workService = createMcpService({ gtasks: mock, account: AccountName('work') });
+    const unauth = await workService.callTool('tasks_list', {});
+    expect(unauth.isError).toBe(true);
+    expect(unauth.text).toContain('`gtasks auth login --account work`');
   });
 });

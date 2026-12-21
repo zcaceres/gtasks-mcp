@@ -3,7 +3,7 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 export const MCP_RESOURCE_URI_PREFIX = 'gtasks:///lists/' as const;
 export const MCP_RESOURCE_TEMPLATE_URI = 'gtasks:///lists/{taskListId}/tasks/{taskId}' as const;
 export const DEFAULT_RESOURCE_PAGE_SIZE = 20;
-/** The longest one MCP tool call may keep calling Google Tasks API: checked before each call (D45). */
+/** The longest one MCP tool call may keep calling Google Tasks API: checked before each call and retry (D44). */
 export const MCP_TOOL_CALL_DEADLINE_MS = 120_000;
 
 export const MCP_TOOL_NAMES = [
@@ -21,8 +21,6 @@ export const MCP_TOOL_NAMES = [
   'tasks_move',
   'tasks_delete',
   'tasks_clear',
-  'tasks_indent',
-  'tasks_outdent',
   'tasks_move_tree',
   'tasks_complete_tree',
   'tasks_create_many',
@@ -32,7 +30,7 @@ export const MCP_TOOL_NAMES = [
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
 
-/** An argument naming a Task List by title, and the id argument it stands in for (D35). */
+/** An argument naming a Task List by title, and the id argument it stands in for (D38). */
 export type TaskListTitleArg =
   | { readonly titleArg: 'taskListTitle'; readonly idArg: 'taskListId' }
   | { readonly titleArg: 'destinationTasklistTitle'; readonly idArg: 'destinationTasklist' };
@@ -59,7 +57,7 @@ export type McpToolInputSchema = {
   readonly additionalProperties: false;
 };
 
-/** A JSON Schema node describing part of a tool's Structured Content (D34). */
+/** A JSON Schema node describing part of a tool's Structured Content (D37). */
 export type McpOutputSchemaNode =
   | {
       readonly type: 'string' | 'boolean' | 'integer';
@@ -74,7 +72,7 @@ export type McpOutputSchemaNode =
       readonly required?: readonly string[];
     };
 
-/** A tool's `outputSchema`: the shape of the Structured Content it returns on success (D34). */
+/** A tool's `outputSchema`: the shape of the Structured Content it returns on success (D37). */
 export type McpToolOutputSchema = {
   readonly type: 'object';
   readonly properties: Readonly<Record<string, McpOutputSchemaNode>>;
@@ -204,8 +202,6 @@ export type McpToolCall =
       readonly tool: 'tasks_clear';
       readonly args: { readonly taskListId?: string };
     }
-  | { readonly tool: 'tasks_indent'; readonly args: OneTaskArgs }
-  | { readonly tool: 'tasks_outdent'; readonly args: OneTaskArgs }
   | {
       readonly tool: 'tasks_move_tree';
       readonly args: OneTaskArgs & { readonly destinationTasklist: string; readonly previous?: string };
@@ -215,10 +211,10 @@ export type McpToolCall =
   | { readonly tool: 'accounts_list'; readonly args: Record<string, never> }
   | { readonly tool: 'tasks_create_many'; readonly args: { readonly taskListId?: string; readonly outline: string } };
 
-/** Structured Content: the JSON object a successful tool call returns beside its text (D34). */
+/** Structured Content: the JSON object a successful tool call returns beside its text (D37). */
 export type McpStructuredContent = Readonly<Record<string, unknown>>;
 
-/** Arguments of the tools that act on one task by id (D37, D39). */
+/** Arguments of the tools that act on one task by id (D40, D42). */
 type OneTaskArgs = { readonly taskListId?: string; readonly taskId: string };
 
 export type McpToolResult =

@@ -1,7 +1,8 @@
-import { DEFAULT_ACCOUNT } from '../auth/nouns.ts';
+import { type AccountName, DEFAULT_ACCOUNT } from '../auth/nouns.ts';
 import { parseAccountName } from '../auth/verbs.ts';
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
+  MCP_TOOL_CALL_DEADLINE_MS,
   MCP_TOOL_NAMES,
   type McpError,
   type McpStructuredContent,
@@ -21,6 +22,7 @@ import {
   toolCallDeadlinePassed,
 } from '../mcp/queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from '../mcp/verbs.ts';
+import { runWithCallDeadline } from '../shared/deadline.ts';
 import { err, type GTasksApiError, ok, type Result, type TaskId, type TaskListId } from '../shared/types.ts';
 import type { TaskList } from '../tasklists/nouns.ts';
 import type {
@@ -62,9 +64,7 @@ import {
   mapTaskApiError,
   parseTaskOutline,
   planCompleteTree,
-  planIndent,
   planMoveTree,
-  planOutdent,
   validateClearTasksRequest,
   validateCreateTaskRequest,
   validateDeleteTaskRequest,
@@ -100,9 +100,11 @@ export type CreateMcpServiceOptions = {
   readonly defaultResourcePageSize?: number;
   readonly readOnly?: boolean;
   readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
+  /** The Account this service acts as; `default` when omitted (D43). */
+  readonly account?: AccountName;
   /** The other signed-in Accounts; without it only `default` exists (D43). */
   readonly accounts?: McpAccounts;
-  /** The clock a tool call's deadline is measured on (D45); the real clock when left out. */
+  /** The clock a tool call's deadline is measured on (D44); the real clock when left out. */
   readonly now?: Now;
 };
 
@@ -173,7 +175,7 @@ export const beforeEachGoogleCall = (
 /**
  * App-level MCP dispatcher linking `src/mcp/`, `src/tasklists/`, and `src/tasks/` over port interfaces.
  * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server. Each tool call gets its own deadline
- * (D45), checked before every Google Tasks API call it makes; resources make one bounded call per list.
+ * (D44), checked before every Google Tasks API call and threaded into REST retries; resources make one bounded call per list.
  */
 export const createMcpService = (options: CreateMcpServiceOptions): McpService => {
   const now: Now = options.now ?? (() => new Date());
@@ -182,6 +184,7 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
     ...service,
     callTool: (name: string, rawArgs: unknown): Promise<McpToolResult> => {
       const startedAt = now();
+      const deadlineAtMs = startedAt.getTime() + MCP_TOOL_CALL_DEADLINE_MS;
       let googleCalls = 0;
       const gtasks = beforeEachGoogleCall(options.gtasks, () => {
         if (toolCallDeadlinePassed(startedAt, now())) {
@@ -190,7 +193,16 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
         googleCalls += 1;
         return undefined;
       });
-      return createUnguardedMcpService({ ...options, gtasks }).callTool(name, rawArgs);
+      return runWithCallDeadline(deadlineAtMs, async () => {
+        const res = await createUnguardedMcpService({ ...options, gtasks }).callTool(name, rawArgs);
+        if (res.isError && options.account !== undefined && options.account !== DEFAULT_ACCOUNT) {
+          return {
+            isError: true,
+            text: res.text.replaceAll('`gtasks auth login`', `\`gtasks auth login --account ${options.account}\``),
+          };
+        }
+        return res;
+      });
     },
   };
 };
@@ -219,35 +231,52 @@ const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService
   };
 
   /**
-   * Replaces each task list title argument the tool accepts with the id it resolves to (D35), so the strict tool
-   * parser only ever sees ids. Task lists are fetched once, and only when a title is given.
+   * Replaces each task list title argument the tool accepts with the id it resolves to (D38), so the strict tool
+   * parser only ever sees ids. Arguments and conflicting flags are validated locally before listing Task Lists.
    */
   const resolveTitleArgs = async (tool: McpToolName, rawArgs: unknown): Promise<Result<unknown, string>> => {
     if (typeof rawArgs !== 'object' || rawArgs === null || Array.isArray(rawArgs)) return ok(rawArgs);
     const titleArgs = taskListTitleArgs(tool);
-    let lists: readonly TaskList[] | undefined;
-    const resolvedArgs: Record<string, unknown> = {};
+    const pending: { readonly titleArg: string; readonly idArg: string; readonly value: string }[] = [];
+    const placeholderArgs: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(rawArgs)) {
       const titleArg = titleArgs.find((arg) => arg.titleArg === key);
       if (titleArg === undefined) {
-        resolvedArgs[key] = value;
+        placeholderArgs[key] = value;
         continue;
       }
       if (typeof value !== 'string') return err(`Invalid arguments for ${tool}: ${key}: expected a string`);
       if (Object.hasOwn(rawArgs, titleArg.idArg)) return err(`Cannot combine ${key} with ${titleArg.idArg}`);
-      if (lists === undefined) {
-        const listed = await listAllTaskLists();
-        if (!listed.ok) return err(listed.error.message);
-        lists = listed.value;
-      }
-      const resolved = resolveTaskListTitle(lists, value);
+      if (value.trim().length === 0) return err(`${key} must not be blank`);
+      pending.push({ titleArg: key, idArg: titleArg.idArg, value });
+      placeholderArgs[titleArg.idArg] = '__pending_title_lookup__';
+    }
+    if (pending.length === 0) return ok(rawArgs);
+
+    const precheck = parseMcpToolCall(tool, placeholderArgs);
+    if (!precheck.ok) return err(precheck.error.message);
+    if (
+      (precheck.value.tool === 'tasks_list' ||
+        precheck.value.tool === 'tasks_search' ||
+        precheck.value.tool === 'tasks_tree') &&
+      precheck.value.args.allLists === true &&
+      pending.some((item) => item.titleArg === 'taskListTitle')
+    ) {
+      return err('Cannot combine allLists with taskListTitle');
+    }
+
+    const listed = await listAllTaskLists();
+    if (!listed.ok) return err(listed.error.message);
+    const resolvedArgs: Record<string, unknown> = { ...placeholderArgs };
+    for (const item of pending) {
+      const resolved = resolveTaskListTitle(listed.value, item.value);
       if (!resolved.ok) return err(resolved.error.message);
-      resolvedArgs[titleArg.idArg] = resolved.value;
+      resolvedArgs[item.idArg] = resolved.value;
     }
     return ok(resolvedArgs);
   };
 
-  /** Reads every open and completed (not hidden) task of a list, for the subtask tools (D37-D39). */
+  /** Reads every open and completed (not hidden) task of a list, for the tree mutation tools (D40). */
   const readAllTasks = async (taskListId: TaskListId): Promise<Result<readonly Task[], string>> => {
     const items: Task[] = [];
     let pageToken: string | undefined;
@@ -287,10 +316,18 @@ const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService
 
   return {
     callTool: async (name: string, rawArgsWithAccount: unknown): Promise<McpToolResult> => {
+      const tool = MCP_TOOL_NAMES.find((candidate) => candidate === name);
+      if (tool === undefined) {
+        return errText(`Unknown tool: ${name}`);
+      }
+      // Enforce server-wide read-only refusal before account lookup so blocked writes never enumerate accounts (I1, D43).
+      if (options.readOnly === true && isMutatingMcpTool(tool)) {
+        return errText(`Read-only mode is active: mutating operation "${tool}" is refused.`);
+      }
       // Another Account's call goes to a service acting as it, which applies every rule below itself (D43).
       const split = splitAccountArg(rawArgsWithAccount);
       if (!split.ok) return errText(split.error);
-      if (split.value.account !== undefined && name !== 'accounts_list') {
+      if (split.value.account !== undefined && tool !== 'accounts_list') {
         const account = parseAccountName(split.value.account);
         if (!account.ok) return errText(account.error.message);
         if (account.value !== DEFAULT_ACCOUNT) {
@@ -302,12 +339,11 @@ const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService
           return other.value.callTool(name, split.value.rest);
         }
       }
-      const rawArgs = name === 'accounts_list' ? rawArgsWithAccount : split.value.rest;
-      const tool = MCP_TOOL_NAMES.find((candidate) => candidate === name);
+      const rawArgs = tool === 'accounts_list' ? rawArgsWithAccount : split.value.rest;
       // Refuse mutations before any Google Tasks API call, title lookups included (I1).
-      const refused = tool !== undefined ? await refuseIfReadOnly(tool) : undefined;
+      const refused = await refuseIfReadOnly(tool);
       if (refused !== undefined) return refused;
-      const titled = tool !== undefined ? await resolveTitleArgs(tool, rawArgs) : ok(rawArgs);
+      const titled = await resolveTitleArgs(tool, rawArgs);
       if (!titled.ok) return errText(titled.error);
       const parsed = parseMcpToolCall(name, titled.value);
       if (!parsed.ok) {
@@ -425,7 +461,7 @@ const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService
           ): Promise<Result<{ readonly items: readonly Task[]; readonly truncated: boolean }, string>> => {
             const items: Task[] = [];
             let pageToken: string | undefined;
-            // At most MAX_SEARCH_SCAN_PAGES pages, however many tasks they hold, empty ones included (D36).
+            // At most MAX_SEARCH_SCAN_PAGES pages, however many tasks they hold, empty ones included (D39).
             for (let pageIdx = 0; pageIdx < MAX_SEARCH_SCAN_PAGES; pageIdx++) {
               const page = await gtasks.listTasks({
                 taskListId: listId,
@@ -528,21 +564,6 @@ const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService
           return okResult([`cleared completed tasks from ${validated.value.taskListId}`], {
             cleared: { taskListId: validated.value.taskListId },
           });
-        }
-        case 'tasks_indent':
-        case 'tasks_outdent': {
-          const validated = validateOneTaskRequest(call.args);
-          if (!validated.ok) return errText(validated.error.message);
-          const { taskListId, taskId } = validated.value;
-          const all = await readAllTasks(taskListId);
-          if (!all.ok) return errText(all.error);
-          const plan = call.tool === 'tasks_indent' ? planIndent(all.value, taskId) : planOutdent(all.value, taskId);
-          if (!plan.ok) return errText(plan.error.message);
-          const moved = await gtasks.moveTask({ taskListId, taskId, ...plan.value });
-          if (!moved.ok) return errText(mapTaskApiError(moved.error, taskId).message);
-          const verb = call.tool === 'tasks_indent' ? 'indented' : 'outdented';
-          const where = moved.value.parent !== undefined ? `under ${moved.value.parent}` : 'to the top level';
-          return okResult([`${verb} ${describeTask(moved.value)} ${where}`], { task: moved.value });
         }
         case 'tasks_move_tree': {
           const validated = validateMoveTaskRequest(call.args);

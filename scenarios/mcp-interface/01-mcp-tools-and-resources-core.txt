@@ -16,8 +16,6 @@ tasks_update [ro=false dest=false idem=true open=true]
 tasks_move [ro=false dest=false idem=true open=true]
 tasks_delete [ro=false dest=true idem=true open=true]
 tasks_clear [ro=false dest=true idem=true open=true]
-tasks_indent [ro=false dest=false idem=true open=true]
-tasks_outdent [ro=false dest=false idem=true open=true]
 tasks_move_tree [ro=false dest=false idem=true open=true]
 tasks_complete_tree [ro=false dest=false idem=true open=true]
 tasks_create_many [ro=false dest=false idem=false open=true]
@@ -99,6 +97,6 @@ updated: 2026-01-05T08:20:00.000Z
 > read-task-resource gtasks:///legacy_id_only
 error: Invalid Task Resource URI "gtasks:///legacy_id_only": expected gtasks:///lists/<taskListId>/tasks/<taskId>
 
-# A "." or ".." id in a Task Resource URI, raw or percent-encoded, is refused (D44)
+# A "." or ".." id in a Task Resource URI, raw or percent-encoded, is refused (D34)
 > read-task-resource gtasks:///lists/%2E%2E/tasks/task_w1
 error: Invalid Task Resource URI "gtasks:///lists/%2E%2E/tasks/task_w1": expected gtasks:///lists/<taskListId>/tasks/<taskId>

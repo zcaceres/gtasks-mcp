@@ -1,4 +1,5 @@
 import { beforeEachGoogleCall, createMcpService, type McpAccounts } from '../../src/app/mcp-service.ts';
+import { AccountName } from '../../src/auth/nouns.ts';
 import { createAuthRuntime } from '../../src/integrations/oauth/runtime.ts';
 import { mcpToolCatalog } from '../../src/mcp/queries.ts';
 import { err, ok } from '../../src/shared/types.ts';
@@ -7,7 +8,7 @@ import type { Command } from '../command.ts';
 export const mcpToolCatalogCommand: Command = {
   kind: 'domain',
   usage: 'mcp-tool-catalog [--read-only]',
-  summary: 'inspect derived MCP Tool Catalog with MCP 2025-11-25 annotations (5 tools with --read-only, 13 otherwise)',
+  summary: 'inspect derived MCP Tool Catalog with MCP 2025-11-25 annotations (7 tools with --read-only, 19 otherwise)',
   run: async (args) => {
     const readOnly = args.includes('--read-only');
     if (args.some((arg) => arg !== '--read-only')) return err(`usage: ${mcpToolCatalogCommand.usage}`);
@@ -65,6 +66,7 @@ export const mcpCallToolCommand: Command = {
         return ok(
           createMcpService({
             gtasks: other,
+            account: AccountName(name),
             now: world.clock.now,
             ...(flagReadOnly ? { readOnly: true } : {}),
             getAccessMode,
@@ -72,7 +74,7 @@ export const mcpCallToolCommand: Command = {
         );
       },
     };
-    // Google's latency, played on the world clock: each call moves it on before answering (D45).
+    // Google's latency, played on the world clock: each call moves it on before answering (D44).
     const gtasks = beforeEachGoogleCall(world.gtasks, () => {
       world.clock.advance({ ms: world.gtasksLatency.ms });
       return undefined;

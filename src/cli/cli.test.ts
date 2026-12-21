@@ -7,6 +7,7 @@ import { createFsMock } from '../integrations/fs/mock.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { createOAuthMock } from '../integrations/oauth/mock.ts';
 import { createAuthRuntime } from '../integrations/oauth/runtime.ts';
+import { formatBuildVersion } from '../shared/version.ts';
 import { formatCliHelp, formatJsonOutput } from './queries.ts';
 import { parseCliArgs, validateApiBaseUrl } from './verbs.ts';
 
@@ -228,6 +229,38 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
     expect(jsonOut.exitCode).toBe(0);
     expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true, stoppedBy: 'scan-cap' });
   });
+
+  it('supports --deadline and --clear-deadline on tasks create and update (D41)', async () => {
+    const env = createEnvMock();
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const gtasks = createGTasksMock(now);
+    const auth = createAuthRuntime({
+      readEnv: env.read,
+      fs,
+      oauth: {
+        exchangeCode: oauth.exchangeCode,
+        refreshToken: oauth.refreshToken,
+        revokeToken: oauth.revokeToken,
+      },
+      now,
+    });
+    const created = await runCliCommand(
+      ['tasks', 'create', 'File taxes', '--due', '2026-04-01', '--deadline', '2026-04-15', '--json'],
+      { auth, gtasks },
+    );
+    expect(created.exitCode).toBe(0);
+    const createdTask = JSON.parse(created.stdout);
+    expect(createdTask.deadline).toBe('2026-04-15');
+
+    const cleared = await runCliCommand(['tasks', 'update', createdTask.id, '--clear-deadline', '--json'], {
+      auth,
+      gtasks,
+    });
+    expect(cleared.exitCode).toBe(0);
+    expect(JSON.parse(cleared.stdout).deadline).toBeUndefined();
+  });
 });
 
 describe('Accounts on the CLI and in the auth runtime (D43)', () => {
@@ -244,6 +277,49 @@ describe('Accounts on the CLI and in the auth runtime (D43)', () => {
     expect(splitAccountFlag(['--account'])).toEqual({ ok: false, error: '--account needs a name' });
     expect(splitAccountFlag(['--account', 'a', '--account', 'b']).ok).toBe(false);
     expect(splitAccountFlag(['--account', 'Bad Name']).ok).toBe(false);
+    expect(splitAccountFlag(['tasks', 'create', '--', '--account', 'literal'])).toEqual({
+      ok: true,
+      value: { argv: ['tasks', 'create', '--', '--account', 'literal'] },
+    });
+  });
+
+  it('does not scan accounts/ when GTASKS_CREDENTIALS_PATH is set and formats account-aware 401 errors (D43)', async () => {
+    const env = createEnvMock();
+    env.set('GTASKS_CLIENT_ID', 'client-id');
+    env.set('GTASKS_CLIENT_SECRET', 'client-secret');
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const ports = {
+      exchangeCode: oauth.exchangeCode,
+      refreshToken: oauth.refreshToken,
+      revokeToken: oauth.revokeToken,
+    };
+    const workPath = resolveCredentialsPath(env.read(), AccountName('work'));
+    if (!workPath.ok) throw new Error('expected work path');
+    await fs.writeFile(workPath.value, '{"refresh_token":"r"}', 0o600);
+
+    env.set('GTASKS_CREDENTIALS_PATH', '/isolated/creds.json');
+    await fs.writeFile('/isolated/creds.json', '{"refresh_token":"r"}', 0o600);
+    const isolatedRuntime = createAuthRuntime({ readEnv: env.read, fs, oauth: ports, now });
+    expect(await isolatedRuntime.listAccounts()).toEqual({ ok: true, value: [AccountName('default')] });
+
+    const gtasks = createGTasksMock(now);
+    gtasks.failNext({ kind: 'http', status: 401, message: 'unauthorized' });
+    const failed = await runCliCommand(['tasks', 'list'], {
+      auth: isolatedRuntime,
+      gtasks,
+      account: AccountName('work'),
+    });
+    expect(failed.exitCode).toBe(1);
+    expect(failed.stderr).toContain('`gtasks auth login --account work`');
+  });
+
+  it('formats opt-in build commit metadata only for valid git SHAs (D45)', () => {
+    expect(formatBuildVersion('2.0.0')).toBe('2.0.0');
+    expect(formatBuildVersion('2.0.0', '')).toBe('2.0.0');
+    expect(formatBuildVersion('2.0.0', 'not-a-sha')).toBe('2.0.0');
+    expect(formatBuildVersion('2.0.0', 'AbC1234')).toBe('2.0.0+abc1234');
   });
 
   it('lists signed-in accounts and points login hints at the named account', async () => {

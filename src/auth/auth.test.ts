@@ -465,17 +465,21 @@ describe('Accounts (D43)', () => {
     }
   });
 
-  it('keeps default credentials where they were and puts named accounts under accounts/', () => {
+  it('keeps default credentials where they were, puts named accounts under accounts/, and disables named accounts when GTASKS_CREDENTIALS_PATH is set', () => {
     expect(resolveCredentialsPath(baseEnv(), DEFAULT_ACCOUNT)).toEqual({
       ok: true,
       value: '/home/user/.config/gtasks-mcp/credentials.json',
     });
-    expect(
-      resolveCredentialsPath(baseEnv({ GTASKS_CREDENTIALS_PATH: '/custom/creds.json' }), AccountName('work')),
-    ).toEqual({
+    expect(resolveCredentialsPath(baseEnv(), AccountName('work'))).toEqual({
       ok: true,
       value: '/home/user/.config/gtasks-mcp/accounts/work.json',
     });
+    const isolated = resolveCredentialsPath(
+      baseEnv({ GTASKS_CREDENTIALS_PATH: '/custom/creds.json' }),
+      AccountName('work'),
+    );
+    expect(isolated.ok).toBe(false);
+    if (!isolated.ok) expect(isolated.error.code).toBe('invalid_config');
   });
 
   it('lists named accounts from their credentials files, sorted, ignoring anything else', () => {

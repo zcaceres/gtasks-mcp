@@ -1,4 +1,4 @@
-import type { AccountName } from '../auth/nouns.ts';
+import { type AccountName, DEFAULT_ACCOUNT } from '../auth/nouns.ts';
 import { parseAccountName } from '../auth/verbs.ts';
 import { CLI_VERSION, type CliRunResult } from '../cli/nouns.ts';
 import { formatCliHelp, formatJsonOutput } from '../cli/queries.ts';
@@ -33,11 +33,15 @@ import { searchTasks } from './search-tasks.ts';
 export type CliRunnerDeps = {
   readonly auth: Pick<AuthRuntime, 'getStatus' | 'getAccessMode' | 'login' | 'logout'>;
   readonly gtasks: GTasksClientPorts;
+  readonly account?: AccountName;
   readonly onAuthUrl?: (authUrl: string) => void;
 };
 
 const okOut = (stdout: string): CliRunResult => ({ exitCode: 0, stdout, stderr: '' });
-const errOut = (stderr: string): CliRunResult => ({ exitCode: 1, stdout: '', stderr });
+const formatAccountError = (stderr: string, account?: AccountName): string =>
+  account !== undefined && account !== DEFAULT_ACCOUNT
+    ? stderr.replaceAll('`gtasks auth login`', `\`gtasks auth login --account ${account}\``)
+    : stderr;
 
 const CLI_MUTATING_OPS: Readonly<Partial<Record<string, string>>> = {
   'lists-create': 'tasklists_create',
@@ -55,6 +59,11 @@ const CLI_MUTATING_OPS: Readonly<Partial<Record<string, string>>> = {
  * Shared by the DD harness (`run-cli`) and the real `src/cli.ts` binary.
  */
 export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps): Promise<CliRunResult> => {
+  const errOut = (stderr: string): CliRunResult => ({
+    exitCode: 1,
+    stdout: '',
+    stderr: formatAccountError(stderr, deps.account),
+  });
   const parsed = parseCliArgs(argv);
   if (!parsed.ok) return errOut(parsed.error);
 
@@ -277,6 +286,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         ...(cmd.taskListId !== undefined ? { taskListId: cmd.taskListId } : {}),
         ...(cmd.notes !== undefined ? { notes: cmd.notes } : {}),
         ...(cmd.due !== undefined ? { due: cmd.due } : {}),
+        ...(cmd.deadline !== undefined ? { deadline: cmd.deadline } : {}),
         ...(cmd.parent !== undefined ? { parent: cmd.parent } : {}),
         ...(cmd.previous !== undefined ? { previous: cmd.previous } : {}),
       });
@@ -295,6 +305,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         ...(cmd.title !== undefined ? { title: cmd.title } : {}),
         ...(cmd.notes !== undefined ? { notes: cmd.notes } : {}),
         ...(cmd.due !== undefined ? { due: cmd.due } : {}),
+        ...(cmd.deadline !== undefined ? { deadline: cmd.deadline } : {}),
         ...(cmd.status !== undefined ? { status: cmd.status } : {}),
       });
       if (!validated.ok) return errOut(validated.error.message);
@@ -373,6 +384,10 @@ export const splitAccountFlag = (
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === undefined) continue;
+    if (arg === '--') {
+      rest.push(...argv.slice(i));
+      break;
+    }
     if (arg === '--account' || arg.startsWith('--account=')) {
       const value = arg === '--account' ? argv[++i] : arg.slice('--account='.length);
       if (value === undefined || value.length === 0) return err('--account needs a name');

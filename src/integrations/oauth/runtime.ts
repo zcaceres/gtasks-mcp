@@ -15,6 +15,7 @@ import {
   buildAuthorizationRequest,
   CREDENTIALS_FILE_MODE,
   finalizeAuthenticatedCredentials,
+  hasExplicitCredentialsPath,
   LOOPBACK_TIMEOUT_MS,
   mapRefreshError,
   mergeRefreshedCredentials,
@@ -381,6 +382,9 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
       if (!defaultPath.ok) return defaultPath;
       const defaultFile = await deps.fs.readFile(defaultPath.value);
       if (!defaultFile.ok) return err({ code: 'storage_failed', message: defaultFile.error });
+      if (hasExplicitCredentialsPath(env)) {
+        return ok(defaultFile.value !== undefined ? [DEFAULT_ACCOUNT] : []);
+      }
       const files = await deps.fs.listFiles(accountsDir(env));
       if (!files.ok) return err({ code: 'storage_failed', message: files.error });
       return ok([...(defaultFile.value !== undefined ? [DEFAULT_ACCOUNT] : []), ...accountNamesFromFiles(files.value)]);

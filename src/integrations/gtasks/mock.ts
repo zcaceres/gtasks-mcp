@@ -72,7 +72,7 @@ export type GTasksMock = {
   readonly clearTasks: ClearTasksPort;
   readonly failNext: (error: GTasksApiError) => void;
   readonly clearLists: () => void;
-  /** From now on every tasks.list page is empty yet names a next page, as a misbehaving server might (D20, D36). */
+  /** From now on every tasks.list page is empty yet names a next page, as a misbehaving server might (D20, D39). */
   readonly endlessEmptyPages: () => void;
 };
 

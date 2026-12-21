@@ -1,13 +1,13 @@
-# MCP Interface Slice 03: Task Tree outline (D36)
+# MCP Interface Slice 03: Task Tree outline (D39)
 
-# One list as an outline: subtasks under their parent, completed tasks hidden by default (D36, D7)
+# One list as an outline: subtasks under their parent, completed tasks hidden by default (D39, D7)
 > mcp-call-tool tasks_tree
 [ok]
 My Tasks (id: list_default)
 - [ ] Buy milk (id: task_1, due: 2026-01-10)
   - [ ] Check pantry (id: task_3, parent: task_1)
 
-# includeCompleted shows completed tasks in place (D36)
+# includeCompleted shows completed tasks in place (D39)
 > mcp-call-tool tasks_tree {"includeCompleted":true}
 [ok]
 My Tasks (id: list_default)
@@ -15,7 +15,7 @@ My Tasks (id: list_default)
   - [ ] Check pantry (id: task_3, parent: task_1)
 - [x] Pay rent (id: task_2)
 
-# Every list, one section each; works with a title too (D36, D35)
+# Every list, one section each; works with a title too (D39, D38)
 > mcp-call-tool tasks_tree {"allLists":true}
 [ok]
 My Tasks (id: list_default)
@@ -30,18 +30,18 @@ Groceries (id: list_groceries)
 Groceries (id: list_groceries)
 - [ ] Oat milk (id: task_g1)
 
-# allLists with a list is refused (D36, D22)
+# allLists with a list is refused (D39, D22)
 > mcp-call-tool tasks_tree {"allLists":true,"taskListId":"list_work"}
 [isError]
 Cannot combine allLists with taskListId
 
-# Read-only mode keeps tasks_tree (D30, D36)
+# Read-only mode keeps tasks_tree (D30, D39)
 > mcp-call-tool --read-only tasks_tree {"taskListTitle":"Work"}
 [ok]
 Work (id: list_work)
 - [ ] Ship v2 release (id: task_w1, due: 2026-01-15)
 
-# Empty pages that keep naming a next page stop after 20 pages, saying so (D36, D20)
+# Empty pages that keep naming a next page stop after 20 pages, saying so (D39, D20)
 > gtasks endless-pages
 every tasks.list page is now empty with a next page token
 

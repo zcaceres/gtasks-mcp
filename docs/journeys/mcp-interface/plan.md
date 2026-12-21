@@ -14,7 +14,7 @@ The designs, flows, tickets and documents behind this journey, from its design s
 ## Shape
 
 An **Agent** connects to `gtasks-mcp` over `stdio` (`2025-11-25`). Pure protocol primitives in `src/mcp/` define the
-21 tool catalog entries (flat `additionalProperties: false` schemas + MCP `2025-11-25` annotations; `D8`, `D12`, `D24`),
+19 tool catalog entries (flat `additionalProperties: false` schemas + MCP `2025-11-25` annotations; `D8`, `D12`, `D24`),
 strict argument parsing, **Task Resource** URI parsing/formatting (`gtasks:///lists/<taskListId>/tasks/<taskId>`; `D9`),
 and composite cursor encode/decode (`D25`). An app-level dispatcher (`src/app/mcp-service.ts`) links `src/mcp/`,
 `src/tasklists/`, and `src/tasks/` over port interfaces — shared by the harness (`cli/commands/mcp.ts`), the reusable
@@ -33,7 +33,7 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
 
 | System | What we need from it | World commands |
 |---|---|---|
-| `gtasks` | Existing mock & REST client for all 5 `tasklists` and 7 `tasks` endpoints | `gtasks fail-next <status> [detail...]`, `gtasks clear-lists`, `gtasks endless-pages` (D20, D36), `gtasks slow <seconds>s` (D45) |
+| `gtasks` | Existing mock & REST client for all 5 `tasklists` and 7 `tasks` endpoints | `gtasks fail-next <status> [detail...]`, `gtasks clear-lists`, `gtasks endless-pages` (D20, D39), `gtasks slow <seconds>s` (D44) |
 | `mcp` | `@modelcontextprotocol/sdk` `Server` + `StdioServerTransport` (Slice 02; reusable in `streamable-http`) | *(tested via SDK in-memory transport & real `stdio` subprocess)* |
 
 ## Slices
@@ -47,11 +47,11 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
 3. **03 — Cross-Vendor MCP `2025-11-25` Conformance Suite.** Added automated conformance tests verifying flat JSON Schema (`additionalProperties: false`, no `$ref`, no union types), MCP `2025-11-25` annotations, unknown-tool/extra-arg refusal, lazy auth error redaction, and `resources/list` cursor compliance across Claude, Gemini, and OpenAI constraints. Covers MC-6.
    ([spec](specs/03-cross-vendor-conformance/spec.md))
 
-4. **04 — Subtask tools.** `tasks_indent`, `tasks_outdent`, `tasks_move_tree`, `tasks_complete_tree`, `tasks_create_many` and `tasks_undelete`: pure plans in `src/tasks/verbs.ts` (`planIndent`, `planOutdent`, `planMoveTree`, `planCompleteTree`, `parseTaskOutline`), wired in `src/app/mcp-service.ts`. Also `tasks_undelete` (`validateUndeleteTaskRequest`) and Task deadlines. Covers MC-3 and MC-9 (`D37`–`D42`).
-   (`scenarios/mcp-interface/04-subtask-tools.txt`)
-5. **05 — Several accounts.** `accounts_list`, the `account` argument on every tool (`src/app/mcp-service.ts`), Account names and paths in `src/auth/`, `--account` on the CLI. Covers MC-10 (`D43`).
+4. **04 — Subtask orchestration, Deadline & Undelete.** `tasks_tree`, `tasks_move_tree`, `tasks_complete_tree`, `tasks_create_many`, `tasks_undelete`, and Task `deadline`: pure plans in `src/tasks/verbs.ts` (`planMoveTree`, `planCompleteTree`, `parseTaskOutline`, `validateUndeleteTaskRequest`, `parseDeadline`), wired in `src/app/mcp-service.ts` and CLI `--deadline`. Covers MC-3, MC-8, and MC-9 (`D39`–`D42`).
+   (`scenarios/mcp-interface/03-task-tree.txt`, `scenarios/mcp-interface/04-subtask-tools.txt`)
+5. **05 — Several accounts.** `accounts_list`, the `account` argument on every tool (`src/app/mcp-service.ts`), Account names and strict `GTASKS_CREDENTIALS_PATH` isolation in `src/auth/`, `--account` on the CLI, and account-aware `401` hints. Covers MC-10 (`D43`).
    (`scenarios/mcp-interface/05-accounts.txt`)
-6. **06 — Tool call deadline.** `MCP_TOOL_CALL_DEADLINE_MS` and `toolCallDeadlinePassed` / `toolCallDeadlineMessage` in `src/mcp/`, checked before each Google Tasks API call by `beforeEachGoogleCall` in `src/app/mcp-service.ts`; world command `gtasks slow <seconds>s`. Covers MC-11 (`D45`).
+6. **06 — Tool call deadline.** `MCP_TOOL_CALL_DEADLINE_MS` and `toolCallDeadlinePassed` / `toolCallDeadlineMessage` in `src/mcp/`, checked before each Google Tasks API call by `beforeEachGoogleCall` in `src/app/mcp-service.ts` and threaded into `src/integrations/gtasks/client.ts` retries via `src/shared/deadline.ts`; world command `gtasks slow <seconds>s`. Covers MC-11 (`D44`).
    (`scenarios/mcp-interface/06-tool-call-deadline.txt`)
 
 ### Next

@@ -119,7 +119,7 @@ describe('gtasks CLI entrypoint & built dist/ artifacts (CV-2, CV-3, CV-4, D3, D
       .filter(Boolean)
       .map((line) => JSON.parse(line));
     const toolsMsg = messages.find((m) => m.id === 2);
-    expect(toolsMsg?.result?.tools?.length).toBe(21);
+    expect(toolsMsg?.result?.tools?.length).toBe(19);
 
     const roRes = spawnSync(process.execPath, ['run', 'src/cli.ts', 'mcp', '--read-only'], {
       cwd: process.cwd(),

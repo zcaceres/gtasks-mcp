@@ -1,7 +1,7 @@
 import type { Result } from '../shared/types.ts';
 import type { McpError, McpToolResult, TaskResourceContent, TaskResourcePage } from './nouns.ts';
 
-/** The time, from the caller's clock (D45). */
+/** The time, from the caller's clock (D44). */
 export type Now = () => Date;
 
 export type McpCallToolPort = (name: string, rawArgs: unknown) => Promise<McpToolResult>;

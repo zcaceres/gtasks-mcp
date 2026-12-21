@@ -41,7 +41,7 @@ const walkSchemaKeys = (node: unknown, path = '$'): string[] => {
 };
 
 describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, I6)', () => {
-  it('passes Claude, Gemini, and OpenAI JSON Schema and annotation requirements for all 21 tools', async () => {
+  it('passes Claude, Gemini, and OpenAI JSON Schema and annotation requirements for all 19 tools', async () => {
     const mock = createGTasksMock();
     const service = createMcpService({ gtasks: mock });
     const server = createGTasksMcpServer(service);
@@ -52,7 +52,7 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
 
     try {
       const { tools } = await client.listTools();
-      expect(tools.length).toBe(21);
+      expect(tools.length).toBe(19);
 
       const names = new Set<string>();
       const readOnlyNames = new Set([
@@ -158,7 +158,7 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
   });
 });
 
-describe('Structured Content and outputSchema (D34)', () => {
+describe('Structured Content and outputSchema (D37)', () => {
   it('advertises a portable outputSchema on every tool and returns Structured Content the SDK client validates', async () => {
     const mock = createGTasksMock();
     const service = createMcpService({ gtasks: mock });

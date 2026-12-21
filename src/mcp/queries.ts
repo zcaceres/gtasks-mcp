@@ -39,7 +39,15 @@ const TASK_PROPERTIES: Readonly<Record<string, McpOutputSchemaNode>> = {
     items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
   },
   webViewLink: STR,
-  assignmentInfo: { type: 'object', properties: { surfaceType: STR, linkToTask: STR } },
+  assignmentInfo: {
+    type: 'object',
+    properties: {
+      surfaceType: STR,
+      linkToTask: STR,
+      driveResourceInfo: { type: 'object', properties: { driveFileId: STR, resourceKey: STR } },
+      spaceInfo: { type: 'object', properties: { space: STR } },
+    },
+  },
   updated: STR,
   etag: STR,
 };
@@ -68,7 +76,7 @@ const ONE_TASK_LIST_OUTPUT: McpToolOutputSchema = {
 };
 const ONE_TASK_OUTPUT: McpToolOutputSchema = { type: 'object', properties: { task: TASK_SCHEMA }, required: ['task'] };
 
-/** The Structured Content each tool returns on success (D34). */
+/** The Structured Content each tool returns on success (D37). */
 const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
   tasklists_list: TASK_LIST_PAGE_OUTPUT,
   tasklists_get: ONE_TASK_LIST_OUTPUT,
@@ -150,8 +158,6 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
     properties: { cleared: { type: 'object', properties: { taskListId: STR }, required: ['taskListId'] } },
     required: ['cleared'],
   },
-  tasks_indent: ONE_TASK_OUTPUT,
-  tasks_outdent: ONE_TASK_OUTPUT,
   tasks_move_tree: {
     type: 'object',
     properties: {
@@ -584,35 +590,6 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
   },
   {
-    name: 'tasks_indent',
-    description:
-      'Make a top-level task a subtask of the open task directly above it, as its last subtask (like Tab in Google Tasks). Refused for a subtask or a task that has subtasks: Google Tasks nests one level.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
-        taskId: { type: 'string', description: 'ID of the task to indent.' },
-      },
-      required: ['taskId'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  },
-  {
-    name: 'tasks_outdent',
-    description: 'Promote a subtask to a top-level task, placed right after its former parent (like Shift+Tab).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        taskListId: { type: 'string', description: 'Task list ID (defaults to "@default").' },
-        taskId: { type: 'string', description: 'ID of the subtask to outdent.' },
-      },
-      required: ['taskId'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-  },
-  {
     name: 'tasks_move_tree',
     description:
       'Move a top-level task together with its subtasks to another task list, keeping them nested under it in the same order (tasks_move moves one task only).',
@@ -691,7 +668,7 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
 const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
 const DESTINATION_TITLE: TaskListTitleArg = { titleArg: 'destinationTasklistTitle', idArg: 'destinationTasklist' };
 
-/** Which title arguments each tool accepts in place of a task list id (D35). */
+/** Which title arguments each tool accepts in place of a task list id (D38). */
 const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasklists_list: [],
   tasklists_get: [LIST_TITLE],
@@ -707,8 +684,6 @@ const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasks_move: [LIST_TITLE, DESTINATION_TITLE],
   tasks_delete: [LIST_TITLE],
   tasks_clear: [LIST_TITLE],
-  tasks_indent: [LIST_TITLE],
-  tasks_outdent: [LIST_TITLE],
   tasks_move_tree: [LIST_TITLE, DESTINATION_TITLE],
   tasks_complete_tree: [LIST_TITLE],
   tasks_create_many: [LIST_TITLE],
@@ -723,7 +698,7 @@ const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], stri
     'Destination task list title, instead of destinationTasklist: an exact match ignoring case and surrounding spaces.',
 };
 
-/** Returns the title arguments a tool accepts in place of a task list id (D35). */
+/** Returns the title arguments a tool accepts in place of a task list id (D38). */
 export const taskListTitleArgs = (tool: McpToolName): readonly TaskListTitleArg[] => TITLE_ARGS[tool];
 
 const ACCOUNT_ARG_DESCRIPTION =
@@ -771,7 +746,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (7 read-only tools when readOnly=true, all 21 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (7 read-only tools when readOnly=true, all 19 otherwise) (D8, D12, D24, D30, D32). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 
@@ -791,10 +766,10 @@ export const encodeResourceCursor = (cursor: ResourceCursor): string => {
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
 };
 
-/** Whether a tool call started at `startedAt` may no longer call Google Tasks API at `now` (D45). */
+/** Whether a tool call started at `startedAt` may no longer call Google Tasks API at `now` (D44). */
 export const toolCallDeadlinePassed = (startedAt: Date, now: Date): boolean =>
   now.getTime() - startedAt.getTime() >= MCP_TOOL_CALL_DEADLINE_MS;
 
-/** What a tool call stopped by its deadline says, naming how many Google Tasks API calls it made (D45). */
+/** What a tool call stopped by its deadline says, naming how many Google Tasks API calls it made (D44). */
 export const toolCallDeadlineMessage = (googleCalls: number): string =>
   `Stopped: this tool call reached its ${MCP_TOOL_CALL_DEADLINE_MS / 1000}s limit after ${googleCalls} Google Tasks API call(s) and sent nothing more`;

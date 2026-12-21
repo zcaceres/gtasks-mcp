@@ -205,19 +205,29 @@ export const accountNamesFromFiles = (files: readonly string[]): readonly Accoun
     .sort()
     .map(AccountName);
 
+/** True when GTASKS_CREDENTIALS_PATH is explicitly configured (single-credential-file isolation, D14, D43). */
+export const hasExplicitCredentialsPath = (env: EnvSnapshot): boolean =>
+  Object.hasOwn(env.vars, 'GTASKS_CREDENTIALS_PATH') && env.vars.GTASKS_CREDENTIALS_PATH !== undefined;
+
 /**
  * Resolves the OAuth Credentials file path (D6, D14). The `default` Account uses GTASKS_CREDENTIALS_PATH or
- * `<configDir>/credentials.json`; a named one uses `<configDir>/accounts/<name>.json` (D43).
+ * `<configDir>/credentials.json`; a named one uses `<configDir>/accounts/<name>.json` unless GTASKS_CREDENTIALS_PATH
+ * is explicitly set (D43).
  */
 export const resolveCredentialsPath = (
   env: EnvSnapshot,
   account: AccountName = DEFAULT_ACCOUNT,
 ): Result<string, AuthError> => {
+  const hasCredsPath = hasExplicitCredentialsPath(env);
   if (account !== DEFAULT_ACCOUNT) {
+    if (hasCredsPath) {
+      return err({
+        code: 'invalid_config',
+        message: 'Named accounts are disabled when GTASKS_CREDENTIALS_PATH is set; unset it to use --account',
+      });
+    }
     return ok(joinPath(env.platform, accountsDir(env), `${account}${ACCOUNT_FILE_SUFFIX}`));
   }
-  const hasCredsPath =
-    Object.hasOwn(env.vars, 'GTASKS_CREDENTIALS_PATH') && env.vars.GTASKS_CREDENTIALS_PATH !== undefined;
   if (hasCredsPath) {
     const credsPath = env.vars.GTASKS_CREDENTIALS_PATH?.trim() ?? '';
     if (credsPath.length === 0) {

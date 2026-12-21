@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getActiveCallDeadlineMs } from '../../shared/deadline.ts';
 import { redactSecrets } from '../../shared/redact.ts';
 import { err, type GTasksApiError, ok, type Result, TaskId, TaskListId } from '../../shared/types.ts';
 import type {
@@ -37,7 +38,7 @@ import type {
 
 export const GOOGLE_TASKS_BASE_URL = 'https://tasks.googleapis.com/tasks/v1';
 export const GOOGLE_TASKS_TIMEOUT_MS = 30_000;
-/** Retry policy for transient Google Tasks API failures (D33). */
+/** Retry policy for transient Google Tasks API failures (D36). */
 export const GOOGLE_TASKS_MAX_RETRIES = 3;
 export const GOOGLE_TASKS_RETRY_BASE_DELAY_MS = 500;
 export const GOOGLE_TASKS_RETRY_MAX_DELAY_MS = 8_000;
@@ -123,7 +124,7 @@ const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set(['rateLimitExceeded', 'u
 
 type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
-/** What a failed attempt was, as far as the retry policy cares (D33). */
+/** What a failed attempt was, as far as the retry policy cares (D36). */
 export type AttemptFailure =
   | { readonly kind: 'rate-limited'; readonly retryAfterMs?: number }
   | { readonly kind: 'server-error' }
@@ -132,7 +133,7 @@ export type AttemptFailure =
   | { readonly kind: 'final' };
 
 /**
- * Whether a failed attempt may be retried (D33): rate limits for every method (Google rejected the request before
+ * Whether a failed attempt may be retried (D36): rate limits for every method (Google rejected the request before
  * acting on it); 5xx and network failures only for GET, PATCH and DELETE (repeating them is safe); timeouts only for
  * GET. POST (create, move, clear) is never retried after it may have reached Google.
  */
@@ -152,7 +153,7 @@ export const isRetryableAttempt = (method: HttpMethod, failure: AttemptFailure):
   }
 };
 
-/** Delay before retry number `retry` (0-based): Retry-After when given (capped), else full-jitter exponential backoff (D33). */
+/** Delay before retry number `retry` (0-based): Retry-After when given (capped), else full-jitter exponential backoff (D36). */
 export const retryDelayMs = (retry: number, failure: AttemptFailure, random: number): number => {
   if (failure.kind === 'rate-limited' && failure.retryAfterMs !== undefined) {
     return Math.min(Math.max(failure.retryAfterMs, 0), GOOGLE_TASKS_RETRY_AFTER_CAP_MS);
@@ -275,7 +276,7 @@ const encodeSegment = (segment: string): string => (segment === '@default' ? '@d
 
 /**
  * A "." or ".." path segment, also percent-encoded: `new URL()` collapses all of them into another path, so a
- * request whose path holds one is never sent (D44).
+ * request whose path holds one is never sent (D34).
  */
 const DOT_SEGMENT_RE = /^(?:\.|%2e){1,2}$/i;
 const hasDotSegment = (path: string): boolean => path.split('/').some((segment) => DOT_SEGMENT_RE.test(segment));
@@ -288,11 +289,13 @@ export type GTasksRestClientOptions = {
   readonly baseUrl?: string;
   readonly timeoutMs?: number;
   readonly fetchImpl?: typeof fetch;
-  /** Retries after the first attempt (default GOOGLE_TASKS_MAX_RETRIES; 0 disables retries) (D33). */
+  /** Retries after the first attempt (default GOOGLE_TASKS_MAX_RETRIES; 0 disables retries) (D36). */
   readonly maxRetries?: number;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
   readonly nowMs?: () => number;
+  /** Optional override for the active call deadline (epoch ms) used to bound retries (D44). */
+  readonly getDeadlineAtMs?: () => number | undefined;
 };
 
 export type GTasksRestClient = {
@@ -347,12 +350,34 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
     if (hasDotSegment(path)) {
       return err({ kind: 'http', status: 400, message: 'refused locally: an id must not be "." or ".."' });
     }
+    const deadlineAtMs = options.getDeadlineAtMs?.() ?? getActiveCallDeadlineMs();
     for (let retry = 0; ; retry++) {
-      const attempt = await sendOnce(method, path, reqOptions);
+      let attemptTimeoutMs = timeoutMs;
+      if (deadlineAtMs !== undefined) {
+        const remaining = deadlineAtMs - nowMs();
+        if (remaining <= 0) {
+          return err({
+            kind: 'deadline',
+            message: 'Stopped: this tool call reached its 120s limit and sent nothing more',
+          });
+        }
+        attemptTimeoutMs = Math.min(timeoutMs, remaining);
+      }
+      const attempt = await sendOnce(method, path, reqOptions, attemptTimeoutMs);
       if (attempt.result.ok || retry >= maxRetries || !isRetryableAttempt(method, attempt.failure)) {
         return attempt.result;
       }
-      await sleep(retryDelayMs(retry, attempt.failure, random()));
+      const delay = retryDelayMs(retry, attempt.failure, random());
+      if (deadlineAtMs !== undefined) {
+        const remaining = deadlineAtMs - nowMs();
+        if (remaining <= 0 || delay >= remaining) {
+          return err({
+            kind: 'deadline',
+            message: 'Stopped: this tool call reached its 120s limit while retrying and sent nothing more',
+          });
+        }
+      }
+      await sleep(delay);
     }
   };
 
@@ -363,6 +388,7 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
       readonly query?: Readonly<Record<string, string | undefined>>;
       readonly body?: unknown;
     },
+    attemptTimeoutMs: number,
   ): Promise<{ readonly result: Result<string, GTasksApiError>; readonly failure: AttemptFailure }> => {
     const final: AttemptFailure = { kind: 'final' };
     const tokenResult = await options.getAccessToken();
@@ -381,7 +407,7 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${accessToken}`,
