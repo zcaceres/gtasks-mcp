@@ -33,4 +33,4 @@ timeout, edge Zod response parsing, typed HTTP/timeout/network error mapping, an
 
 ## Tests
 
-- **HTTP integration tests** (`src/integrations/gtasks/client.test.ts`): all 5 endpoints against a real local `127.0.0.1` server verifying `Authorization: Bearer` header, query params, `POST`/`PATCH`/`DELETE` verbs & bodies, `@default` path handling, `204` delete handling, `401`/`404`/`429`/`500` error mapping with Bearer redaction (`I6`), malformed JSON/schema parse refusal, and single-attempt timeout (`D19`).
+- **HTTP integration tests** (`src/integrations/gtasks/client.test.ts`): all 5 endpoints against a real local `127.0.0.1` server verifying `Authorization: Bearer` header, query params, `POST`/`PATCH`/`DELETE` verbs & bodies, `@default` path handling, never sending a `.`/`..` path segment (`D34`), `204` delete handling, `401`/`404`/`429`/`500` error mapping with Bearer redaction (`I6`), malformed JSON/schema parse refusal, and timeouts (`D19`).

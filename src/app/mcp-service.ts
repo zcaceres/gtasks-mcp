@@ -26,7 +26,6 @@ import {
   validateListTaskListsRequest,
   validateUpdateTaskListRequest,
 } from '../tasklists/verbs.ts';
-import { MAX_SEARCH_SCAN_PAGES, type Task } from '../tasks/nouns.ts';
 import type {
   ClearTasksPort,
   CreateTaskPort,
@@ -36,7 +35,7 @@ import type {
   MoveTaskPort,
   UpdateTaskPort,
 } from '../tasks/ports.ts';
-import { filterTasksByQuery, formatSearchResult, formatTaskDetail, formatTaskPage } from '../tasks/queries.ts';
+import { formatSearchResult, formatTaskDetail, formatTaskPage } from '../tasks/queries.ts';
 import {
   mapTaskApiError,
   validateClearTasksRequest,
@@ -48,6 +47,8 @@ import {
   validateSearchTasksRequest,
   validateUpdateTaskRequest,
 } from '../tasks/verbs.ts';
+import { readAllListsPage } from './all-lists-page.ts';
+import { searchTasks } from './search-tasks.ts';
 
 export type GTasksClientPorts = {
   readonly listTaskLists: ListTaskListsPort;
@@ -183,19 +184,15 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
             case 'all-lists': {
               const listsRes = await listAllTaskLists();
               if (!listsRes.ok) return errText(listsRes.error.message);
-              const combined: Task[] = [];
-              for (const list of listsRes.value) {
-                const remaining = req.maxResults - combined.length;
-                if (remaining <= 0) break;
-                const page = await gtasks.listTasks({
-                  ...req,
-                  taskListId: list.id,
-                  maxResults: remaining,
-                });
-                if (!page.ok) return errText(mapTaskApiError(page.error, list.id, 'task-list').message);
-                combined.push(...page.value.items);
+              const page = await readAllListsPage(req, listsRes.value, gtasks.listTasks);
+              if (!page.ok) {
+                return errText(
+                  page.error.kind === 'api'
+                    ? mapTaskApiError(page.error.error, page.error.taskListId, 'task-list').message
+                    : `Task list ${page.error.taskListId} is gone since the previous page: start again without pageToken`,
+                );
               }
-              return okText(formatTaskPage({ items: combined }, { includeListId: true }));
+              return okText(formatTaskPage(page.value, { includeListId: true }));
             }
             default:
               return req satisfies never;
@@ -212,71 +209,16 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           const validated = validateSearchTasksRequest(call.args);
           if (!validated.ok) return errText(validated.error.message);
           const req = validated.value;
-
-          const collectInList = async (
-            listId: TaskListId,
-            remaining: number,
-          ): Promise<Result<{ readonly items: readonly Task[]; readonly truncated: boolean }, string>> => {
-            const matched: Task[] = [];
-            let pageToken: string | undefined;
-            let truncated = false;
-            for (let pageIdx = 0; pageIdx < MAX_SEARCH_SCAN_PAGES; pageIdx++) {
-              const page = await gtasks.listTasks({
-                taskListId: listId,
-                maxResults: 100,
-                showCompleted: req.includeCompleted,
-                showHidden: req.includeCompleted,
-                showDeleted: false,
-                showAssigned: false,
-                ...(pageToken !== undefined ? { pageToken } : {}),
-              });
-              if (!page.ok) return err(mapTaskApiError(page.error, listId, 'task-list').message);
-              matched.push(...filterTasksByQuery(page.value.items, req.query, remaining - matched.length));
-              if (matched.length >= remaining || page.value.nextPageToken === undefined) break;
-              if (pageIdx === MAX_SEARCH_SCAN_PAGES - 1) {
-                truncated = true;
-                break;
-              }
-              pageToken = page.value.nextPageToken;
-            }
-            return ok({ items: matched, truncated });
-          };
-
-          switch (req.kind) {
-            case 'single-list': {
-              const matched = await collectInList(req.taskListId, req.maxResults);
-              if (!matched.ok) return errText(matched.error);
-              return okText(
-                formatSearchResult({
-                  query: req.query,
-                  items: matched.value.items,
-                  ...(matched.value.truncated ? { truncated: true } : {}),
-                }),
-              );
-            }
-            case 'all-lists': {
-              const listsRes = await listAllTaskLists();
-              if (!listsRes.ok) return errText(listsRes.error.message);
-              const matched: Task[] = [];
-              let truncated = false;
-              for (const list of listsRes.value) {
-                const remaining = req.maxResults - matched.length;
-                if (remaining <= 0) break;
-                const listMatches = await collectInList(list.id, remaining);
-                if (!listMatches.ok) return errText(listMatches.error);
-                matched.push(...listMatches.value.items);
-                if (listMatches.value.truncated) truncated = true;
-              }
-              return okText(
-                formatSearchResult(
-                  { query: req.query, items: matched, ...(truncated ? { truncated: true } : {}) },
-                  { includeListId: true },
-                ),
-              );
-            }
-            default:
-              return req satisfies never;
+          let lists: readonly { readonly id: TaskListId }[] = [];
+          if (req.kind === 'all-lists') {
+            const listsRes = await listAllTaskLists();
+            if (!listsRes.ok) return errText(listsRes.error.message);
+            lists = listsRes.value;
           }
+          const found = await searchTasks(req, lists, gtasks.listTasks);
+          if (!found.ok)
+            return errText(mapTaskApiError(found.error.error, found.error.taskListId, 'task-list').message);
+          return okText(formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' }));
         }
         case 'tasks_create': {
           const validated = validateCreateTaskRequest(call.args);

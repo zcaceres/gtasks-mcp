@@ -36,12 +36,15 @@ Scenario: List tasks with safe defaults and accurate completion/assigned filteri
   When the actor lists tasks with showAssigned=true
   Then externally assigned tasks are returned with Assignment Info (D2)
 
-@TK-1 @D7 @D22
+@TK-1 @D7 @D22 @D35
 Scenario: List tasks across all lists via opt-in allLists and refuse conflicting flags
   When the actor lists tasks with allLists=true
   Then active tasks across all task lists are returned up to maxResults (D7)
-  When the actor combines allLists=true with an explicit taskListId or pageToken
-  Then the verb refuses locally with a typed validation error (D22)
+  And a nextPageToken is returned whenever any task is left unread (D35)
+  When the actor pages on with that token and the same filters until there is none
+  Then every task of every list has been returned once (D35)
+  When the actor combines allLists=true with an explicit taskListId, or a page token with another read or other filters
+  Then the verb refuses locally with a typed validation error (D22, D35)
 ```
 
 ## 2. Get Task
@@ -53,12 +56,17 @@ Scenario: Get a single task surfacing webViewLink and assignmentInfo cleanly
   When the actor gets that task by taskListId and taskId
   Then all set fields are formatted cleanly without undefined or [object Object] (D10)
   And missing tasks return a typed not_found error (D19)
+
+@TK-2 @D34
+Scenario: Refuse "." and ".." as ids
+  When the actor passes "." or ".." as taskListId, taskId, parent, previous, or destinationTasklist to any task verb
+  Then the verb refuses locally before calling Google Tasks API (D34)
 ```
 
 ## 3. Search Tasks
 
 ```gherkin
-@TK-3 @D8 @D20
+@TK-3 @D8 @D20 @D35
 Scenario: Search tasks with default @default scope, opt-in allLists, and accurate match count
   Given matching tasks exist in @default and in other task lists
   When the actor searches with a query without taskListId
@@ -66,6 +74,7 @@ Scenario: Search tasks with default @default scope, opt-in allLists, and accurat
   When the actor searches with allLists=true
   Then matching tasks across all lists (by title or notes, case-insensitive) are returned up to maxResults (D20)
   And if a list exceeds the 20-page (2,000-task) scan cap with more pages remaining, a truncation note is appended (D20)
+  And if maxResults matches stop the search with tasks or lists left unsearched, it reports truncated and says so (D35)
   When the actor searches with a blank query or allLists=true + taskListId
   Then the verb refuses locally with a typed validation error (D20)
 ```

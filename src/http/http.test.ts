@@ -114,4 +114,39 @@ describe('validateHttpRequest path, method, and DNS-rebinding Host/Origin guards
       validateHttpRequest({ method: 'POST', path: '/mcp', headers: { host: 'other.internal:3000' } }, configured),
     ).toEqual({ ok: false, error: { status: 403, message: 'Forbidden Host header: "other.internal:3000"' } });
   });
+
+  it('lets a loopback bind accept allowlisted proxy Hosts/Origins without dropping loopback or opening others', () => {
+    const proxied = {
+      boundHost: '127.0.0.1',
+      boundPort: 3100,
+      allowedHosts: ['box.tail.ts.net:8443'],
+      allowedOrigins: ['https://box.tail.ts.net:8443'],
+    };
+    const ok = { ok: true as const, value: undefined };
+    expect(
+      validateHttpRequest({ method: 'POST', path: '/mcp', headers: { host: 'box.tail.ts.net:8443' } }, proxied),
+    ).toEqual(ok);
+    expect(validateHttpRequest({ method: 'POST', path: '/mcp', headers: { host: '127.0.0.1:3100' } }, proxied)).toEqual(
+      ok,
+    );
+    expect(
+      validateHttpRequest(
+        {
+          method: 'POST',
+          path: '/mcp',
+          headers: { host: 'box.tail.ts.net:8443', origin: 'https://box.tail.ts.net:8443' },
+        },
+        proxied,
+      ),
+    ).toEqual(ok);
+    expect(
+      validateHttpRequest({ method: 'POST', path: '/mcp', headers: { host: 'box.tail.ts.net:9999' } }, proxied),
+    ).toEqual({ ok: false, error: { status: 403, message: 'Forbidden Host header: "box.tail.ts.net:9999"' } });
+    expect(
+      validateHttpRequest(
+        { method: 'POST', path: '/mcp', headers: { host: 'box.tail.ts.net:8443', origin: 'https://evil.example' } },
+        proxied,
+      ),
+    ).toEqual({ ok: false, error: { status: 403, message: 'Forbidden Origin header: "https://evil.example"' } });
+  });
 });

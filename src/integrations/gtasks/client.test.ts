@@ -359,3 +359,30 @@ describe('createGTasksRestClient — tasks (TK-1..TK-8, D7, D8, D10, D11, D19, D
     );
   });
 });
+describe('createGTasksRestClient — dot-segment ids (D34)', () => {
+  it('never sends a request whose path holds a "." or ".." segment, which a URL would collapse', async () => {
+    const urls: string[] = [];
+    const baseUrl = await startMockApi((req, _body, res) => {
+      urls.push(req.url ?? '');
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: { code: 404, message: 'Not Found' } }));
+    });
+    const client = createGTasksRestClient({ baseUrl, getAccessToken: async () => ok('tok') });
+
+    const refused = { kind: 'http' as const, status: 400, message: 'refused locally: an id must not be "." or ".."' };
+    expect(await client.getTask(TaskListId('..'), TaskId('t_1'))).toEqual({ ok: false, error: refused });
+    expect(await client.getTask(TaskListId('l_1'), TaskId('.'))).toEqual({ ok: false, error: refused });
+    expect(await client.deleteTaskList(TaskListId('..'))).toEqual({ ok: false, error: refused });
+    expect(await client.clearTasks(TaskListId('..'))).toEqual({ ok: false, error: refused });
+    // An id that only looks encoded is encoded again, so it is sent as itself.
+    await client.clearTasks(TaskListId('%2E%2e'));
+    await client.getTask(TaskListId('@default'), TaskId('a.b'));
+    await client.getTask(TaskListId('...'), TaskId('t_1'));
+
+    expect(urls).toEqual([
+      '/tasks/v1/lists/%252E%252e/clear',
+      '/tasks/v1/lists/@default/tasks/a.b',
+      '/tasks/v1/lists/.../tasks/t_1',
+    ]);
+  });
+});

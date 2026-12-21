@@ -75,7 +75,15 @@ export type ListTasksRequest =
     })
   | (TaskListFilterOptions & {
       readonly kind: 'all-lists';
+      /** Where an earlier page stopped (D35): the Task List to go on in, and its own page token there. */
+      readonly resume?: AllListsPosition;
     });
+
+/** A place in an all-lists read (D35): a Task List, and how far into it, or its start when no pageToken. */
+export type AllListsPosition = {
+  readonly taskListId: TaskListId;
+  readonly pageToken?: string;
+};
 
 export type GetTaskRequest = {
   readonly taskListId: TaskListId;
@@ -100,8 +108,12 @@ export type SearchTasksRequest =
 export type TaskSearchResult = {
   readonly query: string;
   readonly items: readonly Task[];
-  readonly truncated?: boolean;
+  /** Why the search stopped before reading every task (D20, D35); absent when it read them all. */
+  readonly truncated?: SearchStop;
 };
+
+/** What stopped a search early (D35): the per-list scan cap, or maxResults matches found with tasks left unread. */
+export type SearchStop = 'scan-cap' | 'max-results';
 
 export type ClearTasksRequest = {
   readonly taskListId: TaskListId;

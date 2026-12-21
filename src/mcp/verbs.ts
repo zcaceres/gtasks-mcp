@@ -160,7 +160,9 @@ export const parseTaskResourceUri = (uri: string): Result<TaskResourceUri, McpEr
     return invalid();
   }
 
-  if (listId.length === 0 || taskId.length === 0) return invalid();
+  // A "." or ".." id is a path segment a URL would collapse (D34).
+  const unusable = (id: string): boolean => id.length === 0 || id === '.' || id === '..';
+  if (unusable(listId) || unusable(taskId)) return invalid();
   return ok({ taskListId: TaskListId(listId), taskId: TaskId(taskId) });
 };
 

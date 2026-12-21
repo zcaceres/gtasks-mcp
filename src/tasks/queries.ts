@@ -1,8 +1,10 @@
 import {
+  type AllListsPosition,
   type AssignmentInfo,
   MAX_SEARCH_SCAN_PAGES,
   MAX_TASKS_RESULTS,
   type Task,
+  type TaskListFilterOptions,
   type TaskPage,
   type TaskSearchResult,
 } from './nouns.ts';
@@ -24,6 +26,46 @@ const formatTaskSummary = (task: Task, includeListId = false): string => {
   if (task.parent) meta.push(`parent: ${task.parent}`);
   return `- [${check}] ${task.title} (${meta.join(', ')})`;
 };
+
+/** Marks a page token from an all-lists read (D35), so one from a single list is never taken for it. */
+export const ALL_LISTS_PAGE_TOKEN_PREFIX = 'al1.';
+
+/**
+ * The filters an all-lists page token belongs to (D35): every filter except maxResults, so a caller cannot change
+ * them half-way and get a mix of two reads.
+ */
+export const allListsFilterKey = (filters: Omit<TaskListFilterOptions, 'maxResults'>): string => {
+  const entries: [string, unknown][] = [
+    ['showAssigned', filters.showAssigned],
+    ['showCompleted', filters.showCompleted],
+    ['showDeleted', filters.showDeleted],
+    ['showHidden', filters.showHidden],
+  ];
+  if (filters.completedMax !== undefined) entries.push(['completedMax', filters.completedMax]);
+  if (filters.completedMin !== undefined) entries.push(['completedMin', filters.completedMin]);
+  if (filters.dueMax !== undefined) entries.push(['dueMax', filters.dueMax]);
+  if (filters.dueMin !== undefined) entries.push(['dueMin', filters.dueMin]);
+  if (filters.updatedMin !== undefined) entries.push(['updatedMin', filters.updatedMin]);
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  const text = JSON.stringify(entries);
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+};
+
+/** The page token that resumes an all-lists read at `position` (D35). Opaque to callers. */
+export const allListsPageToken = (position: AllListsPosition, filterKey: string): string =>
+  ALL_LISTS_PAGE_TOKEN_PREFIX +
+  Buffer.from(
+    JSON.stringify({
+      l: position.taskListId,
+      ...(position.pageToken !== undefined ? { t: position.pageToken } : {}),
+      f: filterKey,
+    }),
+  ).toString('base64url');
 
 /** Formats a TaskPage into clean structured text lines (D10). */
 export const formatTaskPage = (
@@ -95,8 +137,19 @@ export const formatSearchResult = (
           `Found ${result.items.length} matching ${result.items.length === 1 ? 'task' : 'tasks'} for "${result.query}":`,
           ...result.items.map((item) => formatTaskSummary(item, options.includeListId ?? false)),
         ];
-  if (result.truncated === true) {
-    lines.push(SEARCH_TRUNCATION_NOTE);
+  switch (result.truncated) {
+    case undefined:
+      break;
+    case 'scan-cap':
+      lines.push(SEARCH_TRUNCATION_NOTE);
+      break;
+    case 'max-results':
+      lines.push(
+        `Note: Search stopped at maxResults=${result.items.length} matches; other tasks were not searched. Raise maxResults or narrow the query to see more.`,
+      );
+      break;
+    default:
+      return result.truncated satisfies never;
   }
   return lines;
 };

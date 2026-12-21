@@ -88,7 +88,7 @@ describe('List & Get task validation (TK-1, TK-2, D7, D22)', () => {
     }
   });
 
-  it('supports opt-in allLists and refuses conflicting taskListId or pageToken', () => {
+  it('supports opt-in allLists and refuses conflicting taskListId, or a pageToken from another read (D35)', () => {
     const okAll = validateListTasksRequest({ allLists: true, maxResults: 50 });
     expect(okAll).toEqual({
       ok: true,
@@ -108,7 +108,16 @@ describe('List & Get task validation (TK-1, TK-2, D7, D22)', () => {
 
     const badToken = validateListTasksRequest({ allLists: true, pageToken: 'page_1' });
     expect(badToken.ok).toBe(false);
-    if (!badToken.ok) expect(badToken.error.message).toBe('Cannot combine allLists with pageToken');
+    if (!badToken.ok) expect(badToken.error.message).toContain('not from an allLists=true read');
+
+    const forged = validateListTasksRequest({ allLists: true, pageToken: 'al1.not-json' });
+    expect(forged.ok).toBe(false);
+    if (!forged.ok) expect(forged.error.message).toBe('pageToken is not valid');
+
+    const paddedDotToken = `al1.${Buffer.from(JSON.stringify({ l: ' .. ', f: '22801d49' }), 'utf8').toString('base64url')}`;
+    const forgedDot = validateListTasksRequest({ allLists: true, pageToken: paddedDotToken });
+    expect(forgedDot.ok).toBe(false);
+    if (!forgedDot.ok) expect(forgedDot.error.message).toBe('pageToken is not valid');
   });
 
   it('validates get task request and defaults taskListId to @default', () => {
@@ -253,14 +262,20 @@ describe('Search & Clear tasks (TK-3, TK-7, D8, D20)', () => {
       '- [ ] Buy Milk (id: t1)',
       '- [ ] Run errands (id: t2)',
     ]);
-    expect(formatSearchResult({ query: 'milk', items: matched, truncated: true })).toEqual([
+    expect(formatSearchResult({ query: 'milk', items: matched, truncated: 'scan-cap' })).toEqual([
       'Found 2 matching tasks for "milk":',
       '- [ ] Buy Milk (id: t1)',
       '- [ ] Run errands (id: t2)',
       'Note: Search reached the 20-page (2,000-task) per-list scan limit; additional tasks were not scanned.',
     ]);
+    expect(formatSearchResult({ query: 'milk', items: matched, truncated: 'max-results' })).toEqual([
+      'Found 2 matching tasks for "milk":',
+      '- [ ] Buy Milk (id: t1)',
+      '- [ ] Run errands (id: t2)',
+      'Note: Search stopped at maxResults=2 matches; other tasks were not searched. Raise maxResults or narrow the query to see more.',
+    ]);
     expect(formatSearchResult({ query: 'zzz', items: [] })).toEqual(['No tasks matching "zzz".']);
-    expect(formatSearchResult({ query: 'zzz', items: [], truncated: true })).toEqual([
+    expect(formatSearchResult({ query: 'zzz', items: [], truncated: 'scan-cap' })).toEqual([
       'No tasks matching "zzz".',
       'Note: Search reached the 20-page (2,000-task) per-list scan limit; additional tasks were not scanned.',
     ]);
@@ -412,5 +427,61 @@ describe('Create, Update, Move & Delete tasks validation (TK-4..TK-7, D10, D21, 
     const blankDeleteList = validateDeleteTaskRequest({ taskId: 'task_6', taskListId: ' ' });
     expect(blankDeleteList.ok).toBe(false);
     if (!blankDeleteList.ok) expect(blankDeleteList.error.message).toBe('taskListId must not be blank');
+  });
+});
+describe('Dot-segment ids (D34)', () => {
+  const refused = (res: {
+    readonly ok: boolean;
+    readonly error?: { readonly code: string; readonly message: string };
+  }) => (res.ok ? undefined : res.error);
+
+  it('refuses "." and ".." as task list and task ids on every verb', () => {
+    for (const dot of ['.', '..', ' .. ']) {
+      const field = dot.trim();
+      expect(refused(validateListTasksRequest({ taskListId: dot }))).toEqual({
+        code: 'invalid_request',
+        message: `taskListId must not be "${field}"`,
+      });
+      expect(refused(validateGetTaskRequest({ taskListId: dot, taskId: 't_1' }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateGetTaskRequest({ taskId: dot }))?.message).toBe(`taskId must not be "${field}"`);
+      expect(refused(validateSearchTasksRequest({ query: 'x', taskListId: dot }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateClearTasksRequest({ taskListId: dot }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateCreateTaskRequest({ taskListId: dot, title: 'x' }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+      expect(refused(validateCreateTaskRequest({ title: 'x', parent: dot }))?.message).toBe(
+        `parent must not be "${field}"`,
+      );
+      expect(refused(validateCreateTaskRequest({ title: 'x', previous: dot }))?.message).toBe(
+        `previous must not be "${field}"`,
+      );
+      expect(refused(validateUpdateTaskRequest({ taskId: dot, title: 'x' }))?.message).toBe(
+        `taskId must not be "${field}"`,
+      );
+      expect(refused(validateMoveTaskRequest({ taskId: 't_1', destinationTasklist: dot }))?.message).toBe(
+        `destinationTasklist must not be "${field}"`,
+      );
+      expect(refused(validateMoveTaskRequest({ taskId: 't_1', parent: dot }))?.message).toBe(
+        `parent must not be "${field}"`,
+      );
+      expect(refused(validateMoveTaskRequest({ taskId: 't_1', previous: dot }))?.message).toBe(
+        `previous must not be "${field}"`,
+      );
+      expect(refused(validateDeleteTaskRequest({ taskListId: dot, taskId: 't_1' }))?.message).toBe(
+        `taskListId must not be "${field}"`,
+      );
+    }
+  });
+
+  it('keeps @default and ids that merely contain dots', () => {
+    expect(validateGetTaskRequest({ taskId: 'a.b' }).ok).toBe(true);
+    expect(validateGetTaskRequest({ taskListId: '...', taskId: '.x' }).ok).toBe(true);
+    expect(validateClearTasksRequest({ taskListId: '@default' }).ok).toBe(true);
   });
 });

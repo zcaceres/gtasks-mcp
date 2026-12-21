@@ -13,6 +13,18 @@ import {
   type UpdateTaskListRequest,
 } from './nouns.ts';
 
+/**
+ * Why a trimmed id (a task list) is refused: blank, or a "." or ".." path
+ * segment a URL would collapse (D18, D34). Undefined when it is usable.
+ */
+const refuseId = (trimmed: string, field: string): TaskListError | undefined => {
+  if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };
+  if (trimmed === '.' || trimmed === '..') {
+    return { code: 'invalid_request', message: `${field} must not be "${trimmed}"` };
+  }
+  return undefined;
+};
+
 export const validateListTaskListsRequest = (input: {
   readonly maxResults?: number;
   readonly pageToken?: string;
@@ -40,9 +52,8 @@ export const validateGetTaskListRequest = (input: {
   readonly taskListId: string;
 }): Result<GetTaskListRequest, TaskListError> => {
   const trimmed = input.taskListId.trim();
-  if (trimmed.length === 0) {
-    return err({ code: 'invalid_request', message: 'taskListId must not be blank' });
-  }
+  const trimmedRefused = refuseId(trimmed, 'taskListId');
+  if (trimmedRefused !== undefined) return err(trimmedRefused);
   return ok({ taskListId: TaskListId(trimmed) });
 };
 

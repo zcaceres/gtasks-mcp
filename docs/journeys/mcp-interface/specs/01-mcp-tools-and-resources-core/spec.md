@@ -33,7 +33,7 @@ formatting/parsing, and composite cursor encode/decode), wire the app-level `src
 
 | Function | Rule | Error |
 |---|---|---|
-| `parseTaskResourceUri(uri)` | Parses `gtasks:///lists/<taskListId>/tasks/<taskId>` (URL-decoding segments, rejecting empty segments, extra path segments, query/hash, or wrong scheme) (D9) | `Invalid Task Resource URI "<uri>": expected gtasks:///lists/<taskListId>/tasks/<taskId>` |
+| `parseTaskResourceUri(uri)` | Parses `gtasks:///lists/<taskListId>/tasks/<taskId>` (URL-decoding segments, rejecting empty or `.`/`..` ids, extra path segments, query/hash, or wrong scheme) (D9, D34) | `Invalid Task Resource URI "<uri>": expected gtasks:///lists/<taskListId>/tasks/<taskId>` |
 | `decodeResourceCursor(raw)` | Decodes base64url JSON `{ l: nonNegativeInt, t?: nonEmptyString }` (D9, D25) | `Invalid resource cursor` |
 | `parseMcpToolCall(name, rawArgs)` | Validates tool name is one of the 13 canonical tools (`D8`) and parses `rawArgs` strictly (rejecting unknown keys per `additionalProperties: false`; accepting `""` or `null` for `tasks_update` `notes`/`due` per `D24`) | `Unknown tool: <name>` / `Invalid arguments for <name>: <detail>` |
 

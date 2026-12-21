@@ -72,13 +72,13 @@ Scenario: Paginate Task Resources across lists with an opaque composite cursor a
 ## 5. Read Task Resource in O(1)
 
 ```gherkin
-@MC-5 @D9 @D10 @D19
+@MC-5 @D9 @D10 @D19 @D34
 Scenario: Read a single Task Resource directly by taskListId and taskId
   Given a task exists in a known task list
   When the Agent calls resources/read for gtasks:///lists/<taskListId>/tasks/<taskId>
   Then the server fetches only that task in O(1) and returns clean text/plain details (D9, D10)
-  When the Agent requests a malformed URI or a nonexistent task
-  Then resources/read returns a typed error (D9, D19)
+  When the Agent requests a malformed URI, a URI with a "." or ".." id, or a nonexistent task
+  Then resources/read returns a typed error (D9, D19, D34)
 ```
 
 ## 6. Cross-Vendor MCP `2025-11-25` Conformance

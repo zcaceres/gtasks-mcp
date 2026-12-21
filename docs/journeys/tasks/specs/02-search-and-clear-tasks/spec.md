@@ -26,15 +26,15 @@ default `@default`; `D2`, `D8`).
 
 | Function | Rule | Error |
 |---|---|---|
-| `validateSearchTasksRequest(input)` | Requires non-blank `query`, defaults to `@default`, `includeCompleted: false`, `maxResults: 20` (`1`–`100`); refuses `allLists: true` with explicit `taskListId` (D20) | `Search query must not be blank` / `Cannot combine allLists with taskListId` / `taskListId must not be blank` / `maxResults must be an integer between 1 and 100` |
-| `validateClearTasksRequest(input)` | Defaults `taskListId` to `@default`, rejects blank `taskListId` (D2, D8) | `taskListId must not be blank` |
+| `validateSearchTasksRequest(input)` | Requires non-blank `query`, defaults to `@default`, `includeCompleted: false`, `maxResults: 20` (`1`–`100`); refuses `allLists: true` with explicit `taskListId` (D20) | `Search query must not be blank` / `Cannot combine allLists with taskListId` / `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D34) / `maxResults must be an integer between 1 and 100` |
+| `validateClearTasksRequest(input)` | Defaults `taskListId` to `@default`, rejects blank `taskListId` (D2, D8) | `taskListId must not be blank` / `taskListId must not be "<. or ..>"` (D34) |
 
 ## Queries (`src/tasks/queries.ts`)
 
 | Function | Definition |
 |---|---|
 | `filterTasksByQuery(tasks, query, maxResults)` | Case-insensitive substring match against `title` or `notes`, capped at `maxResults` (D8, D20) |
-| `formatSearchResult(result, options?)` | Formats matched tasks with exact matched count (`No tasks matching "<query>".` or `Found N matching task(s) for "<query>":`) and appends a scan-limit truncation note when `result.truncated === true` (after `MAX_SEARCH_SCAN_PAGES = 20` pages per list) (D8, D10, D20) |
+| `formatSearchResult(result, options?)` | Formats matched tasks with exact matched count (`No tasks matching "<query>".` or `Found N matching task(s) for "<query>":`) and appends a truncation note when `result.truncated` is `'scan-cap'` (after `MAX_SEARCH_SCAN_PAGES = 20` pages per list) or `'max-results'` (when `maxResults` stopped search with unread tasks/lists remaining) (D8, D10, D20, D35) |
 
 ## Harness
 
