@@ -19,6 +19,9 @@ export type ReadFile = (path: string) => Promise<Result<string | undefined, stri
 
 export type WriteFile = (path: string, content: string, mode: number) => Promise<Result<void, string>>;
 
+/** Names of the files directly in a directory; an absent directory has none (D43). */
+export type ListFiles = (dir: string) => Promise<Result<readonly string[], string>>;
+
 export type RemoveFile = (path: string) => Promise<Result<boolean, string>>;
 
 export type RunLoopbackCallback = (

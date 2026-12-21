@@ -3,6 +3,8 @@ import type { TaskId, TaskListId } from '../shared/types.ts';
 export const MCP_RESOURCE_URI_PREFIX = 'gtasks:///lists/' as const;
 export const MCP_RESOURCE_TEMPLATE_URI = 'gtasks:///lists/{taskListId}/tasks/{taskId}' as const;
 export const DEFAULT_RESOURCE_PAGE_SIZE = 20;
+/** The longest one MCP tool call may keep calling Google Tasks API: checked before each call and retry (D44). */
+export const MCP_TOOL_CALL_DEADLINE_MS = 120_000;
 
 export const MCP_TOOL_NAMES = [
   'tasklists_list',
@@ -23,6 +25,7 @@ export const MCP_TOOL_NAMES = [
   'tasks_complete_tree',
   'tasks_create_many',
   'tasks_undelete',
+  'accounts_list',
 ] as const;
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
@@ -205,6 +208,7 @@ export type McpToolCall =
     }
   | { readonly tool: 'tasks_complete_tree'; readonly args: OneTaskArgs }
   | { readonly tool: 'tasks_undelete'; readonly args: OneTaskArgs }
+  | { readonly tool: 'accounts_list'; readonly args: Record<string, never> }
   | { readonly tool: 'tasks_create_many'; readonly args: { readonly taskListId?: string; readonly outline: string } };
 
 /** Structured Content: the JSON object a successful tool call returns beside its text (D37). */

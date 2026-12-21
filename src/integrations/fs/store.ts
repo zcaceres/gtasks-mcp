@@ -1,13 +1,14 @@
 import { randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { ReadFile, RemoveFile, WriteFile } from '../../auth/ports.ts';
+import type { ListFiles, ReadFile, RemoveFile, WriteFile } from '../../auth/ports.ts';
 import { err, ok, type Result } from '../../shared/types.ts';
 
 export type NodeFsStore = {
   readonly readFile: ReadFile;
   readonly writeFile: WriteFile;
   readonly removeFile: RemoveFile;
+  readonly listFiles: ListFiles;
 };
 
 const DIR_MODE = 0o700;
@@ -18,6 +19,15 @@ const isEnoent = (error: unknown): boolean =>
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export const createNodeFsStore = (): NodeFsStore => ({
+  listFiles: async (dir: string): Promise<Result<readonly string[], string>> => {
+    try {
+      const entries = await readdir(dir, { withFileTypes: true });
+      return ok(entries.filter((entry) => entry.isFile()).map((entry) => entry.name));
+    } catch (error: unknown) {
+      if (isEnoent(error)) return ok([]);
+      return err(errorMessage(error));
+    }
+  },
   readFile: async (path: string): Promise<Result<string | undefined, string>> => {
     try {
       const content = await readFile(path, 'utf8');

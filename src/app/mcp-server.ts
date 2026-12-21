@@ -1,5 +1,6 @@
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { parseReadOnlyEnv } from '../auth/verbs.ts';
+import { type AccountName, DEFAULT_ACCOUNT } from '../auth/nouns.ts';
+import { parseAccountName, parseReadOnlyEnv } from '../auth/verbs.ts';
 import { validateApiBaseUrl } from '../cli/verbs.ts';
 import { nonLoopbackWarning, parseAllowedList } from '../http/queries.ts';
 import { readNodeEnv } from '../integrations/env/node.ts';
@@ -12,7 +13,7 @@ import { createGoogleOAuthAdapter } from '../integrations/oauth/client.ts';
 import { createAuthRuntime } from '../integrations/oauth/runtime.ts';
 import type { McpService } from '../mcp/ports.ts';
 import { err, ok, type Result } from '../shared/types.ts';
-import { createMcpService } from './mcp-service.ts';
+import { createMcpService, type McpAccounts } from './mcp-service.ts';
 
 export const createLiveMcpService = (
   options: { readonly readOnly?: boolean } = {},
@@ -24,32 +25,66 @@ export const createLiveMcpService = (
   if (!envReadOnly.ok) return err(envReadOnly.error.message);
   const configuredReadOnly = options.readOnly === true || envReadOnly.value;
 
-  const auth = createAuthRuntime({
+  const baseUrl = baseUrlRes.value;
+  /** A service acting as one Account, with its own credentials and Access Mode (D30, D43). */
+  const serviceForAccount = (account: AccountName, accounts?: McpAccounts): McpService => {
+    const auth = createAuthRuntime({
+      readEnv: readNodeEnv,
+      fs: createNodeFsStore(),
+      oauth: createGoogleOAuthAdapter(),
+      account,
+    });
+    const gtasks = createGTasksRestClient({
+      ...(baseUrl !== undefined ? { baseUrl } : {}),
+      getAccessToken: async (): Promise<Result<string, string>> => {
+        const session = await auth.loadActiveSession();
+        if (!session.ok) {
+          return err(session.error.message);
+        }
+        return ok(session.value.accessToken);
+      },
+    });
+    return createMcpService({
+      gtasks,
+      account,
+      ...(configuredReadOnly ? { readOnly: true } : {}),
+      ...(accounts !== undefined ? { accounts } : {}),
+      getAccessMode: async (): Promise<Result<'read-only' | 'read-write', string>> => {
+        const modeRes = await auth.getAccessMode(configuredReadOnly);
+        if (!modeRes.ok) return err(modeRes.error.message);
+        return ok(modeRes.value);
+      },
+    });
+  };
+
+  const accountLister = createAuthRuntime({
     readEnv: readNodeEnv,
     fs: createNodeFsStore(),
     oauth: createGoogleOAuthAdapter(),
   });
-
-  const gtasks = createGTasksRestClient({
-    ...(baseUrlRes.value !== undefined ? { baseUrl: baseUrlRes.value } : {}),
-    getAccessToken: async (): Promise<Result<string, string>> => {
-      const session = await auth.loadActiveSession();
-      if (!session.ok) {
-        return err(session.error.message);
+  const others = new Map<AccountName, McpService>();
+  const accounts: McpAccounts = {
+    list: async () => {
+      const listed = await accountLister.listAccounts();
+      return listed.ok ? ok(listed.value) : err(listed.error.message);
+    },
+    serviceFor: async (name) => {
+      const account = parseAccountName(name);
+      if (!account.ok) return err(account.error.message);
+      const listed = await accountLister.listAccounts();
+      if (!listed.ok) return err(listed.error.message);
+      if (!listed.value.includes(account.value)) {
+        return err(
+          `Account "${account.value}" not found. Available: ${listed.value.join(', ') || 'none'}. Run \`gtasks auth login --account ${account.value}\` to add it.`,
+        );
       }
-      return ok(session.value.accessToken);
+      const cached = others.get(account.value) ?? serviceForAccount(account.value);
+      others.set(account.value, cached);
+      return ok(cached);
     },
-  });
+  };
 
-  const service = createMcpService({
-    gtasks,
-    ...(configuredReadOnly ? { readOnly: true } : {}),
-    getAccessMode: async (): Promise<Result<'read-only' | 'read-write', string>> => {
-      const modeRes = await auth.getAccessMode(configuredReadOnly);
-      if (!modeRes.ok) return err(modeRes.error.message);
-      return ok(modeRes.value);
-    },
-  });
+  const service = serviceForAccount(DEFAULT_ACCOUNT, accounts);
 
   return ok({ service, readOnly: configuredReadOnly });
 };

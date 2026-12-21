@@ -22,7 +22,7 @@ npx gtasks auth login --no-browser
 npx gtasks auth login --read-only
 ```
 
-Credentials are saved to `~/.config/gtasks-mcp/credentials.json` (or `GTASKS_CREDENTIALS_PATH`) with `0600` permissions. MCP runs refresh expired access tokens automatically without overwriting `refresh_token` and never launch a browser.
+Credentials are saved to `~/.config/gtasks-mcp/credentials.json` (or `GTASKS_CREDENTIALS_PATH`) with `0600` permissions. More Google accounts sign in with `gtasks auth login --account <name>` (saved under `accounts/<name>.json`, disabled when `GTASKS_CREDENTIALS_PATH` is explicitly set); every `gtasks` command takes `--account <name>`. Give `gtasks-mcp` its own dedicated Google Cloud project so another OAuth client in the same project cannot overwrite/revoke its grant. MCP runs refresh expired access tokens automatically without overwriting `refresh_token` and never launch a browser.
 
 ### 2. MCP Server (`stdio`)
 
@@ -64,9 +64,9 @@ gtasks tasks create "Prepare release notes" --due 2026-07-15 --notes "Include CL
 gtasks tasks list --json
 ```
 
-## MCP Tools (18)
+## MCP Tools (19)
 
-All 18 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
+All 19 tools target MCP `2025-11-25` with strict `additionalProperties: false`, flat JSON Schemas, `readOnlyHint`/`destructiveHint`/`idempotentHint`/`openWorldHint` annotations, and `isError: true` on failures.
 
 ### Task Lists (5)
 
@@ -76,7 +76,7 @@ All 18 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 - `tasklists_update`: Rename a task list (`taskListId`, `title`).
 - `tasklists_delete` (destructive): Delete a task list (`@default` is rejected locally).
 
-### Tasks (8)
+### Tasks (13)
 
 - `tasks_list` (read-only): List tasks (defaults to `@default`, `includeCompleted: false`, `maxResults: 20`; supports `taskListId`, `allLists`, `includeCompleted`, `showDeleted`, `showAssigned`, `dueMin`, `dueMax`, `completedMin`, `completedMax`, `updatedMin`, `pageToken`).
 - `tasks_get` (read-only): Fetch a single task (`taskId`, optional `taskListId`), including `webViewLink` and `assignmentInfo`.
@@ -90,6 +90,7 @@ All 18 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 - `tasks_move_tree`: Move a top-level task with its subtasks to another list (`taskId`, `destinationTasklist`, optional `previous`).
 - `tasks_complete_tree`: Complete a task and all its open subtasks (`taskId`).
 - `tasks_undelete`: Restore a deleted task until Google purges it (`taskId`; find it with `tasks_list` `showDeleted: true`).
+- `accounts_list` (read-only): The signed-in Google accounts. Every other tool takes an optional `account` (default `default`).
 - `tasks_create_many`: Create up to 50 tasks in order from an outline; indented lines become subtasks (`outline`).
 
 ## MCP Resources
@@ -102,7 +103,7 @@ All 18 tools target MCP `2025-11-25` with strict `additionalProperties: false`, 
 
 Enable read-only mode via `--read-only`, `GTASKS_READ_ONLY=true` (`true`/`1`/`false`/`0`), or signing in with `gtasks auth login --read-only` (`https://www.googleapis.com/auth/tasks.readonly`):
 
-- Starting `gtasks mcp` / `gtasks-mcp` with `--read-only` or `GTASKS_READ_ONLY=true` hides all 12 write tools from `tools/list`, exposing only the 6 read-only tools plus MCP Resources.
+- Starting `gtasks mcp` / `gtasks-mcp` with `--read-only` or `GTASKS_READ_ONLY=true` hides all 12 write tools from `tools/list`, exposing only the 7 read-only tools plus MCP Resources.
 - Whenever read-only mode is active (including `tasks.readonly` credentials), all 12 mutating operations are refused locally before calling Google's API across CLI, `stdio`, and HTTP.
 
 ## Environment Variables

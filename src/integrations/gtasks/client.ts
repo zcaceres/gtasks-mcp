@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { getActiveCallDeadlineMs } from '../../shared/deadline.ts';
 import { redactSecrets } from '../../shared/redact.ts';
 import { err, type GTasksApiError, ok, type Result, TaskId, TaskListId } from '../../shared/types.ts';
 import type {
@@ -293,6 +294,8 @@ export type GTasksRestClientOptions = {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
   readonly nowMs?: () => number;
+  /** Optional override for the active call deadline (epoch ms) used to bound retries (D44). */
+  readonly getDeadlineAtMs?: () => number | undefined;
 };
 
 export type GTasksRestClient = {
@@ -347,12 +350,34 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
     if (hasDotSegment(path)) {
       return err({ kind: 'http', status: 400, message: 'refused locally: an id must not be "." or ".."' });
     }
+    const deadlineAtMs = options.getDeadlineAtMs?.() ?? getActiveCallDeadlineMs();
     for (let retry = 0; ; retry++) {
-      const attempt = await sendOnce(method, path, reqOptions);
+      let attemptTimeoutMs = timeoutMs;
+      if (deadlineAtMs !== undefined) {
+        const remaining = deadlineAtMs - nowMs();
+        if (remaining <= 0) {
+          return err({
+            kind: 'deadline',
+            message: 'Stopped: this tool call reached its 120s limit and sent nothing more',
+          });
+        }
+        attemptTimeoutMs = Math.min(timeoutMs, remaining);
+      }
+      const attempt = await sendOnce(method, path, reqOptions, attemptTimeoutMs);
       if (attempt.result.ok || retry >= maxRetries || !isRetryableAttempt(method, attempt.failure)) {
         return attempt.result;
       }
-      await sleep(retryDelayMs(retry, attempt.failure, random()));
+      const delay = retryDelayMs(retry, attempt.failure, random());
+      if (deadlineAtMs !== undefined) {
+        const remaining = deadlineAtMs - nowMs();
+        if (remaining <= 0 || delay >= remaining) {
+          return err({
+            kind: 'deadline',
+            message: 'Stopped: this tool call reached its 120s limit while retrying and sent nothing more',
+          });
+        }
+      }
+      await sleep(delay);
     }
   };
 
@@ -363,6 +388,7 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
       readonly query?: Readonly<Record<string, string | undefined>>;
       readonly body?: unknown;
     },
+    attemptTimeoutMs: number,
   ): Promise<{ readonly result: Result<string, GTasksApiError>; readonly failure: AttemptFailure }> => {
     const final: AttemptFailure = { kind: 'final' };
     const tokenResult = await options.getAccessToken();
@@ -381,7 +407,7 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
 
     const headers: Record<string, string> = {
       Authorization: `Bearer ${accessToken}`,

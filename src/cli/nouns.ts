@@ -1,4 +1,6 @@
-export const CLI_VERSION = '2.0.0' as const;
+import { APP_VERSION } from '../shared/version.ts';
+
+export const CLI_VERSION = APP_VERSION;
 
 export type CliCommand =
   | { readonly kind: 'help' }

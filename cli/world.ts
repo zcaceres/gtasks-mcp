@@ -16,6 +16,10 @@ export type World = {
   readonly fs: FsMock;
   readonly oauth: OAuthMock;
   readonly gtasks: GTasksMock;
+  /** Other signed-in Accounts' Google Tasks, each its own mock (D43); `gtasks` is `default`'s. */
+  readonly gtasksAccounts: Map<string, GTasksMock>;
+  /** How long each Google Tasks API call takes on the world clock (`gtasks slow 70s`); 0 by default (D44). */
+  readonly gtasksLatency: { ms: number };
 };
 
 export const createWorld = (): World => {
@@ -26,5 +30,7 @@ export const createWorld = (): World => {
     fs: createFsMock(),
     oauth: createOAuthMock(clock.now),
     gtasks: createGTasksMock(clock.now),
+    gtasksAccounts: new Map(),
+    gtasksLatency: { ms: 0 },
   };
 };

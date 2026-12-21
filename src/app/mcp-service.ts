@@ -1,5 +1,8 @@
+import { type AccountName, DEFAULT_ACCOUNT } from '../auth/nouns.ts';
+import { parseAccountName } from '../auth/verbs.ts';
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
+  MCP_TOOL_CALL_DEADLINE_MS,
   MCP_TOOL_NAMES,
   type McpError,
   type McpStructuredContent,
@@ -9,10 +12,18 @@ import {
   type TaskResourceItem,
   type TaskResourcePage,
 } from '../mcp/nouns.ts';
-import type { McpService } from '../mcp/ports.ts';
-import { encodeResourceCursor, formatTaskResourceUri, isMutatingMcpTool, taskListTitleArgs } from '../mcp/queries.ts';
+import type { McpService, Now } from '../mcp/ports.ts';
+import {
+  encodeResourceCursor,
+  formatTaskResourceUri,
+  isMutatingMcpTool,
+  taskListTitleArgs,
+  toolCallDeadlineMessage,
+  toolCallDeadlinePassed,
+} from '../mcp/queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from '../mcp/verbs.ts';
-import { err, ok, type Result, type TaskId, type TaskListId } from '../shared/types.ts';
+import { runWithCallDeadline } from '../shared/deadline.ts';
+import { err, type GTasksApiError, ok, type Result, type TaskId, type TaskListId } from '../shared/types.ts';
 import type { TaskList } from '../tasklists/nouns.ts';
 import type {
   CreateTaskListPort,
@@ -89,6 +100,29 @@ export type CreateMcpServiceOptions = {
   readonly defaultResourcePageSize?: number;
   readonly readOnly?: boolean;
   readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
+  /** The Account this service acts as; `default` when omitted (D43). */
+  readonly account?: AccountName;
+  /** The other signed-in Accounts; without it only `default` exists (D43). */
+  readonly accounts?: McpAccounts;
+  /** The clock a tool call's deadline is measured on (D44); the real clock when left out. */
+  readonly now?: Now;
+};
+
+/** How the service reaches other Accounts (D43): which exist, and a service acting as one of them. */
+export type McpAccounts = {
+  readonly list: () => Promise<Result<readonly string[], string>>;
+  readonly serviceFor: (account: string) => Promise<Result<McpService, string>>;
+};
+
+/** Splits the `account` argument (D43) off a tool call's arguments, leaving the tool's own. */
+const splitAccountArg = (rawArgs: unknown): Result<{ readonly account?: string; readonly rest: unknown }, string> => {
+  if (typeof rawArgs !== 'object' || rawArgs === null || !Object.hasOwn(rawArgs, 'account')) {
+    return ok({ rest: rawArgs });
+  }
+  const entries = Object.entries(rawArgs);
+  const account = entries.find(([key]) => key === 'account')?.[1];
+  if (typeof account !== 'string') return err('account must be a string');
+  return ok({ account, rest: Object.fromEntries(entries.filter(([key]) => key !== 'account')) });
 };
 
 const okResult = (lines: readonly string[], structured: McpStructuredContent): McpToolResult => ({
@@ -109,11 +143,71 @@ const mapErrorCode = (code: string): McpError['code'] => {
   return 'upstream_error';
 };
 
+type GoogleCall<A extends unknown[], T> = (...args: A) => Promise<Result<T, GTasksApiError>>;
+
+/** A Google Tasks API call that first asks `before` whether it may go ahead; a returned error is answered instead. */
+const guarded =
+  <A extends unknown[], T>(call: GoogleCall<A, T>, before: () => GTasksApiError | undefined): GoogleCall<A, T> =>
+  async (...args: A): Promise<Result<T, GTasksApiError>> => {
+    const stop = before();
+    return stop !== undefined ? err(stop) : call(...args);
+  };
+
+/** Every Google Tasks API port, each asking `before` whether it may go ahead. */
+export const beforeEachGoogleCall = (
+  ports: GTasksClientPorts,
+  before: () => GTasksApiError | undefined,
+): GTasksClientPorts => ({
+  listTaskLists: guarded(ports.listTaskLists, before),
+  getTaskList: guarded(ports.getTaskList, before),
+  createTaskList: guarded(ports.createTaskList, before),
+  updateTaskList: guarded(ports.updateTaskList, before),
+  deleteTaskList: guarded(ports.deleteTaskList, before),
+  listTasks: guarded(ports.listTasks, before),
+  getTask: guarded(ports.getTask, before),
+  createTask: guarded(ports.createTask, before),
+  updateTask: guarded(ports.updateTask, before),
+  moveTask: guarded(ports.moveTask, before),
+  deleteTask: guarded(ports.deleteTask, before),
+  clearTasks: guarded(ports.clearTasks, before),
+});
+
 /**
  * App-level MCP dispatcher linking `src/mcp/`, `src/tasklists/`, and `src/tasks/` over port interfaces.
- * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server.
+ * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server. Each tool call gets its own deadline
+ * (D44), checked before every Google Tasks API call and threaded into REST retries; resources make one bounded call per list.
  */
 export const createMcpService = (options: CreateMcpServiceOptions): McpService => {
+  const now: Now = options.now ?? (() => new Date());
+  const service = createUnguardedMcpService(options);
+  return {
+    ...service,
+    callTool: (name: string, rawArgs: unknown): Promise<McpToolResult> => {
+      const startedAt = now();
+      const deadlineAtMs = startedAt.getTime() + MCP_TOOL_CALL_DEADLINE_MS;
+      let googleCalls = 0;
+      const gtasks = beforeEachGoogleCall(options.gtasks, () => {
+        if (toolCallDeadlinePassed(startedAt, now())) {
+          return { kind: 'deadline', message: toolCallDeadlineMessage(googleCalls) };
+        }
+        googleCalls += 1;
+        return undefined;
+      });
+      return runWithCallDeadline(deadlineAtMs, async () => {
+        const res = await createUnguardedMcpService({ ...options, gtasks }).callTool(name, rawArgs);
+        if (res.isError && options.account !== undefined && options.account !== DEFAULT_ACCOUNT) {
+          return {
+            isError: true,
+            text: res.text.replaceAll('`gtasks auth login`', `\`gtasks auth login --account ${options.account}\``),
+          };
+        }
+        return res;
+      });
+    },
+  };
+};
+
+const createUnguardedMcpService = (options: CreateMcpServiceOptions): McpService => {
   const { gtasks } = options;
   const defaultPageSize = options.defaultResourcePageSize ?? DEFAULT_RESOURCE_PAGE_SIZE;
 
@@ -221,12 +315,35 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
   };
 
   return {
-    callTool: async (name: string, rawArgs: unknown): Promise<McpToolResult> => {
+    callTool: async (name: string, rawArgsWithAccount: unknown): Promise<McpToolResult> => {
       const tool = MCP_TOOL_NAMES.find((candidate) => candidate === name);
+      if (tool === undefined) {
+        return errText(`Unknown tool: ${name}`);
+      }
+      // Enforce server-wide read-only refusal before account lookup so blocked writes never enumerate accounts (I1, D43).
+      if (options.readOnly === true && isMutatingMcpTool(tool)) {
+        return errText(`Read-only mode is active: mutating operation "${tool}" is refused.`);
+      }
+      // Another Account's call goes to a service acting as it, which applies every rule below itself (D43).
+      const split = splitAccountArg(rawArgsWithAccount);
+      if (!split.ok) return errText(split.error);
+      if (split.value.account !== undefined && tool !== 'accounts_list') {
+        const account = parseAccountName(split.value.account);
+        if (!account.ok) return errText(account.error.message);
+        if (account.value !== DEFAULT_ACCOUNT) {
+          if (options.accounts === undefined) {
+            return errText(`Account "${account.value}" not found. Available: ${DEFAULT_ACCOUNT}`);
+          }
+          const other = await options.accounts.serviceFor(account.value);
+          if (!other.ok) return errText(other.error);
+          return other.value.callTool(name, split.value.rest);
+        }
+      }
+      const rawArgs = tool === 'accounts_list' ? rawArgsWithAccount : split.value.rest;
       // Refuse mutations before any Google Tasks API call, title lookups included (I1).
-      const refused = tool !== undefined ? await refuseIfReadOnly(tool) : undefined;
+      const refused = await refuseIfReadOnly(tool);
       if (refused !== undefined) return refused;
-      const titled = tool !== undefined ? await resolveTitleArgs(tool, rawArgs) : ok(rawArgs);
+      const titled = await resolveTitleArgs(tool, rawArgs);
       if (!titled.ok) return errText(titled.error);
       const parsed = parseMcpToolCall(name, titled.value);
       if (!parsed.ok) {
@@ -524,6 +641,24 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           return okResult([`completed ${done.length} task(s): ${done.map(describeTask).join(', ')}`], {
             tasks: done,
           });
+        }
+        case 'accounts_list': {
+          const listed = options.accounts !== undefined ? await options.accounts.list() : ok([DEFAULT_ACCOUNT]);
+          if (!listed.ok) return errText(listed.error);
+          const accounts = listed.value.map((accountName) => ({
+            name: accountName,
+            isDefault: accountName === DEFAULT_ACCOUNT,
+          }));
+          if (accounts.length === 0) {
+            return okResult(['No accounts are signed in. Run `gtasks auth login` first.'], { accounts });
+          }
+          return okResult(
+            [
+              `Found ${accounts.length} account${accounts.length === 1 ? '' : 's'}:`,
+              ...accounts.map((a) => `- ${a.name}${a.isDefault ? ' (used when no account is given)' : ''}`),
+            ],
+            { accounts },
+          );
         }
         case 'tasks_undelete': {
           const validated = validateUndeleteTaskRequest(call.args);

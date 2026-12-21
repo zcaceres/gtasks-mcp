@@ -1,6 +1,6 @@
 # MCP Interface: Acceptance Criteria
 
-How an **Agent** connects to `gtasks-mcp` over MCP `stdio` (`2025-11-25`), discovers the 18 Terminology-aligned tools
+How an **Agent** connects to `gtasks-mcp` over MCP `stdio` (`2025-11-25`), discovers the 19 Terminology-aligned tools
 and Task Resource Template, invokes tools, paginates and reads **Task Resources**, and receives cross-vendor-conformant
 schemas, annotations, and error handling. Built from pure `src/mcp/` plus the reusable SDK server (`plan.md`).
 
@@ -13,7 +13,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 
 ## Steps
 
-1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 18 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
+1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 19 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
 2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output plus Structured Content (`D37`) and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
 3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, deadlines (`D41`), Structured Content (`D37`), `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
 4. **List Task Resources with Composite Cursor.** Enumerate active **Task Resources** across all lists using an opaque composite cursor, omitting `nextCursor` on the last page and rejecting malformed cursors (`D9`, `D25`).
@@ -22,16 +22,18 @@ invariants it cites. Scenarios that share an id make up one criterion.
 7. **Name Task Lists by Title.** Pass `taskListTitle` (or `destinationTasklistTitle` on `tasks_move` / `tasks_move_tree`) in place of an id, with unknown, ambiguous and doubled-up arguments refused (`D38`, `I1`).
 8. **Outline a Task List.** Call `tasks_tree` for one list or every list and get each top-level task with its subtasks under it, as text and Structured Content (`D37`, `D39`).
 9. **Orchestrate Subtasks & Restore Deleted Tasks.** Move a task with its subtasks to another list, complete a task with its subtasks, create several tasks with subtasks from an outline (`D40`), and restore an unpurged deleted task (`D42`).
+10. **Use Several Accounts.** List the signed-in accounts and act on a named one with `account`, `default` otherwise (`D43`).
+11. **Stop a Long Tool Call.** A tool call that keeps calling Google Tasks API past its deadline stops and says how far it got (`D44`).
 
 ## 1. Initialize & Discover Tools and Resource Template
 
 ```gherkin
 @MC-1 @D1 @D8 @D9 @D12 @D23 @I3
-Scenario: Initialize over stdio without credentials, list 18 tools, and list Task Resource Template
+Scenario: Initialize over stdio without credentials, list 19 tools, and list Task Resource Template
   Given no OAuth Credentials are stored on disk
   When an Agent starts gtasks-mcp over stdio and sends initialize, tools/list, and resources/templates/list
   Then stdout emits only valid JSON-RPC frames and no interactive browser OAuth flow is launched (I3)
-  And tools/list returns all 18 Terminology-aligned tools with MCP 2025-11-25 annotations (D8, D12)
+  And tools/list returns all 19 Terminology-aligned tools with MCP 2025-11-25 annotations (D8, D12)
   And resources/templates/list returns gtasks:///lists/{taskListId}/tasks/{taskId} (D9)
 ```
 
@@ -89,7 +91,7 @@ Scenario: Read a single Task Resource directly by taskListId and taskId
 
 ```gherkin
 @MC-6 @D12 @D23 @D24 @I3 @I6
-Scenario: All 18 tool definitions satisfy Claude, Gemini, and OpenAI JSON Schema and protocol rules
+Scenario: All 19 tool definitions satisfy Claude, Gemini, and OpenAI JSON Schema and protocol rules
   When an automated conformance suite inspects every tool from tools/list and invokes unknown/invalid calls
   Then every inputSchema is a flat object with additionalProperties=false, no $ref, and no nullable union types (D12, D24)
   And every tool declares accurate readOnlyHint, destructiveHint, idempotentHint, and openWorldHint annotations (D12)
@@ -159,4 +161,27 @@ Scenario: Restore a deleted task
   When the Agent calls tasks_undelete for it
   Then it is listed again without showDeleted (D42)
   And restoring a task Google no longer has is refused as not found (D42)
+```
+
+```gherkin
+@MC-10 @D30 @D43 @I1
+Scenario: Act on another signed-in account
+  Given only the default account is signed in
+  When the Agent calls accounts_list
+  Then it lists "default" (D43)
+  And a tool call with account "work" is refused, naming the login command (D43)
+  When "work" signs in and the Agent calls tasks_create with account "work"
+  Then the task is created in work's "My Tasks", not default's (D43)
+  And a malformed account name is refused, and read-only mode refuses mutations for every account (D30, D43, I1)
+```
+
+```gherkin
+@MC-11 @D40 @D44
+Scenario: A tool call stops calling Google Tasks API once its deadline has passed
+  Given each Google Tasks API call takes 70 seconds
+  When the Agent calls tasks_tree with allLists true
+  Then the tool returns isError naming how many Google Tasks API calls it made (D44)
+  When the Agent calls tasks_complete_tree for a task with an open subtask
+  Then the subtask is completed, and the error says so and names the task still open (D40, D44)
+  And the next tool call has its own deadline (D44)
 ```

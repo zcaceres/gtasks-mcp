@@ -1,3 +1,5 @@
+import { type AccountName, DEFAULT_ACCOUNT } from '../auth/nouns.ts';
+import { parseAccountName } from '../auth/verbs.ts';
 import { CLI_VERSION, type CliRunResult } from '../cli/nouns.ts';
 import { formatCliHelp, formatJsonOutput } from '../cli/queries.ts';
 import { parseCliArgs } from '../cli/verbs.ts';
@@ -31,11 +33,15 @@ import { searchTasks } from './search-tasks.ts';
 export type CliRunnerDeps = {
   readonly auth: Pick<AuthRuntime, 'getStatus' | 'getAccessMode' | 'login' | 'logout'>;
   readonly gtasks: GTasksClientPorts;
+  readonly account?: AccountName;
   readonly onAuthUrl?: (authUrl: string) => void;
 };
 
 const okOut = (stdout: string): CliRunResult => ({ exitCode: 0, stdout, stderr: '' });
-const errOut = (stderr: string): CliRunResult => ({ exitCode: 1, stdout: '', stderr });
+const formatAccountError = (stderr: string, account?: AccountName): string =>
+  account !== undefined && account !== DEFAULT_ACCOUNT
+    ? stderr.replaceAll('`gtasks auth login`', `\`gtasks auth login --account ${account}\``)
+    : stderr;
 
 const CLI_MUTATING_OPS: Readonly<Partial<Record<string, string>>> = {
   'lists-create': 'tasklists_create',
@@ -53,6 +59,11 @@ const CLI_MUTATING_OPS: Readonly<Partial<Record<string, string>>> = {
  * Shared by the DD harness (`run-cli`) and the real `src/cli.ts` binary.
  */
 export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps): Promise<CliRunResult> => {
+  const errOut = (stderr: string): CliRunResult => ({
+    exitCode: 1,
+    stdout: '',
+    stderr: formatAccountError(stderr, deps.account),
+  });
   const parsed = parseCliArgs(argv);
   if (!parsed.ok) return errOut(parsed.error);
 
@@ -101,6 +112,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         ...(status.configSource !== undefined ? [`configSource: ${status.configSource}`] : []),
         ...(status.configError !== undefined ? [`configError: ${status.configError}`] : []),
         `authenticated: ${status.authenticated}`,
+        ...(status.account !== undefined ? [`account: ${status.account}`] : []),
         `credentialsPath: ${status.credentialsPath}`,
         ...(status.credentialsError !== undefined ? [`credentialsError: ${status.credentialsError}`] : []),
         `accessMode: ${status.accessMode}`,
@@ -358,4 +370,35 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
     default:
       return cmd satisfies never;
   }
+};
+
+/**
+ * Takes `--account <name>` (or `--account=<name>`) out of the arguments, anywhere among them, so every `gtasks`
+ * command can act as a named Account (D43).
+ */
+export const splitAccountFlag = (
+  argv: readonly string[],
+): Result<{ readonly account?: AccountName; readonly argv: readonly string[] }, string> => {
+  const rest: string[] = [];
+  let raw: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === undefined) continue;
+    if (arg === '--') {
+      rest.push(...argv.slice(i));
+      break;
+    }
+    if (arg === '--account' || arg.startsWith('--account=')) {
+      const value = arg === '--account' ? argv[++i] : arg.slice('--account='.length);
+      if (value === undefined || value.length === 0) return err('--account needs a name');
+      if (raw !== undefined) return err('--account given more than once');
+      raw = value;
+      continue;
+    }
+    rest.push(arg);
+  }
+  if (raw === undefined) return ok({ argv: rest });
+  const account = parseAccountName(raw);
+  if (!account.ok) return err(account.error.message);
+  return ok({ account: account.value, argv: rest });
 };

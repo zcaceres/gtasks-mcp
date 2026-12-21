@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'bun:test';
 import { createMcpService } from '../app/mcp-service.ts';
+import { AccountName } from '../auth/nouns.ts';
+import { createClockMock } from '../integrations/clock/mock.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { TaskId, TaskListId } from '../shared/types.ts';
 import { encodeResourceCursor, formatTaskResourceUri, mcpToolCatalog, taskResourceTemplate } from './queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from './verbs.ts';
 
 describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => {
-  it('exposes all 18 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
+  it('exposes all 19 Terminology-aligned tools with flat additionalProperties:false schemas and annotations', () => {
     const tools = mcpToolCatalog();
     expect(tools.map((t) => t.name)).toEqual([
       'tasklists_list',
@@ -27,6 +29,7 @@ describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => 
       'tasks_complete_tree',
       'tasks_create_many',
       'tasks_undelete',
+      'accounts_list',
     ]);
 
     for (const tool of tools) {
@@ -357,5 +360,84 @@ describe('Paging caps (D20, D39)', () => {
     const completed = await service.callTool('tasks_complete_tree', { taskListId: 'list_work', taskId: 'task_w1' });
     expect(pages).toBe(20);
     expect(completed.isError).toBe(true);
+  });
+});
+
+describe('Tool call deadline (D44)', () => {
+  const limit = 'Stopped: this tool call reached its 120s limit';
+
+  it('stops a fanned-out read between Google calls once 120s have passed, naming how far it got', async () => {
+    const clock = createClockMock();
+    const mock = createGTasksMock();
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTasks: async (query) => {
+          clock.advance({ ms: 70_000 });
+          return mock.listTasks(query);
+        },
+      },
+      now: clock.now,
+    });
+    // tasklists.list at 0s, list 1 at 0s, list 2 at 70s; list 3 would start at 140s.
+    const tree = await service.callTool('tasks_tree', { allLists: true });
+    expect(tree).toEqual({
+      isError: true,
+      text: `${limit} after 3 Google Tasks API call(s) and sent nothing more`,
+    });
+  });
+
+  it('says what a multi-step tool finished before the deadline stopped it', async () => {
+    const clock = createClockMock();
+    const mock = createGTasksMock();
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        updateTask: async (request) => {
+          clock.advance({ ms: 130_000 });
+          return mock.updateTask(request);
+        },
+      },
+      now: clock.now,
+    });
+    const done = await service.callTool('tasks_complete_tree', { taskId: 'task_1' });
+    expect(done).toEqual({
+      isError: true,
+      text: `Completed 1 task(s), then failed: ${limit} after 2 Google Tasks API call(s) and sent nothing more. Still open: Buy milk (id: task_1).`,
+    });
+
+    // The next call has its own 120s.
+    const again = await service.callTool('tasks_get', { taskId: 'task_1' });
+    expect(again.isError).toBe(false);
+  });
+
+  it('refuses unknown tools and server-level read-only writes before looking up accounts, and names the account on 401 (D43, I1)', async () => {
+    let lookups = 0;
+    const mock = createGTasksMock();
+    const service = createMcpService({
+      gtasks: mock,
+      readOnly: true,
+      accounts: {
+        list: async () => ({ ok: true, value: ['default', 'work'] }),
+        serviceFor: async () => {
+          lookups += 1;
+          return { ok: false, error: 'should not be called' };
+        },
+      },
+    });
+    const unknown = await service.callTool('bogus_tool', { account: 'missing' });
+    expect(unknown).toEqual({ isError: true, text: 'Unknown tool: bogus_tool' });
+    const blocked = await service.callTool('tasks_create', { account: 'missing', title: 'Nope' });
+    expect(blocked).toEqual({
+      isError: true,
+      text: 'Read-only mode is active: mutating operation "tasks_create" is refused.',
+    });
+    expect(lookups).toBe(0);
+
+    mock.failNext({ kind: 'http', status: 401, message: 'unauthorized' });
+    const workService = createMcpService({ gtasks: mock, account: AccountName('work') });
+    const unauth = await workService.callTool('tasks_list', {});
+    expect(unauth.isError).toBe(true);
+    expect(unauth.text).toContain('`gtasks auth login --account work`');
   });
 });

@@ -2,7 +2,7 @@
 import { realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runCliCommand } from './app/cli-runner.ts';
+import { runCliCommand, splitAccountFlag } from './app/cli-runner.ts';
 import { runServerMain } from './app/mcp-server.ts';
 import { validateApiBaseUrl } from './cli/verbs.ts';
 import { readNodeEnv } from './integrations/env/node.ts';
@@ -25,10 +25,18 @@ export const runCliMain = async (argv: readonly string[]): Promise<number> => {
     return 1;
   }
 
+  const split = splitAccountFlag(argv);
+  if (!split.ok) {
+    process.stderr.write(`${split.error}\n`);
+    return 1;
+  }
+  const commandArgv = split.value.argv;
+
   const auth = createAuthRuntime({
     readEnv: readNodeEnv,
     fs: createNodeFsStore(),
     oauth: createGoogleOAuthAdapter(),
+    ...(split.value.account !== undefined ? { account: split.value.account } : {}),
   });
 
   const gtasks = createGTasksRestClient({
@@ -42,9 +50,10 @@ export const runCliMain = async (argv: readonly string[]): Promise<number> => {
     },
   });
 
-  const result = await runCliCommand(argv, {
+  const result = await runCliCommand(commandArgv, {
     auth,
     gtasks,
+    ...(split.value.account !== undefined ? { account: split.value.account } : {}),
     onAuthUrl: (authUrl: string) => {
       process.stderr.write(`Open this URL in your browser to authorize Google Tasks:\n${authUrl}\n`);
     },
