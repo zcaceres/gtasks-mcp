@@ -123,30 +123,45 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
   };
 
   /**
-   * Replaces each task list title argument the tool accepts with the id it resolves to (D35), so the strict tool
-   * parser only ever sees ids. Task lists are fetched once, and only when a title is given.
+   * Replaces each task list title argument the tool accepts with the id it resolves to (D38), so the strict tool
+   * parser only ever sees ids. Arguments and conflicting flags are validated locally before listing Task Lists.
    */
   const resolveTitleArgs = async (tool: McpToolName, rawArgs: unknown): Promise<Result<unknown, string>> => {
     if (typeof rawArgs !== 'object' || rawArgs === null || Array.isArray(rawArgs)) return ok(rawArgs);
     const titleArgs = taskListTitleArgs(tool);
-    let lists: readonly TaskList[] | undefined;
-    const resolvedArgs: Record<string, unknown> = {};
+    const pending: { readonly titleArg: string; readonly idArg: string; readonly value: string }[] = [];
+    const placeholderArgs: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(rawArgs)) {
       const titleArg = titleArgs.find((arg) => arg.titleArg === key);
       if (titleArg === undefined) {
-        resolvedArgs[key] = value;
+        placeholderArgs[key] = value;
         continue;
       }
       if (typeof value !== 'string') return err(`Invalid arguments for ${tool}: ${key}: expected a string`);
       if (Object.hasOwn(rawArgs, titleArg.idArg)) return err(`Cannot combine ${key} with ${titleArg.idArg}`);
-      if (lists === undefined) {
-        const listed = await listAllTaskLists();
-        if (!listed.ok) return err(listed.error.message);
-        lists = listed.value;
-      }
-      const resolved = resolveTaskListTitle(lists, value);
+      if (value.trim().length === 0) return err(`${key} must not be blank`);
+      pending.push({ titleArg: key, idArg: titleArg.idArg, value });
+      placeholderArgs[titleArg.idArg] = '__pending_title_lookup__';
+    }
+    if (pending.length === 0) return ok(rawArgs);
+
+    const precheck = parseMcpToolCall(tool, placeholderArgs);
+    if (!precheck.ok) return err(precheck.error.message);
+    if (
+      (precheck.value.tool === 'tasks_list' || precheck.value.tool === 'tasks_search') &&
+      precheck.value.args.allLists === true &&
+      pending.some((item) => item.titleArg === 'taskListTitle')
+    ) {
+      return err('Cannot combine allLists with taskListTitle');
+    }
+
+    const listed = await listAllTaskLists();
+    if (!listed.ok) return err(listed.error.message);
+    const resolvedArgs: Record<string, unknown> = { ...placeholderArgs };
+    for (const item of pending) {
+      const resolved = resolveTaskListTitle(listed.value, item.value);
       if (!resolved.ok) return err(resolved.error.message);
-      resolvedArgs[titleArg.idArg] = resolved.value;
+      resolvedArgs[item.idArg] = resolved.value;
     }
     return ok(resolvedArgs);
   };

@@ -14,12 +14,12 @@ invariants it cites. Scenarios that share an id make up one criterion.
 ## Steps
 
 1. **Initialize & Discover Tools and Resource Template.** Connect over `stdio` without `stdout` pollution or browser auto-launch, list all 13 tools with annotations, and list the Task Resource Template (`D1`, `D8`, `D9`, `D12`, `D23`, `I3`).
-2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output plus Structured Content (`D34`) and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
-3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, Structured Content (`D34`), `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
+2. **Invoke Task List Tools.** Execute `tasklists_{list,get,create,update,delete}` with clean text output plus Structured Content (`D37`) and `isError: true` on validation, `@default` deletion, or upstream failures (`D8`, `D10`, `D18`, `D19`, `I4`, `I6`).
+3. **Invoke Task Tools.** Execute `tasks_{list,get,search,create,update,move,delete,clear}` with safe defaults, calendar due dates, Structured Content (`D37`), `""`/`null` field clearing, and `isError: true` on invalid inputs or auth/API errors (`D7`, `D8`, `D10`, `D19`, `D20`, `D21`, `D22`, `D23`, `D24`, `I6`).
 4. **List Task Resources with Composite Cursor.** Enumerate active **Task Resources** across all lists using an opaque composite cursor, omitting `nextCursor` on the last page and rejecting malformed cursors (`D9`, `D25`).
 5. **Read Task Resource in O(1).** Read a single `gtasks:///lists/<taskListId>/tasks/<taskId>` resource cleanly without scanning lists, rejecting invalid URIs and missing tasks (`D9`, `D10`, `D19`).
 6. **Cross-Vendor MCP `2025-11-25` Conformance.** Verify flat `additionalProperties: false` schemas, accurate tool annotations, unknown-tool / invalid-argument handling, lazy auth errors, and `stdio` `stdout` JSON-RPC hygiene across Claude, Gemini, and OpenAI constraints (`D12`, `D23`, `D24`, `I3`, `I6`).
-7. **Name Task Lists by Title.** Pass `taskListTitle` (or `destinationTasklistTitle` on `tasks_move`) in place of an id, with unknown, ambiguous and doubled-up arguments refused (`D35`, `I1`).
+7. **Name Task Lists by Title.** Pass `taskListTitle` (or `destinationTasklistTitle` on `tasks_move`) in place of an id, with unknown, ambiguous and doubled-up arguments refused (`D38`, `I1`).
 
 ## 1. Initialize & Discover Tools and Resource Template
 
@@ -36,12 +36,12 @@ Scenario: Initialize over stdio without credentials, list 13 tools, and list Tas
 ## 2. Invoke Task List Tools
 
 ```gherkin
-@MC-2 @D8 @D10 @D12 @D18 @D19 @D34 @I4 @I6
+@MC-2 @D8 @D10 @D12 @D18 @D19 @D37 @I4 @I6
 Scenario: Execute tasklists_* tools and return isError on @default delete or invalid input
   Given an authenticated MCP session
   When the Agent calls tasklists_list, tasklists_get, tasklists_create, tasklists_update, and tasklists_delete
   Then each tool returns clean structured text matching the domain formatters (D10)
-  And Structured Content matching the tool's outputSchema (D34)
+  And Structured Content matching the tool's outputSchema (D37)
   When the Agent calls tasklists_delete with taskListId "@default" or passes unknown arguments
   Then the tool returns isError=true with a typed error message and no secrets leaked (D12, I4, I6)
 ```
@@ -74,13 +74,13 @@ Scenario: Paginate Task Resources across lists with an opaque composite cursor a
 ## 5. Read Task Resource in O(1)
 
 ```gherkin
-@MC-5 @D9 @D10 @D19 @D44
+@MC-5 @D9 @D10 @D19 @D34
 Scenario: Read a single Task Resource directly by taskListId and taskId
   Given a task exists in a known task list
   When the Agent calls resources/read for gtasks:///lists/<taskListId>/tasks/<taskId>
   Then the server fetches only that task in O(1) and returns clean text/plain details (D9, D10)
   When the Agent requests a malformed URI, a URI with a "." or ".." id, or a nonexistent task
-  Then resources/read returns a typed error (D9, D19, D44)
+  Then resources/read returns a typed error (D9, D19, D34)
 ```
 
 ## 6. Cross-Vendor MCP `2025-11-25` Conformance
@@ -97,15 +97,15 @@ Scenario: All 13 tool definitions satisfy Claude, Gemini, and OpenAI JSON Schema
 ## 7. Name Task Lists by Title
 
 ```gherkin
-@MC-7 @D35 @I1
+@MC-7 @D38 @I1
 Scenario: Pass a task list title in place of its id
   Given Task Lists "My Tasks", "Work" and "Groceries"
   When the Agent calls tasks_list with taskListTitle " work "
-  Then the tasks of "Work" are returned (D35)
+  Then the tasks of "Work" are returned (D38)
   When the Agent calls tasks_move with destinationTasklistTitle "groceries"
-  Then the task moves to "Groceries" (D35)
+  Then the task moves to "Groceries" (D38)
   When the Agent passes a partial title, a title two lists share, or a title together with its id
-  Then the tool returns isError=true naming the available titles or the matching lists' ids (D35)
+  Then the tool returns isError=true naming the available titles or the matching lists' ids (D38)
   When the server is read-only and the Agent calls a mutating tool with taskListTitle
   Then the call is refused before any Google Tasks API request (I1)
 ```

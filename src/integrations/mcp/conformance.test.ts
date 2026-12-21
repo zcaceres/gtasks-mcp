@@ -150,7 +150,7 @@ describe('Cross-vendor MCP 2025-11-25 conformance (MC-6, D9, D12, D23, D24, I3, 
   });
 });
 
-describe('Structured Content and outputSchema (D34)', () => {
+describe('Structured Content and outputSchema (D37)', () => {
   it('advertises a portable outputSchema on every tool and returns Structured Content the SDK client validates', async () => {
     const mock = createGTasksMock();
     const service = createMcpService({ gtasks: mock });

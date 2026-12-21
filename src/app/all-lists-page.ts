@@ -9,7 +9,7 @@ export type AllListsPageError =
   | { readonly kind: 'list-gone'; readonly taskListId: TaskListId };
 
 /**
- * One page of tasks across every Task List, in list order (D61): up to maxResults, following each list's own pages,
+ * One page of tasks across every Task List, in list order (D35): up to maxResults, following each list's own pages,
  * with a nextPageToken whenever anything is left unread, so a caller paging on until there is none has read it all.
  */
 export const readAllListsPage = async (

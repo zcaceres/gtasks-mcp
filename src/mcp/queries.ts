@@ -40,7 +40,15 @@ const TASK_SCHEMA: McpOutputSchemaNode = {
       items: { type: 'object', properties: { type: STR, description: STR, link: STR } },
     },
     webViewLink: STR,
-    assignmentInfo: { type: 'object', properties: { surfaceType: STR, linkToTask: STR } },
+    assignmentInfo: {
+      type: 'object',
+      properties: {
+        surfaceType: STR,
+        linkToTask: STR,
+        driveResourceInfo: { type: 'object', properties: { driveFileId: STR, resourceKey: STR } },
+        spaceInfo: { type: 'object', properties: { space: STR } },
+      },
+    },
     updated: STR,
     etag: STR,
   },
@@ -64,7 +72,7 @@ const ONE_TASK_LIST_OUTPUT: McpToolOutputSchema = {
 };
 const ONE_TASK_OUTPUT: McpToolOutputSchema = { type: 'object', properties: { task: TASK_SCHEMA }, required: ['task'] };
 
-/** The Structured Content each tool returns on success (D34). */
+/** The Structured Content each tool returns on success (D37). */
 const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
   tasklists_list: TASK_LIST_PAGE_OUTPUT,
   tasklists_get: ONE_TASK_LIST_OUTPUT,
@@ -470,7 +478,7 @@ const BASE_TOOL_CATALOG: readonly Omit<McpToolDefinition, 'outputSchema'>[] = [
 const LIST_TITLE: TaskListTitleArg = { titleArg: 'taskListTitle', idArg: 'taskListId' };
 const DESTINATION_TITLE: TaskListTitleArg = { titleArg: 'destinationTasklistTitle', idArg: 'destinationTasklist' };
 
-/** Which title arguments each tool accepts in place of a task list id (D35). */
+/** Which title arguments each tool accepts in place of a task list id (D38). */
 const TITLE_ARGS: Readonly<Record<McpToolName, readonly TaskListTitleArg[]>> = {
   tasklists_list: [],
   tasklists_get: [LIST_TITLE],
@@ -494,7 +502,7 @@ const TITLE_ARG_DESCRIPTIONS: Readonly<Record<TaskListTitleArg['titleArg'], stri
     'Destination task list title, instead of destinationTasklist: an exact match ignoring case and surrounding spaces.',
 };
 
-/** Returns the title arguments a tool accepts in place of a task list id (D35). */
+/** Returns the title arguments a tool accepts in place of a task list id (D38). */
 export const taskListTitleArgs = (tool: McpToolName): readonly TaskListTitleArg[] => TITLE_ARGS[tool];
 
 const withTitleArgs = (tool: Omit<McpToolDefinition, 'outputSchema'>): McpToolDefinition['inputSchema'] => {

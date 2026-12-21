@@ -22,7 +22,7 @@ export const MCP_TOOL_NAMES = [
 
 export type McpToolName = (typeof MCP_TOOL_NAMES)[number];
 
-/** An argument naming a Task List by title, and the id argument it stands in for (D35). */
+/** An argument naming a Task List by title, and the id argument it stands in for (D38). */
 export type TaskListTitleArg =
   | { readonly titleArg: 'taskListTitle'; readonly idArg: 'taskListId' }
   | { readonly titleArg: 'destinationTasklistTitle'; readonly idArg: 'destinationTasklist' };
@@ -49,7 +49,7 @@ export type McpToolInputSchema = {
   readonly additionalProperties: false;
 };
 
-/** A JSON Schema node describing part of a tool's Structured Content (D34). */
+/** A JSON Schema node describing part of a tool's Structured Content (D37). */
 export type McpOutputSchemaNode =
   | {
       readonly type: 'string' | 'boolean' | 'integer';
@@ -64,7 +64,7 @@ export type McpOutputSchemaNode =
       readonly required?: readonly string[];
     };
 
-/** A tool's `outputSchema`: the shape of the Structured Content it returns on success (D34). */
+/** A tool's `outputSchema`: the shape of the Structured Content it returns on success (D37). */
 export type McpToolOutputSchema = {
   readonly type: 'object';
   readonly properties: Readonly<Record<string, McpOutputSchemaNode>>;
@@ -189,7 +189,7 @@ export type McpToolCall =
       readonly args: { readonly taskListId?: string };
     };
 
-/** Structured Content: the JSON object a successful tool call returns beside its text (D34). */
+/** Structured Content: the JSON object a successful tool call returns beside its text (D37). */
 export type McpStructuredContent = Readonly<Record<string, unknown>>;
 
 export type McpToolResult =

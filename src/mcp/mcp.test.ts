@@ -68,7 +68,7 @@ describe('Task Resource URI & composite cursor parsing (MC-4, MC-5, D9, D25)', (
       'gtasks:///lists/list_1/tasks/',
       'gtasks:///lists/list_1/tasks/task_1?extra=1',
       'gtasks:///lists/list_1/other/task_1',
-      // Dot segments, raw or percent-encoded (D44).
+      // Dot segments, raw or percent-encoded (D34).
       'gtasks:///lists/../tasks/task_1',
       'gtasks:///lists/list_1/tasks/.',
       'gtasks:///lists/%2E%2E/tasks/task_1',
@@ -216,7 +216,7 @@ describe('App-level MCP service dispatch & resource pagination (MC-2..MC-5)', ()
   });
 });
 
-describe('Task lists by title (D35)', () => {
+describe('Task lists by title (D38)', () => {
   it('advertises taskListTitle wherever a task list id is taken, and destinationTasklistTitle on tasks_move', () => {
     const catalog = mcpToolCatalog();
     const byName = new Map(catalog.map((tool) => [tool.name, tool]));
@@ -286,6 +286,34 @@ describe('Task lists by title (D35)', () => {
       isError: true,
       text: 'Read-only mode is active: mutating operation "tasks_create" is refused.',
     });
+    expect(listCalls).toBe(0);
+  });
+
+  it('validates arguments and allLists conflicts locally before calling listTaskLists (D38)', async () => {
+    const mock = createGTasksMock();
+    let listCalls = 0;
+    const service = createMcpService({
+      gtasks: {
+        ...mock,
+        listTaskLists: async (req) => {
+          listCalls += 1;
+          return mock.listTaskLists(req);
+        },
+      },
+    });
+    const extraKey = await service.callTool('tasks_list', { taskListTitle: 'Work', bogus: true });
+    expect(extraKey.isError).toBe(true);
+    expect(extraKey.text).toContain('unrecognized key(s)');
+
+    const missingTitle = await service.callTool('tasks_create', { taskListTitle: 'Work' });
+    expect(missingTitle.isError).toBe(true);
+
+    const conflict = await service.callTool('tasks_list', { allLists: true, taskListTitle: 'Work' });
+    expect(conflict).toEqual({ isError: true, text: 'Cannot combine allLists with taskListTitle' });
+
+    const blankTitle = await service.callTool('tasks_list', { taskListTitle: '   ' });
+    expect(blankTitle).toEqual({ isError: true, text: 'taskListTitle must not be blank' });
+
     expect(listCalls).toBe(0);
   });
 });

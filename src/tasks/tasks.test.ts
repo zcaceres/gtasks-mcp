@@ -88,7 +88,7 @@ describe('List & Get task validation (TK-1, TK-2, D7, D22)', () => {
     }
   });
 
-  it('supports opt-in allLists and refuses conflicting taskListId, or a pageToken from another read (D61)', () => {
+  it('supports opt-in allLists and refuses conflicting taskListId, or a pageToken from another read (D35)', () => {
     const okAll = validateListTasksRequest({ allLists: true, maxResults: 50 });
     expect(okAll).toEqual({
       ok: true,
@@ -113,6 +113,11 @@ describe('List & Get task validation (TK-1, TK-2, D7, D22)', () => {
     const forged = validateListTasksRequest({ allLists: true, pageToken: 'al1.not-json' });
     expect(forged.ok).toBe(false);
     if (!forged.ok) expect(forged.error.message).toBe('pageToken is not valid');
+
+    const paddedDotToken = `al1.${Buffer.from(JSON.stringify({ l: ' .. ', f: '22801d49' }), 'utf8').toString('base64url')}`;
+    const forgedDot = validateListTasksRequest({ allLists: true, pageToken: paddedDotToken });
+    expect(forgedDot.ok).toBe(false);
+    if (!forgedDot.ok) expect(forgedDot.error.message).toBe('pageToken is not valid');
   });
 
   it('validates get task request and defaults taskListId to @default', () => {
@@ -424,7 +429,7 @@ describe('Create, Update, Move & Delete tasks validation (TK-4..TK-7, D10, D21, 
     if (!blankDeleteList.ok) expect(blankDeleteList.error.message).toBe('taskListId must not be blank');
   });
 });
-describe('Dot-segment ids (D44)', () => {
+describe('Dot-segment ids (D34)', () => {
   const refused = (res: {
     readonly ok: boolean;
     readonly error?: { readonly code: string; readonly message: string };

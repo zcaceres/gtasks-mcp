@@ -26,7 +26,7 @@ something they cover.
 - [src/](src/): Functional DDD implementation (`shared/`, `auth/`, `tasklists/`, `tasks/`, `mcp/`, `http/`, `cli/`, `app/`, `integrations/`, `index.ts`, `cli.ts`) and slim multi-stage Node 22 [Dockerfile](Dockerfile).
 - [site/](site/) & [.github/workflows/](.github/workflows/): static landing page + `llms.txt` deployed to `gtasks.zach.dev` via GitHub Pages and CI workflow.
 - Legacy v0.0.1 archive (preserved in git history prior to `dd/release-v2`): original `@modelcontextprotocol/server-gtasks` implementation, `smithery.yaml`, and old `Dockerfile`.
-- `github-archive/` (local gitignored snapshot, 2026-09-27) & live GitHub (`zcaceres/gtasks-mcp`, checked 2026-11-30): open issues (`#4`, `#6`, `#7`, `#8`, `#10`, `#11`, `#13`, `#18`, `#30`), open PRs (`#5`, `#12`, `#19`, `#21`, `#23`, `#27`, `#31`, `#33`, `#34`, `#36`), and Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`).
+- `github-archive/` (local gitignored snapshot, 2026-09-27) & live GitHub (`zcaceres/gtasks-mcp`, checked 2026-11-30; Issue `#40` & PRs `#41`–`#44` by `nijaba`, reviewed 2026-12-20): open issues (`#4`, `#6`, `#7`, `#8`, `#10`, `#11`, `#13`, `#18`, `#30`, `#40`), PRs (`#5`, `#12`, `#19`, `#21`, `#23`, `#27`, `#31`, `#33`, `#34`, `#36`, `#41`–`#44`), and Dependabot alerts (`CVE-2025-66414`, `CVE-2026-111769`).
 - `~/fetch-mcp` (`REQUIREMENTS.md`, `AGENTS.md`, `site/`, `.github/workflows/`): sibling project reference for DD architecture, dual CLI + MCP (`stdio` / Streamable HTTP) form factors, cross-vendor MCP conformance, and GitHub Pages landing page (`*.zach.dev`).
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest`, reviewed 2026-11-30): `tasklists` & `tasks` resources, `tasks.move` (`destinationTasklist`/`parent`/`previous`), `tasks.list` filters (`showCompleted`/`showHidden`/`showDeleted`/`showAssigned`/`dueMin`/`dueMax`), `webViewLink`/`assignmentInfo`, field/account limits, and OAuth scopes.
 
@@ -53,7 +53,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **Assignment Info:** read-only origin metadata for tasks assigned from external Google Workspace surfaces (Google Docs `driveResourceInfo` or Google Chat `spaceInfo`) (D2).
 - **Task Resource:** an MCP Resource addressing a Task via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Page:** a bounded slice of Task Lists, Tasks, or Task Resources paired with an optional opaque next-page cursor (D2, D7, D9).
-- **Structured Content:** the JSON object a successful MCP tool call returns beside its text (`structuredContent`), whose shape each tool declares in its `outputSchema`: Task Lists and Tasks as their nouns' fields, plus the page token or search flags the text shows (D34).
+- **Structured Content:** the JSON object a successful MCP tool call returns beside its text (`structuredContent`), whose shape each tool declares in its `outputSchema`: Task Lists and Tasks as their nouns' fields, plus the page token or search flags the text shows (D37).
 - **Form Factor:** one of the three supported interfaces (`cli`, `mcp-stdio`, `mcp-http`) (D1).
 - **Access Mode** *(derived)*: `"read-only"` or `"read-write"`, computed from `--read-only`, `GTASKS_READ_ONLY`, and stored OAuth Credentials scope, never stored (D30, D31, I1).
 - **Auth Status** *(derived)*: whether OAuth Client Config and OAuth Credentials are present, expired, and their effective Access Mode; computed from config, credentials, environment, and Clock, never stored (D6, D13, D30).
@@ -67,7 +67,7 @@ noun marked *(derived)* is computed from others, never stored, and its entry say
 - **logout:** best-effort revoke stored OAuth Credentials at Google OAuth 2.0 and always delete the local credentials file (D13).
 - **list task lists / get task list / create task list / update task list / delete task list:** manage Task Lists (guarding `@default` from deletion) (D2, D8).
 - **list tasks / get task / search tasks / create task / update task / move task / delete task / clear completed tasks:** manage Tasks within or across Task Lists (D2, D7, D8).
-- **resolve task list title:** find the one Task List whose title matches a given title exactly, ignoring case and surrounding spaces, refusing an unknown or ambiguous title (D35).
+- **resolve task list title:** find the one Task List whose title matches a given title exactly, ignoring case and surrounding spaces, refusing an unknown or ambiguous title (D38).
 - **list task resources / read task resource:** paginate active Tasks across Task Lists as Task Resources using an opaque composite cursor (omitting `nextCursor` on the final page) and retrieve a single Task Resource in O(1) by URI (D9, D25, D31).
 
 ## External Systems
@@ -80,7 +80,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 | Google Tasks API v1 | Direct REST v1 calls over native `fetch` (`tasklists` `list`/`get`/`insert`/`patch`/`delete` and `tasks` `list`/`get`/`insert`/`patch`/`move`/`delete`/`clear`); enforces title ≤ 1,024 chars, notes ≤ 8,192 chars, 1-level subtask nesting, date-only `due`, non-deletable `@default`, and read-only restrictions on externally assigned tasks | D2, D7, D8, D11 |
 | Google OAuth 2.0 | Loopback authorization code exchange and token refresh via `google-auth-library` for `https://www.googleapis.com/auth/tasks` or `https://www.googleapis.com/auth/tasks.readonly` scope | D2, D6, D11, D30 |
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
-| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D5, D6, D26, D28, D30, D46 |
+| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D5, D6, D26, D28, D30, D33 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
 | Clock | Token expiry checks and request timeouts | D6 |
 
@@ -99,7 +99,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - `search tasks` reports the accurate matched task count, and task outputs surface `webViewLink` and `assignmentInfo` cleanly without `undefined` or `[object Object]` artifacts (D2, D8, D10).
 
 ### Interfaces & MCP Resources
-- The MCP server (`gtasks-mcp`, over `stdio` or Streamable HTTP via `--http`) exposes 13 Terminology-aligned tools (`tasklists_{list,get,create,update,delete}` and `tasks_{list,get,search,create,update,move,delete,clear}`) returns each successful result as text plus **Structured Content** matching the tool's `outputSchema`, and maps typed domain errors to `isError: true` text results (D1, D8, D10, D12, D34).
+- The MCP server (`gtasks-mcp`, over `stdio` or Streamable HTTP via `--http`) exposes 13 Terminology-aligned tools (`tasklists_{list,get,create,update,delete}` and `tasks_{list,get,search,create,update,move,delete,clear}`), returns each successful result as text plus **Structured Content** matching the tool's `outputSchema`, and maps typed domain errors to `isError: true` text results (D1, D8, D10, D12, D37).
 - The MCP server exposes **Task Resources** at `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`, supporting O(1) `resources/read` and composite-cursor `resources/list` that omits `nextCursor` when complete (D2, D9).
 - The local CLI (`gtasks`) exposes `auth` (`login`, `status`, `logout`), `lists`, and `tasks` subcommands over the same domain core, outputting clean structured text by default, supporting `--json` for machine-readable output, and writing typed errors to `stderr` with exit code `1` (D1, D8, D10, D13).
 
@@ -208,11 +208,11 @@ for an undecided rule and will change with it.
 
 ### D19. Google Tasks REST client contract
 
-- **Decided (2026-12-01):** The shared Google Tasks API v1 REST client (`D11`) uses native `fetch` calls with a `30s` timeout per attempt, retrying only the transient failures `D33` allows, parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
+- **Decided (2026-12-20):** The shared Google Tasks API v1 REST client (`D11`) uses native `fetch` calls with a `30s` timeout per attempt, retrying only the transient failures `D36` allows, parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (I6).
 
 ### D20. Scoped `search tasks` defaults, matching rules, and per-list scan cap
 
-- **Decided (2026-12-02):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, reports the exact matched count (`#33`), and enforces a `20`-page (`2,000`-task) per-list scan cap (`MAX_SEARCH_SCAN_PAGES = 20`) — setting `truncated: true` and appending a truncation note when a list has unscanned pages remaining. Resolves U1.
+- **Decided (2026-12-20):** `search tasks` requires a non-blank `query`, defaults to `@default` (with opt-in `allLists: true`, refusing `allLists: true` combined with an explicit `taskListId`), hides completed tasks by default (`includeCompleted: false`), caps results at `maxResults` (default `20`, integer `1`–`100`), matches case-insensitively across `title` and `notes`, reports the exact matched count (`#33`), and enforces a `20`-page (`2,000`-task) per-list scan cap (`MAX_SEARCH_SCAN_PAGES = 20`) — reporting `truncated` with `stoppedBy` (`"scan-cap"` or `"max-results"`, per `D35`) and a text note whenever it stops with unread tasks or lists remaining. Resolves U1.
 
 ### D21. Task field validation, explicit clearing, and status transitions
 
@@ -220,7 +220,7 @@ for an undecided rule and will change with it.
 
 ### D22. `move task` and `allLists` combination rules
 
-- **Decided (2026-12-01):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` is refused locally; how `allLists: true` pages is D61.
+- **Decided (2026-12-20):** `move task` accepts any combination of optional `destinationTasklist`, `parent`, and `previous` (omitting all moves the task to the top-level first position), locally refusing blank IDs and self-parenting (`parent === taskId`), while mapping Google Tasks API nesting/recurrence rejections (`400`) to typed errors (D19). On `list tasks`, combining `allLists: true` with an explicit `taskListId` is refused locally; how `allLists: true` pages is `D35`.
 
 ### D23. Lazy MCP credential resolution on tool and resource calls
 
@@ -236,7 +236,7 @@ for an undecided rule and will change with it.
 
 ### D26. Streamable HTTP startup flags, routing, and loopback/non-loopback DNS-rebinding guards
 
-- **Decided (2026-12-01):** `gtasks-mcp` defaults to `stdio` and enables MCP `2025-11-25` Streamable HTTP with `--http [--host <addr>] [--port <1..65535>]` (defaulting to `127.0.0.1:3000`; `--host` and `--port` require `--http`; unknown flags fail fast). HTTP serves `POST /mcp` exclusively with stateless per-request `StreamableHTTPServerTransport` and `enableJsonResponse: true` (unknown paths including `/sse` return `404`; non-`POST` methods on `/mcp` return `405` with `Allow: POST`). When bound to loopback (`127.0.0.1`, `localhost`, `::1`), `Host` must be a loopback host on the exact bound port or match a `GTASKS_ALLOWED_HOSTS` entry, and any present `Origin` must be a loopback `http:`/`https:` origin or be listed in `GTASKS_ALLOWED_ORIGINS` (`D46`; `403` otherwise; I5). When bound to a non-loopback host, startup warns on `stderr` to run behind an authenticating reverse proxy, `Host` must match `GTASKS_ALLOWED_HOSTS` (or the explicit non-wildcard bound host + port, or any syntactically valid `Host` when bound to `0.0.0.0`/`::` without `GTASKS_ALLOWED_HOSTS`), and any present `Origin` is rejected (`403`) unless listed in `GTASKS_ALLOWED_ORIGINS` (or matching an explicit non-wildcard bound host).
+- **Decided (2026-12-20):** `gtasks-mcp` defaults to `stdio` and enables MCP `2025-11-25` Streamable HTTP with `--http [--host <addr>] [--port <1..65535>]` (defaulting to `127.0.0.1:3000`; `--host` and `--port` require `--http`; unknown flags fail fast). HTTP serves `POST /mcp` exclusively with stateless per-request `StreamableHTTPServerTransport` and `enableJsonResponse: true` (unknown paths including `/sse` return `404`; non-`POST` methods on `/mcp` return `405` with `Allow: POST`). When bound to loopback (`127.0.0.1`, `localhost`, `::1`), `Host` must be a loopback host on the exact bound port or match a `GTASKS_ALLOWED_HOSTS` entry, and any present `Origin` must be a loopback `http:`/`https:` origin or be listed in `GTASKS_ALLOWED_ORIGINS` (`D33`; `403` otherwise; I5). When bound to a non-loopback host, startup warns on `stderr` to run behind an authenticating reverse proxy, `Host` must match `GTASKS_ALLOWED_HOSTS` (or the explicit non-wildcard bound host + port, or any syntactically valid `Host` when bound to `0.0.0.0`/`::` without `GTASKS_ALLOWED_HOSTS`), and any present `Origin` is rejected (`403`) unless listed in `GTASKS_ALLOWED_ORIGINS` (or matching an explicit non-wildcard bound host).
 
 ### D27. Slim multi-stage Node 22 `Dockerfile` and removal of `smithery.yaml`
 
@@ -262,32 +262,32 @@ for an undecided rule and will change with it.
 
 - **Decided (2026-12-02):** Add **MCP Tool Catalog** *(derived)* to Terminology → Nouns (matching `mcpToolCatalog` in `src/mcp/queries.ts` and `mcp-tool-catalog` in the harness; `D8`, `D12`, `D30`), while treating transport/CLI envelope harness helpers (`mcp-call-tool`, `validate-http-request`, `run-cli`) as protocol/CLI plumbing outside domain Terminology.
 
-### D46. Loopback binds accept allowlisted proxy `Host` and `Origin`
+### D33. Loopback binds accept allowlisted proxy `Host` and `Origin`
 
-- **Decided (2026-12-18):** A server bound to loopback behind a local reverse proxy (such as `tailscale serve`) receives the proxy's own `Host`. On a loopback bind, `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS` add to the loopback `Host`/`Origin` values `D26` accepts, rather than replacing them, so the proxy's hostname is accepted without widening the bind address. Entries match as they do on a non-loopback bind: a `Host` entry without a port matches that hostname on any port, one with a port matches exactly; an `Origin` entry matches its exact `scheme://host[:port]`. With neither variable set, a loopback bind accepts only loopback values (`I5`).
+- **Decided (2026-12-20):** A server bound to loopback behind a local reverse proxy (such as `tailscale serve`) receives the proxy's own `Host`. On a loopback bind, `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS` add to the loopback `Host`/`Origin` values `D26` accepts, rather than replacing them, so the proxy's hostname is accepted without widening the bind address. Entries match as they do on a non-loopback bind: a `Host` entry without a port matches that hostname on any port, one with a port matches exactly; an `Origin` entry matches its exact `scheme://host[:port]`. With neither variable set, a loopback bind accepts only loopback values (`I5`).
 
-### D44. `.` and `..` are never ids
+### D34. `.` and `..` are never ids
 
-- **Decided (2026-12-19):** A `taskListId`, `taskId`, `parent`, `previous` or `destinationTasklist` that is `.` or `..` after trimming is refused locally as `invalid_request` before any Google Tasks API call, on every tool, CLI command and Task Resource URI (percent-encoded `%2E` forms included), because a URL collapses such a path segment into another path. Ids that merely contain dots, and `@default`, are unaffected; no other character rule is added, as Google's id format is not published. As a second guard, the REST client (`D19`) never sends a request whose path holds such a segment.
+- **Decided (2026-12-20):** A `taskListId`, `taskId`, `parent`, `previous` or `destinationTasklist` that is `.` or `..` after trimming is refused locally as `invalid_request` before any Google Tasks API call, on every tool, CLI command and Task Resource URI (percent-encoded `%2E` forms included), because a URL collapses such a path segment into another path. Ids that merely contain dots, and `@default`, are unaffected; no other character rule is added, as Google's id format is not published. As a second guard, the REST client (`D19`) never sends a request whose path holds such a segment.
 
-### D61. Every read says when it stopped before the end
+### D35. Every read says when it stopped before the end
 
-- **Decided (2026-12-19):** No read stops silently.
-  - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any task is left unread. Paging on until there is none reads every task of every list once.
+- **Decided (2026-12-20):** No read stops silently.
+  - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any list or page is left unread (which may yield an empty trailing page if remaining lists are empty). Paging on until there is none reads every task of every list once.
   - That token is opaque. It carries the Task List to go on in, that list's own page token, and a key of the filters. It is accepted only back with `allLists: true` and the same filters (`maxResults` may change). A single-list token is refused with `allLists: true`, and an all-lists token without it. If the Task List it points to is gone, the read is refused, so the caller starts again.
-  - `search tasks` reports `truncated` whenever it stopped with tasks left unsearched, and says why (`stoppedBy`). That is either the per-list scan cap (D20) or `maxResults` matches found while tasks or lists were left unread. It says so in the text too.
+  - `search tasks` reports `truncated` whenever it stopped with tasks or lists left unsearched, and says why (`stoppedBy`: `"scan-cap"` for the per-list scan cap in `D20`, or `"max-results"` when `maxResults` matches stopped the search early). It reports `stoppedBy` in CLI `--json` (`D29`) and appends a text note too.
 
-### D33. Bounded retries for transient Google Tasks API failures
+### D36. Bounded retries for transient Google Tasks API failures
 
-- **Decided (2026-12-19):** The REST client (`D19`) retries a failed attempt at most `3` times. Rate limits (`429`, or `403` with reason `rateLimitExceeded`/`userRateLimitExceeded` or status `RESOURCE_EXHAUSTED`) are retried for every method, waiting for `Retry-After` when Google sends it (capped at `30s`). `5xx` and network failures are retried only for `GET`, `PATCH` and `DELETE`, and timeouts only for `GET`, so a `POST` (create, move, clear) that may have reached Google is never repeated. Without `Retry-After`, the wait is full-jitter exponential backoff from `500ms`, capped at `8s`. Other errors are returned at once. The last attempt's typed, redacted error is returned (`I6`).
+- **Decided (2026-12-20):** The REST client (`D19`) retries a failed attempt at most `3` times. Rate limits (`429`, or `403` with reason `rateLimitExceeded`/`userRateLimitExceeded` or status `RESOURCE_EXHAUSTED`) are retried for every method, waiting for `Retry-After` when Google sends it (capped at `30s`). `5xx` and network failures are retried only for `GET`, `PATCH` and `DELETE`, and timeouts only for `GET`, so a `POST` (create, move, clear) that may have reached Google is never repeated. Without `Retry-After`, the wait is full-jitter exponential backoff from `500ms`, capped at `8s`. Other errors are returned at once. The last attempt's typed, redacted error is returned (`I6`).
 
-### D34. Structured Content and `outputSchema` on every MCP tool
+### D37. Structured Content and `outputSchema` on every MCP tool
 
-- **Decided (2026-12-19):** Every MCP tool declares an `outputSchema` and returns **Structured Content** on success, keeping the existing text `content` unchanged for clients that read only text. Shapes: `tasklists_list` → `{ taskLists, nextPageToken? }`; `tasklists_get`/`create`/`update` → `{ taskList }`; `tasklists_delete` → `{ deleted: { taskListId } }`; `tasks_list` → `{ tasks, nextPageToken? }`; `tasks_get`/`create`/`update`/`move` → `{ task }`; `tasks_search` → `{ query, tasks, truncated }`; `tasks_delete` → `{ deleted: { taskListId, taskId } }`; `tasks_clear` → `{ cleared: { taskListId } }`. Task Lists and Tasks carry their nouns' fields, omitting unset ones. Error results (`isError: true`) carry text only. Output schemas use the same portable JSON Schema subset as input schemas (`D12`), without `additionalProperties: false`, so a field Google adds later does not break validation.
+- **Decided (2026-12-20):** Every MCP tool declares an `outputSchema` and returns **Structured Content** on success, keeping the existing text `content` unchanged for clients that read only text. Shapes: `tasklists_list` → `{ taskLists, nextPageToken? }`; `tasklists_get`/`create`/`update` → `{ taskList }`; `tasklists_delete` → `{ deleted: { taskListId } }`; `tasks_list` → `{ tasks, nextPageToken? }`; `tasks_get`/`create`/`update`/`move` → `{ task }`; `tasks_search` → `{ query, tasks, truncated, stoppedBy? }`; `tasks_delete` → `{ deleted: { taskListId, taskId } }`; `tasks_clear` → `{ cleared: { taskListId } }`. Task Lists and Tasks carry their nouns' fields, omitting unset ones. Error results (`isError: true`) carry text only. Output schemas use the same portable JSON Schema subset as input schemas (`D12`), without `additionalProperties: false`, so a field Google adds later does not break validation.
 
-### D35. Task Lists by title on MCP tools
+### D38. Task Lists by title on MCP tools
 
-- **Decided (2026-12-19):** Every MCP tool that takes `taskListId` also takes `taskListTitle` in its place, and `tasks_move` also takes `destinationTasklistTitle` in place of `destinationTasklist`. `resolve task list title` matches exactly after trimming and ignoring case (partial matches never count). An unknown title is refused as not found, listing up to `20` available titles; a title shared by several Task Lists is refused, naming each with its id. Giving a title and its id together is refused. Titles are resolved by listing Task Lists only when a title is given, and after the read-only refusal (`I1`), so a refused mutation makes no Google Tasks API call. `taskListId` keeps working unchanged, `@default` included. The CLI keeps ids only.
+- **Decided (2026-12-20):** Every MCP tool that takes `taskListId` also takes `taskListTitle` in its place, and `tasks_move` also takes `destinationTasklistTitle` in place of `destinationTasklist`. `resolve task list title` matches exactly after trimming and ignoring case (partial matches never count). An unknown title is refused as not found, listing up to `20` available titles; a title shared by several Task Lists is refused, naming each with its id. Giving a title and its id together is refused. Arguments and conflicting flags (such as `allLists: true` with `taskListTitle`) are validated locally before listing Task Lists, and titles are resolved only when given and after the read-only refusal (`I1`), so refused calls make no Google Tasks API call. `taskListId` keeps working unchanged, `@default` included. The CLI keeps ids only.
 
 ## Undecided Questions
 

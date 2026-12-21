@@ -25,7 +25,7 @@ import { ALL_LISTS_PAGE_TOKEN_PREFIX, allListsFilterKey } from './queries.ts';
 
 /**
  * Why a trimmed id (task list, task, parent, previous, destination) is refused: blank, or a "." or ".." path
- * segment a URL would collapse (D18, D22, D44). Undefined when it is usable.
+ * segment a URL would collapse (D18, D22, D34). Undefined when it is usable.
  */
 const refuseId = (trimmed: string, field: string): TaskError | undefined => {
   if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };
@@ -232,7 +232,7 @@ export const validateListTasksRequest = (input: {
 
 const allListsTokenSchema = z.object({ l: z.string().min(1), t: z.string().min(1).optional(), f: z.string() });
 
-/** Reads back a page token from an all-lists read (D61), refusing one from another read or with other filters. */
+/** Reads back a page token from an all-lists read (D35), refusing one from another read or with other filters. */
 const parseAllListsPageToken = (token: string, filterKey: string): Result<AllListsPosition, TaskError> => {
   const refused = (message: string): Result<AllListsPosition, TaskError> => err({ code: 'invalid_request', message });
   if (!token.startsWith(ALL_LISTS_PAGE_TOKEN_PREFIX)) {
@@ -249,8 +249,9 @@ const parseAllListsPageToken = (token: string, filterKey: string): Result<AllLis
   if (parsed.data.f !== filterKey) {
     return refused('pageToken was made with other filters: send the same filters as the first page');
   }
-  const idRefused = refuseId(parsed.data.l, 'taskListId');
-  if (idRefused !== undefined) return refused('pageToken is not valid');
+  if (parsed.data.l !== parsed.data.l.trim() || refuseId(parsed.data.l.trim(), 'taskListId') !== undefined) {
+    return refused('pageToken is not valid');
+  }
   return ok({
     taskListId: TaskListId(parsed.data.l),
     ...(parsed.data.t !== undefined ? { pageToken: parsed.data.t } : {}),

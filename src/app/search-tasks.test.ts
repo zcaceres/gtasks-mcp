@@ -22,7 +22,7 @@ const everywhere = (query: string, maxResults: number): SearchTasksRequest => ({
   maxResults,
 });
 
-describe('tasks_search never stops silently (D20, D61)', () => {
+describe('tasks_search never stops silently (D20, D35)', () => {
   it('reading every list with room to spare is complete', async () => {
     const { gtasks, lists } = await account({ A: ['zebra one'], B: [], C: ['zebra two'] });
     const found = await searchTasks(everywhere('zebra', 10), lists, gtasks.listTasks);

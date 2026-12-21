@@ -17,7 +17,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 3. **Create Task List.** Validate and trim `title` (≤ 1,024 chars) and create a new **Task List** (`D2`, `D18`).
 4. **Update Task List.** Validate `taskListId` and `title` and patch an existing **Task List** (`D2`, `D18`).
 5. **Delete Task List.** Guard `@default` locally (`I4`) and delete a non-default **Task List** (`D2`, `D18`).
-6. **Handle Upstream Failures Safely.** Enforce `30s` timeouts per attempt, bounded retries of transient failures, edge Zod parsing, typed HTTP error mapping, and secret redaction (`D19`, `D33`, `I6`).
+6. **Handle Upstream Failures Safely.** Enforce `30s` timeouts per attempt, bounded retries of transient failures, edge Zod parsing, typed HTTP error mapping, and secret redaction (`D19`, `D36`, `I6`).
 
 ## 1. List Task Lists
 
@@ -45,10 +45,10 @@ Scenario: Get a task list by explicit ID or @default
   When the actor gets "@default" or an explicit taskListId
   Then the task list details are returned cleanly without undefined fields (D10)
 
-@TL-2 @D18 @D19 @D44
+@TL-2 @D18 @D19 @D34
 Scenario: Refuse blank taskListId or missing task list
   When the actor gets a blank taskListId, a "." or ".." taskListId, or an unknown taskListId
-  Then a blank taskListId (D18) or a "." or ".." one (D44) is refused locally, and an unknown taskListId returns a typed not_found error (D19)
+  Then a blank taskListId (D18) or a "." or ".." one (D34) is refused locally, and an unknown taskListId returns a typed not_found error (D19)
 ```
 
 ## 3. Create Task List
@@ -95,9 +95,9 @@ Scenario: Delete a non-default task list and refuse deleting @default locally
 ## 6. Handle Upstream Failures Safely
 
 ```gherkin
-@TL-6 @D19 @D33 @I6
+@TL-6 @D19 @D36 @I6
 Scenario: Map Google Tasks API HTTP errors and timeouts to typed, secret-redacted errors
   Given Google Tasks API responds with 401, 403, 404, 429, 500, or times out after 30s
   When any task-list verb runs
-  Then a typed domain error is returned once the retries D33 allows are used up (D19, D33) and any Bearer tokens or secrets are redacted (I6)
+  Then a typed domain error is returned once the retries D36 allows are used up (D19, D36) and any Bearer tokens or secrets are redacted (I6)
 ```

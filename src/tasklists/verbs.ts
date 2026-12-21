@@ -17,7 +17,7 @@ import {
 
 /**
  * Why a trimmed id (a task list) is refused: blank, or a "." or ".." path
- * segment a URL would collapse (D18, D44). Undefined when it is usable.
+ * segment a URL would collapse (D18, D34). Undefined when it is usable.
  */
 const refuseId = (trimmed: string, field: string): TaskListError | undefined => {
   if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };
@@ -165,7 +165,7 @@ export const mapTaskListApiError = (error: GTasksApiError, taskListId?: string):
 const normalizeTitle = (title: string): string => title.trim().normalize('NFC').toLowerCase();
 
 /**
- * Resolves a Task List title to its id (D35): one exact match after trimming and ignoring case. An ambiguous title
+ * Resolves a Task List title to its id (D38): one exact match after trimming and ignoring case. An ambiguous title
  * names every match with its id; an unknown one lists the available titles. Partial matches never count.
  */
 export const resolveTaskListTitle = (

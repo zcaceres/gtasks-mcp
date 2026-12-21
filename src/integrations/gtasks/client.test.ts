@@ -360,7 +360,7 @@ describe('createGTasksRestClient — tasks (TK-1..TK-8, D7, D8, D10, D11, D19, D
     );
   });
 });
-describe('createGTasksRestClient — dot-segment ids (D44)', () => {
+describe('createGTasksRestClient — dot-segment ids (D34)', () => {
   it('never sends a request whose path holds a "." or ".." segment, which a URL would collapse', async () => {
     const urls: string[] = [];
     const baseUrl = await startMockApi((req, _body, res) => {
@@ -388,7 +388,7 @@ describe('createGTasksRestClient — dot-segment ids (D44)', () => {
   });
 });
 
-describe('createGTasksRestClient — retries (D33)', () => {
+describe('createGTasksRestClient — retries (D36)', () => {
   const statusServer = async (
     statuses: readonly {
       readonly status: number;
