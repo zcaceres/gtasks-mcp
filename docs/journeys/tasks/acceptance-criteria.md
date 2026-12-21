@@ -21,7 +21,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 5. **Update Task.** Partial `PATCH` without legacy `uri`, supporting explicit field clearing and status transitions (`D8`, `D10`, `D21`).
 6. **Move Task.** Reposition, nest, un-nest, or transfer tasks across lists (`D2`, `D19`, `D22`).
 7. **Delete & Clear Completed Tasks.** Delete an individual task or clear completed tasks from a list (`D2`, `D8`).
-8. **Handle Upstream Errors Safely.** Single-attempt `30s` timeout, Zod edge parsing, typed HTTP error mapping, and secret redaction (`D19`, `I6`).
+8. **Handle Upstream Errors Safely.** `30s` timeout per attempt, bounded retries of transient failures, Zod edge parsing, typed HTTP error mapping, and secret redaction (`D19`, `D36`, `I6`).
 
 ## 1. List Tasks
 
@@ -138,9 +138,9 @@ Scenario: Delete an individual task and clear completed tasks from a task list
 ## 8. Handle Upstream Errors Safely
 
 ```gherkin
-@TK-8 @D19 @I6
+@TK-8 @D19 @D36 @I6
 Scenario: Map Google Tasks API HTTP errors, parse errors, and timeouts with secret redaction
   Given Google Tasks API returns 400, 401, 403, 404, 429, 500, malformed JSON, or times out after 30s
   When any task verb runs
-  Then a single-attempt typed error is returned with Bearer tokens and secrets redacted (D19, I6)
+  Then a typed error is returned, after the retries D36 allows, with Bearer tokens and secrets redacted (D19, D36, I6)
 ```

@@ -37,6 +37,11 @@ import type {
 
 export const GOOGLE_TASKS_BASE_URL = 'https://tasks.googleapis.com/tasks/v1';
 export const GOOGLE_TASKS_TIMEOUT_MS = 30_000;
+/** Retry policy for transient Google Tasks API failures (D36). */
+export const GOOGLE_TASKS_MAX_RETRIES = 3;
+export const GOOGLE_TASKS_RETRY_BASE_DELAY_MS = 500;
+export const GOOGLE_TASKS_RETRY_MAX_DELAY_MS = 8_000;
+export const GOOGLE_TASKS_RETRY_AFTER_CAP_MS = 30_000;
 
 const taskListWireSchema = z.object({
   id: z.string().min(1),
@@ -101,9 +106,79 @@ const googleErrorBodySchema = z.object({
     .object({
       code: z.number().optional(),
       message: z.string().optional(),
+      status: z.string().optional(),
+      errors: z.array(z.object({ reason: z.string().optional() })).optional(),
     })
     .optional(),
 });
+
+const RATE_LIMIT_REASONS: ReadonlySet<string> = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
+
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+
+/** What a failed attempt was, as far as the retry policy cares (D36). */
+export type AttemptFailure =
+  | { readonly kind: 'rate-limited'; readonly retryAfterMs?: number }
+  | { readonly kind: 'server-error' }
+  | { readonly kind: 'network' }
+  | { readonly kind: 'timeout' }
+  | { readonly kind: 'final' };
+
+/**
+ * Whether a failed attempt may be retried (D36): rate limits for every method (Google rejected the request before
+ * acting on it); 5xx and network failures only for GET, PATCH and DELETE (repeating them is safe); timeouts only for
+ * GET. POST (create, move, clear) is never retried after it may have reached Google.
+ */
+export const isRetryableAttempt = (method: HttpMethod, failure: AttemptFailure): boolean => {
+  switch (failure.kind) {
+    case 'rate-limited':
+      return true;
+    case 'server-error':
+    case 'network':
+      return method !== 'POST';
+    case 'timeout':
+      return method === 'GET';
+    case 'final':
+      return false;
+    default:
+      return failure satisfies never;
+  }
+};
+
+/** Delay before retry number `retry` (0-based): Retry-After when given (capped), else full-jitter exponential backoff (D36). */
+export const retryDelayMs = (retry: number, failure: AttemptFailure, random: number): number => {
+  if (failure.kind === 'rate-limited' && failure.retryAfterMs !== undefined) {
+    return Math.min(Math.max(failure.retryAfterMs, 0), GOOGLE_TASKS_RETRY_AFTER_CAP_MS);
+  }
+  const ceiling = Math.min(GOOGLE_TASKS_RETRY_MAX_DELAY_MS, GOOGLE_TASKS_RETRY_BASE_DELAY_MS * 2 ** retry);
+  return Math.floor(random * ceiling);
+};
+
+/** Parses a Retry-After header (delta-seconds or HTTP-date) relative to `nowMs`. */
+export const parseRetryAfterMs = (header: string | null, nowMs: number): number | undefined => {
+  if (header === null) return undefined;
+  const trimmed = header.trim();
+  if (/^\d+$/.test(trimmed)) return Number(trimmed) * 1000;
+  const at = Date.parse(trimmed);
+  if (Number.isNaN(at)) return undefined;
+  return Math.max(at - nowMs, 0);
+};
+
+const classifyHttpFailure = (
+  status: number,
+  body: z.infer<typeof googleErrorBodySchema> | undefined,
+  retryAfterMs: number | undefined,
+): AttemptFailure => {
+  const rateLimitedBy403 =
+    status === 403 &&
+    (body?.error?.status === 'RESOURCE_EXHAUSTED' ||
+      (body?.error?.errors ?? []).some((e) => e.reason !== undefined && RATE_LIMIT_REASONS.has(e.reason)));
+  if (status === 429 || rateLimitedBy403) {
+    return { kind: 'rate-limited', ...(retryAfterMs !== undefined ? { retryAfterMs } : {}) };
+  }
+  if (status >= 500 && status <= 599) return { kind: 'server-error' };
+  return { kind: 'final' };
+};
 
 const toTaskList = (raw: z.infer<typeof taskListWireSchema>): TaskList => ({
   id: TaskListId(raw.id),
@@ -180,6 +255,11 @@ export type GTasksRestClientOptions = {
   readonly baseUrl?: string;
   readonly timeoutMs?: number;
   readonly fetchImpl?: typeof fetch;
+  /** Retries after the first attempt (default GOOGLE_TASKS_MAX_RETRIES; 0 disables retries) (D36). */
+  readonly maxRetries?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly random?: () => number;
+  readonly nowMs?: () => number;
 };
 
 export type GTasksRestClient = {
@@ -218,9 +298,13 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
   const baseUrl = (options.baseUrl ?? GOOGLE_TASKS_BASE_URL).replace(/\/+$/, '');
   const timeoutMs = options.timeoutMs ?? GOOGLE_TASKS_TIMEOUT_MS;
   const fetchFn = options.fetchImpl ?? fetch;
+  const maxRetries = options.maxRetries ?? GOOGLE_TASKS_MAX_RETRIES;
+  const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const random = options.random ?? Math.random;
+  const nowMs = options.nowMs ?? Date.now;
 
   const sendRaw = async (
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: HttpMethod,
     path: string,
     reqOptions: {
       readonly query?: Readonly<Record<string, string | undefined>>;
@@ -230,9 +314,27 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
     if (hasDotSegment(path)) {
       return err({ kind: 'http', status: 400, message: 'refused locally: an id must not be "." or ".."' });
     }
+    for (let retry = 0; ; retry++) {
+      const attempt = await sendOnce(method, path, reqOptions);
+      if (attempt.result.ok || retry >= maxRetries || !isRetryableAttempt(method, attempt.failure)) {
+        return attempt.result;
+      }
+      await sleep(retryDelayMs(retry, attempt.failure, random()));
+    }
+  };
+
+  const sendOnce = async (
+    method: HttpMethod,
+    path: string,
+    reqOptions: {
+      readonly query?: Readonly<Record<string, string | undefined>>;
+      readonly body?: unknown;
+    },
+  ): Promise<{ readonly result: Result<string, GTasksApiError>; readonly failure: AttemptFailure }> => {
+    const final: AttemptFailure = { kind: 'final' };
     const tokenResult = await options.getAccessToken();
     if (!tokenResult.ok) {
-      return err({ kind: 'auth', message: redactSecrets(tokenResult.error) });
+      return { result: err({ kind: 'auth', message: redactSecrets(tokenResult.error) }), failure: final };
     }
     const accessToken = tokenResult.value;
 
@@ -262,16 +364,26 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
       init.body = JSON.stringify(reqOptions.body);
     }
 
+    const failedTransport = (error: unknown): { result: Result<string, GTasksApiError>; failure: AttemptFailure } => {
+      if (isAbortError(error) || controller.signal.aborted) {
+        return {
+          result: err({ kind: 'timeout', message: `Request timed out after ${timeoutMs}ms` }),
+          failure: { kind: 'timeout' },
+        };
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        result: err({ kind: 'network', message: redactSecrets(message, [accessToken]) }),
+        failure: { kind: 'network' },
+      };
+    };
+
     let response: Response;
     try {
       response = await fetchFn(url, init);
     } catch (error: unknown) {
       clearTimeout(timer);
-      if (isAbortError(error) || controller.signal.aborted) {
-        return err({ kind: 'timeout', message: `Request timed out after ${timeoutMs}ms` });
-      }
-      const message = error instanceof Error ? error.message : String(error);
-      return err({ kind: 'network', message: redactSecrets(message, [accessToken]) });
+      return failedTransport(error);
     }
 
     let rawText: string;
@@ -279,20 +391,18 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
       rawText = await response.text();
     } catch (error: unknown) {
       clearTimeout(timer);
-      if (isAbortError(error) || controller.signal.aborted) {
-        return err({ kind: 'timeout', message: `Request timed out after ${timeoutMs}ms` });
-      }
-      const message = error instanceof Error ? error.message : String(error);
-      return err({ kind: 'network', message: redactSecrets(message, [accessToken]) });
+      return failedTransport(error);
     } finally {
       clearTimeout(timer);
     }
 
     if (!response.ok) {
       let detail = response.statusText || `HTTP ${response.status}`;
+      let body: z.infer<typeof googleErrorBodySchema> | undefined;
       if (rawText.trim().length > 0) {
         try {
           const parsedErr = googleErrorBodySchema.safeParse(JSON.parse(rawText));
+          if (parsedErr.success) body = parsedErr.data;
           if (parsedErr.success && parsedErr.data.error?.message) {
             detail = parsedErr.data.error.message;
           } else {
@@ -302,14 +412,21 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
           detail = rawText.slice(0, 300);
         }
       }
-      return err({
-        kind: 'http',
-        status: response.status,
-        message: redactSecrets(detail, [accessToken]),
-      });
+      return {
+        result: err({
+          kind: 'http',
+          status: response.status,
+          message: redactSecrets(detail, [accessToken]),
+        }),
+        failure: classifyHttpFailure(
+          response.status,
+          body,
+          parseRetryAfterMs(response.headers.get('retry-after'), nowMs()),
+        ),
+      };
     }
 
-    return ok(rawText);
+    return { result: ok(rawText), failure: final };
   };
 
   const requestJson = async <T>(

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
 import { ok, TaskId, TaskListId } from '../../shared/types.ts';
-import { createGTasksRestClient } from './client.ts';
+import { createGTasksRestClient, isRetryableAttempt, parseRetryAfterMs, retryDelayMs } from './client.ts';
 
 const servers: http.Server[] = [];
 
@@ -136,6 +136,7 @@ describe('createGTasksRestClient — tasklists (TL-1..TL-6, D11, D19, I6)', () =
     const client = createGTasksRestClient({
       baseUrl,
       timeoutMs: 50,
+      maxRetries: 0,
       getAccessToken: async () => ok('ya29.secret-tok'),
     });
 
@@ -154,7 +155,7 @@ describe('createGTasksRestClient — tasklists (TL-1..TL-6, D11, D19, I6)', () =
     const slow = await client.getTaskList(TaskListId('slow'));
     expect(slow.ok).toBe(false);
     if (!slow.ok) expect(slow.error.kind).toBe('timeout');
-    expect(requestCount).toBe(3); // strictly single-attempt, no retries!
+    expect(requestCount).toBe(3); // maxRetries: 0 keeps each call to a single attempt
   });
 });
 
@@ -384,5 +385,98 @@ describe('createGTasksRestClient — dot-segment ids (D34)', () => {
       '/tasks/v1/lists/@default/tasks/a.b',
       '/tasks/v1/lists/.../tasks/t_1',
     ]);
+  });
+});
+
+describe('createGTasksRestClient — retries (D36)', () => {
+  const statusServer = async (
+    statuses: readonly {
+      readonly status: number;
+      readonly body?: unknown;
+      readonly headers?: Record<string, string>;
+    }[],
+  ): Promise<{ readonly baseUrl: string; readonly count: () => number }> => {
+    let n = 0;
+    const baseUrl = await startMockApi((_req, _body, res) => {
+      const step = statuses[Math.min(n, statuses.length - 1)];
+      n += 1;
+      res.writeHead(step?.status ?? 500, { 'Content-Type': 'application/json', ...(step?.headers ?? {}) });
+      res.end(JSON.stringify(step?.body ?? { id: 'l1', title: 'ok' }));
+    });
+    return { baseUrl, count: () => n };
+  };
+
+  const makeClient = (baseUrl: string, sleeps: number[]) =>
+    createGTasksRestClient({
+      baseUrl,
+      getAccessToken: async () => ok('ya29.tok'),
+      sleep: async (ms) => {
+        sleeps.push(ms);
+      },
+      random: () => 0.5,
+      nowMs: () => 0,
+    });
+
+  it('retries 429 with Retry-After and succeeds', async () => {
+    const api = await statusServer([
+      { status: 429, body: { error: { message: 'slow down' } }, headers: { 'Retry-After': '2' } },
+      { status: 200 },
+    ]);
+    const sleeps: number[] = [];
+    const res = await makeClient(api.baseUrl, sleeps).getTaskList(TaskListId('l1'));
+    expect(res.ok).toBe(true);
+    expect(api.count()).toBe(2);
+    expect(sleeps).toEqual([2000]);
+  });
+
+  it('retries 403 rateLimitExceeded, even for POST', async () => {
+    const api = await statusServer([
+      { status: 403, body: { error: { message: 'quota', errors: [{ reason: 'userRateLimitExceeded' }] } } },
+      { status: 200 },
+    ]);
+    const sleeps: number[] = [];
+    const res = await makeClient(api.baseUrl, sleeps).createTaskList({ title: 'x' });
+    expect(res.ok).toBe(true);
+    expect(api.count()).toBe(2);
+    expect(sleeps).toEqual([250]);
+  });
+
+  it('does not retry a plain 403 or a 404', async () => {
+    const api = await statusServer([{ status: 403, body: { error: { message: 'forbidden' } } }]);
+    const res = await makeClient(api.baseUrl, []).getTaskList(TaskListId('l1'));
+    expect(res.ok).toBe(false);
+    expect(api.count()).toBe(1);
+  });
+
+  it('retries 5xx on GET with growing backoff, giving up after 3 retries', async () => {
+    const api = await statusServer([{ status: 503, body: { error: { message: 'unavailable' } } }]);
+    const sleeps: number[] = [];
+    const res = await makeClient(api.baseUrl, sleeps).getTaskList(TaskListId('l1'));
+    expect(res.ok).toBe(false);
+    if (!res.ok && res.error.kind === 'http') expect(res.error.status).toBe(503);
+    expect(api.count()).toBe(4);
+    expect(sleeps).toEqual([250, 500, 1000]);
+  });
+
+  it('never retries 5xx on POST, where a retry could create a duplicate', async () => {
+    const api = await statusServer([{ status: 500, body: { error: { message: 'boom' } } }]);
+    const res = await makeClient(api.baseUrl, []).createTaskList({ title: 'x' });
+    expect(res.ok).toBe(false);
+    expect(api.count()).toBe(1);
+  });
+
+  it('policy helpers: retryable cases, delays and Retry-After parsing', () => {
+    expect(isRetryableAttempt('POST', { kind: 'server-error' })).toBe(false);
+    expect(isRetryableAttempt('PATCH', { kind: 'server-error' })).toBe(true);
+    expect(isRetryableAttempt('DELETE', { kind: 'network' })).toBe(true);
+    expect(isRetryableAttempt('PATCH', { kind: 'timeout' })).toBe(false);
+    expect(isRetryableAttempt('GET', { kind: 'timeout' })).toBe(true);
+    expect(isRetryableAttempt('GET', { kind: 'final' })).toBe(false);
+    expect(retryDelayMs(10, { kind: 'server-error' }, 0.999)).toBeLessThan(8000);
+    expect(retryDelayMs(0, { kind: 'rate-limited', retryAfterMs: 120_000 }, 0)).toBe(30_000);
+    expect(parseRetryAfterMs('3', 0)).toBe(3000);
+    expect(parseRetryAfterMs(null, 0)).toBeUndefined();
+    expect(parseRetryAfterMs('Thu, 01 Jan 1970 00:00:05 GMT', 0)).toBe(5000);
+    expect(parseRetryAfterMs('soon', 0)).toBeUndefined();
   });
 });
