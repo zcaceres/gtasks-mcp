@@ -43,6 +43,8 @@ silently: use a named placeholder (below), say so, and propose a U#.
   - `runbook.md`: what needs a person to check (a browser, a real sandbox, a judgment call). Anything that can be
     scripted is a scenario instead.
 - `scenarios/<journey>/<nn>-<slice>.txt`: each slice's journey as harness commands and what they print.
+- `README.md` and `site/` (`site/index.html`, `site/llms.txt`): user-facing documentation and the static website
+  (`gtasks.zach.dev`).
 - `notes/`: dated working notes, including `/dd-review` and `/dd-verify` reports. They're disposable: delete one once
   its findings are acted on.
 
@@ -58,6 +60,9 @@ Rules for every document:
   an old reference always leads somewhere.
 - **Use the vocabulary.** Documents, code and harness commands use Terminology's words and no others. A new word, or a
   change to one, is a decision.
+- **Propagate published changes to docs and the website.** Any user-facing or published change (tools, flags, env vars,
+  behavior, version bumps) must be propagated to `README.md`, `site/index.html`, and `site/llms.txt` before releasing
+  or publishing.
 
 ## Commands
 
