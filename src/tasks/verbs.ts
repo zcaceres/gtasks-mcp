@@ -11,7 +11,6 @@ import {
   type DeleteTaskRequest,
   type DueDate,
   type GetTaskRequest,
-  type IndentPlan,
   type ListTasksRequest,
   MAX_CREATE_MANY_TASKS,
   MAX_TASK_NOTES_LENGTH,
@@ -31,7 +30,7 @@ import { ALL_LISTS_PAGE_TOKEN_PREFIX, allListsFilterKey, subtasksOf } from './qu
 
 /**
  * Why a trimmed id (task list, task, parent, previous, destination) is refused: blank, or a "." or ".." path
- * segment a URL would collapse (D18, D22, D44). Undefined when it is usable.
+ * segment a URL would collapse (D18, D22, D34). Undefined when it is usable.
  */
 const refuseId = (trimmed: string, field: string): TaskError | undefined => {
   if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };
@@ -257,7 +256,7 @@ export const validateListTasksRequest = (input: {
 
 const allListsTokenSchema = z.object({ l: z.string().min(1), t: z.string().min(1).optional(), f: z.string() });
 
-/** Reads back a page token from an all-lists read (D61), refusing one from another read or with other filters. */
+/** Reads back a page token from an all-lists read (D35), refusing one from another read or with other filters. */
 const parseAllListsPageToken = (token: string, filterKey: string): Result<AllListsPosition, TaskError> => {
   const refused = (message: string): Result<AllListsPosition, TaskError> => err({ code: 'invalid_request', message });
   if (!token.startsWith(ALL_LISTS_PAGE_TOKEN_PREFIX)) {
@@ -274,8 +273,9 @@ const parseAllListsPageToken = (token: string, filterKey: string): Result<AllLis
   if (parsed.data.f !== filterKey) {
     return refused('pageToken was made with other filters: send the same filters as the first page');
   }
-  const idRefused = refuseId(parsed.data.l, 'taskListId');
-  if (idRefused !== undefined) return refused('pageToken is not valid');
+  if (parsed.data.l !== parsed.data.l.trim() || refuseId(parsed.data.l.trim(), 'taskListId') !== undefined) {
+    return refused('pageToken is not valid');
+  }
   return ok({
     taskListId: TaskListId(parsed.data.l),
     ...(parsed.data.t !== undefined ? { pageToken: parsed.data.t } : {}),
@@ -651,7 +651,7 @@ export const mapTaskApiError = (
   }
 };
 
-/** Validates a `tasks_tree` request: one Task List (default `@default`) or all of them (D36, D22). */
+/** Validates a `tasks_tree` request: one Task List (default `@default`) or all of them (D39, D22). */
 export const validateTaskTreeRequest = (input: {
   readonly taskListId?: string;
   readonly allLists?: boolean;
@@ -675,52 +675,7 @@ const findTask = (tasks: readonly Task[], taskId: TaskId): Result<Task, TaskErro
   return found !== undefined ? ok(found) : err({ code: 'not_found', message: `Task not found: ${taskId}` });
 };
 
-/**
- * Plans `tasks_indent` (D37): a top-level task becomes the last subtask of the open top-level task above it. Refused
- * for a subtask, a task that has subtasks (Google Tasks nests one level), and the first open task.
- */
-export const planIndent = (tasks: readonly Task[], taskId: TaskId): Result<IndentPlan, TaskError> => {
-  const found = findTask(tasks, taskId);
-  if (!found.ok) return found;
-  const task = found.value;
-  if (task.parent !== undefined) {
-    return err({
-      code: 'invalid_request',
-      message: `Task ${taskId} is already a subtask; Google Tasks nests one level`,
-    });
-  }
-  if (subtasksOf(tasks, taskId).length > 0) {
-    return err({
-      code: 'invalid_request',
-      message: `Task ${taskId} has subtasks; Google Tasks nests one level, so it cannot become a subtask`,
-    });
-  }
-  const openTopLevel = tasks
-    .filter((t) => t.parent === undefined && t.deleted !== true && (t.status !== 'completed' || t.id === taskId))
-    .sort((a, b) => ((a.position ?? '') < (b.position ?? '') ? -1 : (a.position ?? '') > (b.position ?? '') ? 1 : 0));
-  const index = openTopLevel.findIndex((t) => t.id === taskId);
-  const above = index > 0 ? openTopLevel[index - 1] : undefined;
-  if (above === undefined) {
-    return err({ code: 'invalid_request', message: `Task ${taskId} has no open task above it to nest under` });
-  }
-  const lastChild = subtasksOf(tasks, above.id).at(-1);
-  return ok({ parent: above.id, ...(lastChild !== undefined ? { previous: lastChild.id } : {}) });
-};
-
-/** Plans `tasks_outdent` (D37): a subtask becomes a top-level task right after its former parent. */
-export const planOutdent = (
-  tasks: readonly Task[],
-  taskId: TaskId,
-): Result<{ readonly previous: TaskId }, TaskError> => {
-  const found = findTask(tasks, taskId);
-  if (!found.ok) return found;
-  if (found.value.parent === undefined) {
-    return err({ code: 'invalid_request', message: `Task ${taskId} is not a subtask` });
-  }
-  return ok({ previous: found.value.parent });
-};
-
-/** Plans `tasks_move_tree` (D38): only a top-level task moves with its subtasks, which are returned in order. */
+/** Plans `tasks_move_tree` (D40): only a top-level task moves with its subtasks, which are returned in order. */
 export const planMoveTree = (tasks: readonly Task[], taskId: TaskId): Result<readonly Task[], TaskError> => {
   const found = findTask(tasks, taskId);
   if (!found.ok) return found;
@@ -731,7 +686,7 @@ export const planMoveTree = (tasks: readonly Task[], taskId: TaskId): Result<rea
 };
 
 /**
- * Plans `tasks_complete_tree` (D39): the open subtasks in order, then the task itself if open. Refused when
+ * Plans `tasks_complete_tree` (D40): the open subtasks in order, then the task itself if open. Refused when
  * everything is already completed.
  */
 export const planCompleteTree = (tasks: readonly Task[], taskId: TaskId): Result<readonly Task[], TaskError> => {
@@ -744,11 +699,11 @@ export const planCompleteTree = (tasks: readonly Task[], taskId: TaskId): Result
   return ok(open);
 };
 
-const BULLET_RE = /^(?:[-*•]\s+|\[[ xX]?\]\s+)/;
+const BULLET_RE = /^(?:[-*•]\s+(?:\[[ xX]?\]\s+)?|\[[ xX]?\]\s+)/;
 
 /**
  * Parses a `tasks_create_many` outline (D40): one task title per line, an indented line is a subtask of the
- * top-level line above it, a leading "- ", "* " or "[ ] " is dropped, and blank lines are skipped.
+ * top-level line above it, a leading "- ", "* ", "• ", "[ ] ", or "- [ ] " is dropped, and blank lines are skipped.
  */
 export const parseTaskOutline = (outline: string): Result<readonly OutlineItem[], TaskError> => {
   const items: { title: string; subtasks: string[] }[] = [];

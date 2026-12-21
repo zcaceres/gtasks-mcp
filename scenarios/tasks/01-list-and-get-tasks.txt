@@ -50,7 +50,7 @@ Found 4 tasks:
 > list-tasks --all-lists --list list_work
 error: Cannot combine allLists with taskListId
 
-# --all-lists pages through every task in every list, never stopping silently (TK-1, D61)
+# --all-lists pages through every task in every list, never stopping silently (TK-1, D35)
 > list-tasks --all-lists --max-results 3
 Found 3 tasks:
 - [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
@@ -62,7 +62,7 @@ nextPageToken: al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
 Found 1 task:
 - [ ] Oat milk (id: task_g1, list: list_groceries)
 
-# A page can stop inside a list: the next one goes on from there (D61)
+# A page can stop inside a list: the next one goes on from there (D35)
 > list-tasks --all-lists --max-results 1
 Found 1 task:
 - [ ] Buy milk (id: task_1, list: list_default, due: 2026-01-10)
@@ -78,7 +78,7 @@ Found 1 task:
 - [ ] Ship v2 release (id: task_w1, list: list_work, due: 2026-01-15)
 nextPageToken: al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
 
-# A page token only goes back to the read that made it, with the same filters (D61)
+# A page token only goes back to the read that made it, with the same filters (D35)
 > list-tasks --all-lists --include-completed --page-token al1.eyJsIjoibGlzdF9ncm9jZXJpZXMiLCJmIjoiMjI4MDFkNDkifQ
 error: pageToken was made with other filters: send the same filters as the first page
 
@@ -108,7 +108,7 @@ webViewLink: https://docs.google.com/document/d/doc_1
 assignmentInfo: surface=DOCUMENT driveFileId=doc_1 link=https://docs.google.com/document/d/doc_1
 updated: 2026-01-05T08:07:00.000Z
 
-# A "." or ".." id is refused locally, before a URL could collapse it into another path (D44)
+# A "." or ".." id is refused locally, before a URL could collapse it into another path (D34)
 > get-task .. --list list_work
 error: taskId must not be ".."
 

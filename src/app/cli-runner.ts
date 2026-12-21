@@ -274,6 +274,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         ...(cmd.taskListId !== undefined ? { taskListId: cmd.taskListId } : {}),
         ...(cmd.notes !== undefined ? { notes: cmd.notes } : {}),
         ...(cmd.due !== undefined ? { due: cmd.due } : {}),
+        ...(cmd.deadline !== undefined ? { deadline: cmd.deadline } : {}),
         ...(cmd.parent !== undefined ? { parent: cmd.parent } : {}),
         ...(cmd.previous !== undefined ? { previous: cmd.previous } : {}),
       });
@@ -292,6 +293,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         ...(cmd.title !== undefined ? { title: cmd.title } : {}),
         ...(cmd.notes !== undefined ? { notes: cmd.notes } : {}),
         ...(cmd.due !== undefined ? { due: cmd.due } : {}),
+        ...(cmd.deadline !== undefined ? { deadline: cmd.deadline } : {}),
         ...(cmd.status !== undefined ? { status: cmd.status } : {}),
       });
       if (!validated.ok) return errOut(validated.error.message);

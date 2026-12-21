@@ -63,6 +63,7 @@ export type CliCommand =
       readonly taskListId?: string;
       readonly notes?: string;
       readonly due?: string;
+      readonly deadline?: string;
       readonly parent?: string;
       readonly previous?: string;
       readonly readOnly?: boolean;
@@ -75,6 +76,7 @@ export type CliCommand =
       readonly title?: string;
       readonly notes?: string | null;
       readonly due?: string | null;
+      readonly deadline?: string | null;
       readonly status?: 'needsAction' | 'completed';
       readonly readOnly?: boolean;
       readonly json: boolean;

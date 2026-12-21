@@ -226,4 +226,36 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
     expect(jsonOut.exitCode).toBe(0);
     expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true, stoppedBy: 'scan-cap' });
   });
+
+  it('supports --deadline and --clear-deadline on tasks create and update (D41)', async () => {
+    const env = createEnvMock();
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const gtasks = createGTasksMock(now);
+    const auth = createAuthRuntime({
+      readEnv: env.read,
+      fs,
+      oauth: {
+        exchangeCode: oauth.exchangeCode,
+        refreshToken: oauth.refreshToken,
+        revokeToken: oauth.revokeToken,
+      },
+      now,
+    });
+    const created = await runCliCommand(
+      ['tasks', 'create', 'File taxes', '--due', '2026-04-01', '--deadline', '2026-04-15', '--json'],
+      { auth, gtasks },
+    );
+    expect(created.exitCode).toBe(0);
+    const createdTask = JSON.parse(created.stdout);
+    expect(createdTask.deadline).toBe('2026-04-15');
+
+    const cleared = await runCliCommand(['tasks', 'update', createdTask.id, '--clear-deadline', '--json'], {
+      auth,
+      gtasks,
+    });
+    expect(cleared.exitCode).toBe(0);
+    expect(JSON.parse(cleared.stdout).deadline).toBeUndefined();
+  });
 });

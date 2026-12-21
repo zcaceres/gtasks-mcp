@@ -53,9 +53,7 @@ import {
   mapTaskApiError,
   parseTaskOutline,
   planCompleteTree,
-  planIndent,
   planMoveTree,
-  planOutdent,
   validateClearTasksRequest,
   validateCreateTaskRequest,
   validateDeleteTaskRequest,
@@ -139,35 +137,52 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
   };
 
   /**
-   * Replaces each task list title argument the tool accepts with the id it resolves to (D35), so the strict tool
-   * parser only ever sees ids. Task lists are fetched once, and only when a title is given.
+   * Replaces each task list title argument the tool accepts with the id it resolves to (D38), so the strict tool
+   * parser only ever sees ids. Arguments and conflicting flags are validated locally before listing Task Lists.
    */
   const resolveTitleArgs = async (tool: McpToolName, rawArgs: unknown): Promise<Result<unknown, string>> => {
     if (typeof rawArgs !== 'object' || rawArgs === null || Array.isArray(rawArgs)) return ok(rawArgs);
     const titleArgs = taskListTitleArgs(tool);
-    let lists: readonly TaskList[] | undefined;
-    const resolvedArgs: Record<string, unknown> = {};
+    const pending: { readonly titleArg: string; readonly idArg: string; readonly value: string }[] = [];
+    const placeholderArgs: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(rawArgs)) {
       const titleArg = titleArgs.find((arg) => arg.titleArg === key);
       if (titleArg === undefined) {
-        resolvedArgs[key] = value;
+        placeholderArgs[key] = value;
         continue;
       }
       if (typeof value !== 'string') return err(`Invalid arguments for ${tool}: ${key}: expected a string`);
       if (Object.hasOwn(rawArgs, titleArg.idArg)) return err(`Cannot combine ${key} with ${titleArg.idArg}`);
-      if (lists === undefined) {
-        const listed = await listAllTaskLists();
-        if (!listed.ok) return err(listed.error.message);
-        lists = listed.value;
-      }
-      const resolved = resolveTaskListTitle(lists, value);
+      if (value.trim().length === 0) return err(`${key} must not be blank`);
+      pending.push({ titleArg: key, idArg: titleArg.idArg, value });
+      placeholderArgs[titleArg.idArg] = '__pending_title_lookup__';
+    }
+    if (pending.length === 0) return ok(rawArgs);
+
+    const precheck = parseMcpToolCall(tool, placeholderArgs);
+    if (!precheck.ok) return err(precheck.error.message);
+    if (
+      (precheck.value.tool === 'tasks_list' ||
+        precheck.value.tool === 'tasks_search' ||
+        precheck.value.tool === 'tasks_tree') &&
+      precheck.value.args.allLists === true &&
+      pending.some((item) => item.titleArg === 'taskListTitle')
+    ) {
+      return err('Cannot combine allLists with taskListTitle');
+    }
+
+    const listed = await listAllTaskLists();
+    if (!listed.ok) return err(listed.error.message);
+    const resolvedArgs: Record<string, unknown> = { ...placeholderArgs };
+    for (const item of pending) {
+      const resolved = resolveTaskListTitle(listed.value, item.value);
       if (!resolved.ok) return err(resolved.error.message);
-      resolvedArgs[titleArg.idArg] = resolved.value;
+      resolvedArgs[item.idArg] = resolved.value;
     }
     return ok(resolvedArgs);
   };
 
-  /** Reads every open and completed (not hidden) task of a list, for the subtask tools (D37-D39). */
+  /** Reads every open and completed (not hidden) task of a list, for the tree mutation tools (D40). */
   const readAllTasks = async (taskListId: TaskListId): Promise<Result<readonly Task[], string>> => {
     const items: Task[] = [];
     let pageToken: string | undefined;
@@ -329,7 +344,7 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           ): Promise<Result<{ readonly items: readonly Task[]; readonly truncated: boolean }, string>> => {
             const items: Task[] = [];
             let pageToken: string | undefined;
-            // At most MAX_SEARCH_SCAN_PAGES pages, however many tasks they hold, empty ones included (D36).
+            // At most MAX_SEARCH_SCAN_PAGES pages, however many tasks they hold, empty ones included (D39).
             for (let pageIdx = 0; pageIdx < MAX_SEARCH_SCAN_PAGES; pageIdx++) {
               const page = await gtasks.listTasks({
                 taskListId: listId,
@@ -432,21 +447,6 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
           return okResult([`cleared completed tasks from ${validated.value.taskListId}`], {
             cleared: { taskListId: validated.value.taskListId },
           });
-        }
-        case 'tasks_indent':
-        case 'tasks_outdent': {
-          const validated = validateOneTaskRequest(call.args);
-          if (!validated.ok) return errText(validated.error.message);
-          const { taskListId, taskId } = validated.value;
-          const all = await readAllTasks(taskListId);
-          if (!all.ok) return errText(all.error);
-          const plan = call.tool === 'tasks_indent' ? planIndent(all.value, taskId) : planOutdent(all.value, taskId);
-          if (!plan.ok) return errText(plan.error.message);
-          const moved = await gtasks.moveTask({ taskListId, taskId, ...plan.value });
-          if (!moved.ok) return errText(mapTaskApiError(moved.error, taskId).message);
-          const verb = call.tool === 'tasks_indent' ? 'indented' : 'outdented';
-          const where = moved.value.parent !== undefined ? `under ${moved.value.parent}` : 'to the top level';
-          return okResult([`${verb} ${describeTask(moved.value)} ${where}`], { task: moved.value });
         }
         case 'tasks_move_tree': {
           const validated = validateMoveTaskRequest(call.args);

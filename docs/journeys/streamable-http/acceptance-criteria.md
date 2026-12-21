@@ -14,7 +14,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 ## Steps
 
 1. **Parse Server Startup Flags.** Select `stdio` (default) or `--http [--host <addr>] [--port <n>]`, rejecting `--host`/`--port` without `--http`, invalid ports, and unknown flags (`D1`, `D12`, `D26`).
-2. **Enforce `Host` & `Origin` DNS-Rebinding Guards.** Reject missing/disallowed `Host` and disallowed `Origin` headers with `403 Forbidden` under loopback and non-loopback rules (`D12`, `D26`, `D46`, `I5`).
+2. **Enforce `Host` & `Origin` DNS-Rebinding Guards.** Reject missing/disallowed `Host` and disallowed `Origin` headers with `403 Forbidden` under loopback and non-loopback rules (`D12`, `D26`, `D33`, `I5`).
 3. **Enforce Path & Method Routing.** Return `404 Not Found` for unknown paths (including legacy `/sse`) and `405 Method Not Allowed` with `Allow: POST` for non-`POST` methods on `/mcp` (`D12`, `D26`, `I5`).
 4. **Serve Stateless MCP Requests on `POST /mcp`.** Handle `initialize`, `tools/list`, `tools/call`, `resources/templates/list`, `resources/list`, and `resources/read` statelessly with `application/json` responses, lazy auth, and secret redaction (`D1`, `D12`, `D23`, `D26`, `I3`, `I6`).
 
@@ -47,13 +47,13 @@ Scenario: Reject DNS-rebinding Host and Origin headers with 403 while permitting
 ```
 
 ```gherkin
-@SH-2 @D26 @D46 @I5
+@SH-2 @D26 @D33 @I5
 Scenario: A loopback bind behind a local reverse proxy accepts the proxy's listed Host and Origin
   Given the server is bound to 127.0.0.1:3000 with GTASKS_ALLOWED_HOSTS "box.tail.ts.net" and GTASKS_ALLOWED_ORIGINS "https://box.tail.ts.net"
   When a request has Host "box.tail.ts.net" and Origin "https://box.tail.ts.net"
-  Then the guard allows it, and loopback Host and Origin values are still allowed (D46)
+  Then the guard allows it, and loopback Host and Origin values are still allowed (D33)
   When a request has a Host or Origin that is neither loopback nor listed
-  Then the guard rejects it with HTTP 403 (D26, D46, I5)
+  Then the guard rejects it with HTTP 403 (D26, D33, I5)
 ```
 
 ## 3. Enforce Path & Method Routing
@@ -74,6 +74,6 @@ Scenario: Reject unknown paths with 404 and non-POST methods on /mcp with 405 Al
 Scenario: Execute MCP 2025-11-25 initialize, tools, and resources statelessly over Streamable HTTP
   Given gtasks-mcp is running in --http mode on a loopback port
   When an Agent connects via MCP StreamableHTTPClientTransport to POST /mcp
-  Then initialize, tools/list (20 tools), tools/call, resources/templates/list, resources/list, and resources/read all succeed with application/json responses and zero stdout pollution (D1, D12, D26, I3)
+  Then initialize, tools/list (18 tools), tools/call, resources/templates/list, resources/list, and resources/read all succeed with application/json responses and zero stdout pollution (D1, D12, D26, I3)
   And lazy auth or upstream errors return redacted isError results without crashing or launching a browser (D23, I3, I6)
 ```

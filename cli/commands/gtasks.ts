@@ -7,7 +7,7 @@ export const gtasks: Command = {
   summary: 'control how the mocked Google Tasks API v1 server responds',
   run: async ([action, code, ...rest], world) => {
     if (action === 'endless-pages') {
-      // Google keeps answering tasks.list with an empty page that names a next one (D20, D36).
+      // Google keeps answering tasks.list with an empty page that names a next one (D20, D39).
       world.gtasks.endlessEmptyPages();
       return ok(['every tasks.list page is now empty with a next page token']);
     }

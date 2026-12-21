@@ -126,8 +126,6 @@ const toolSchemas = {
       taskListId: z.string().optional(),
     })
     .strict(),
-  tasks_indent: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
-  tasks_outdent: z.object({ taskListId: z.string().optional(), taskId: z.string() }).strict(),
   tasks_move_tree: z
     .object({
       taskListId: z.string().optional(),
@@ -182,7 +180,7 @@ export const parseTaskResourceUri = (uri: string): Result<TaskResourceUri, McpEr
     return invalid();
   }
 
-  // A "." or ".." id is a path segment a URL would collapse (D44).
+  // A "." or ".." id is a path segment a URL would collapse (D34).
   const unusable = (id: string): boolean => id.length === 0 || id === '.' || id === '..';
   if (unusable(listId) || unusable(taskId)) return invalid();
   return ok({ taskListId: TaskListId(listId), taskId: TaskId(taskId) });
@@ -209,7 +207,7 @@ export const decodeResourceCursor = (raw: string): Result<ResourceCursor, McpErr
   });
 };
 
-/** Strictly parses an incoming MCP tool invocation against the 20 canonical schemas (D8, D12, D24). */
+/** Strictly parses an incoming MCP tool invocation against the 18 canonical schemas (D8, D12, D24). */
 export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpToolCall, McpError> => {
   if (!isMcpToolName(name)) {
     return err({ code: 'unknown_tool', message: `Unknown tool: ${name}` });
@@ -459,8 +457,6 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
         },
       });
     }
-    case 'tasks_indent':
-    case 'tasks_outdent':
     case 'tasks_complete_tree':
     case 'tasks_undelete': {
       const parsed = toolSchemas[name].safeParse(argsInput);
@@ -472,15 +468,7 @@ export const parseMcpToolCall = (name: string, rawArgs: unknown): Result<McpTool
       }
       const d = parsed.data;
       const args = { taskId: d.taskId, ...(d.taskListId !== undefined ? { taskListId: d.taskListId } : {}) };
-      return ok(
-        name === 'tasks_indent'
-          ? { tool: name, args }
-          : name === 'tasks_outdent'
-            ? { tool: name, args }
-            : name === 'tasks_complete_tree'
-              ? { tool: name, args }
-              : { tool: name, args },
-      );
+      return ok(name === 'tasks_complete_tree' ? { tool: name, args } : { tool: name, args });
     }
     case 'tasks_move_tree': {
       const parsed = toolSchemas.tasks_move_tree.safeParse(argsInput);
