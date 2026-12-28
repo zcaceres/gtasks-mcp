@@ -126,3 +126,67 @@ jobs:
 
             console.log("Node.js", process.version, "bundle smoke checks passed");
           '
+
+  docker-smoke:
+    name: Docker Image Smoke Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t gtasks-mcp:ci .
+
+      - name: Verify Docker container over MCP stdio and CLI
+        run: |
+          node -e '
+            const { execFileSync } = require("node:child_process");
+            const assert = require("node:assert/strict");
+            const pkg = require("./package.json");
+
+            // 1. Non-root runtime user (D27)
+            const who = execFileSync("docker", ["run", "--rm", "--entrypoint", "id", "gtasks-mcp:ci"], {
+              encoding: "utf-8",
+            }).trim();
+            assert.match(who, /uid=1000\(node\)/);
+
+            // 2. Built CLI version matches package.json (D27, D29)
+            const cliVer = execFileSync(
+              "docker",
+              ["run", "--rm", "--entrypoint", "node", "gtasks-mcp:ci", "dist/cli.js", "--version"],
+              { encoding: "utf-8" },
+            ).trim();
+            assert.equal(cliVer, `gtasks ${pkg.version}`);
+
+            // 3. MCP server 2025-11-25 handshake, 19 tools, resources/templates/list (MC-1..MC-6, D12, D23, D27)
+            const input = [
+              JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "docker-ci-smoke", version: "1.0.0" } } }),
+              JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+              JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+              JSON.stringify({ jsonrpc: "2.0", id: 3, method: "resources/templates/list", params: {} }),
+            ].join("\n") + "\n";
+
+            const out = execFileSync("docker", ["run", "--rm", "-i", "gtasks-mcp:ci"], { input, encoding: "utf-8" });
+            const responses = out.trim().split("\n").map((line) => JSON.parse(line));
+            const init = responses.find((r) => r.id === 1);
+            assert.equal(init.result.protocolVersion, "2025-11-25");
+            assert.equal(init.result.serverInfo.version, pkg.version);
+            assert.ok(init.result.capabilities.tools);
+            assert.ok(init.result.capabilities.resources);
+
+            const listed = responses.find((r) => r.id === 2);
+            assert.equal(listed.result.tools.length, 19);
+
+            const templates = responses.find((r) => r.id === 3);
+            assert.equal(templates.result.resourceTemplates[0].uriTemplate, "gtasks:///lists/{taskListId}/tasks/{taskId}");
+
+            // 4. Read-only mode exposes only the 7 read-only tools (RO-3, D30)
+            const roOut = execFileSync("docker", ["run", "--rm", "-i", "gtasks-mcp:ci", "--read-only"], { input, encoding: "utf-8" });
+            const roResponses = roOut.trim().split("\n").map((line) => JSON.parse(line));
+            const roListed = roResponses.find((r) => r.id === 2);
+            assert.deepEqual(
+              roListed.result.tools.map((t) => t.name),
+              ["tasklists_list", "tasklists_get", "tasks_list", "tasks_get", "tasks_search", "tasks_tree", "accounts_list"],
+            );
+
+            console.log("Docker image smoke checks passed:", pkg.version);
+          '
