@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { cp, mkdtemp, readFile, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -72,6 +72,45 @@ describe('gtasks CLI entrypoint & built dist/ artifacts (CV-2, CV-3, CV-4, D3, D
     if (nodeCheck.error === undefined) {
       expect(nodeCheck.status).toBe(0);
       expect(nodeCheck.stdout.trim()).toBe('gtasks 2.1.0');
+    }
+  });
+
+  it('builds dist/index.js and dist/cli.js from only the files copied into the Dockerfile builder stage (D27, D45)', async () => {
+    const dockerfile = await readFile(join(process.cwd(), 'Dockerfile'), 'utf8');
+    const copySpecs: Array<{ sources: string[]; dest: string }> = [];
+    for (const rawLine of dockerfile.split('\n')) {
+      const line = rawLine.trim();
+      if (line.startsWith('RUN bun run build')) break;
+      if (!line.startsWith('COPY ') || line.startsWith('COPY --from=')) continue;
+      const parts = line.slice('COPY '.length).trim().split(/\s+/);
+      const dest = parts.at(-1);
+      const sources = parts.slice(0, -1);
+      if (dest !== undefined && sources.length > 0) {
+        copySpecs.push({ sources, dest });
+      }
+    }
+    expect(copySpecs.length).toBeGreaterThan(0);
+
+    const tempDir = await mkdtemp(join(tmpdir(), 'gtasks-docker-build-test-'));
+    try {
+      for (const { sources, dest } of copySpecs) {
+        const cleanDest = dest.replace(/^\.\//, '').replace(/\/$/, '');
+        for (const src of sources) {
+          const target = cleanDest === '' ? join(tempDir, src) : join(tempDir, cleanDest);
+          await cp(join(process.cwd(), src), target, { recursive: true });
+        }
+      }
+      await symlink(join(process.cwd(), 'node_modules'), join(tempDir, 'node_modules'));
+
+      const build = spawnSync(process.execPath, ['run', 'build'], {
+        cwd: tempDir,
+        encoding: 'utf8',
+      });
+      expect(build.status, build.stderr || build.stdout).toBe(0);
+      expect(existsSync(join(tempDir, 'dist/index.js'))).toBe(true);
+      expect(existsSync(join(tempDir, 'dist/cli.js'))).toBe(true);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
     }
   });
 

@@ -6,6 +6,7 @@ COPY package.json bun.lock tsconfig.json ./
 RUN bun install --frozen-lockfile
 
 COPY src ./src
+COPY scripts ./scripts
 RUN bun run build && rm -rf node_modules && bun install --frozen-lockfile --production
 
 FROM node:22-slim AS runtime

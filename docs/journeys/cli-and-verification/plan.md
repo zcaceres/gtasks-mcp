@@ -10,6 +10,7 @@ The designs, flows, tickets and documents behind this journey, from its design s
 - [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D4, D7, D8, D10, D13–D16, D18–D30, I4, I6.
 - Sibling `~/fetch-mcp`: `bun build --target node`, `verify:replay` / `verify:live` multi-form-factor runner pattern.
 - GitHub issues `#6` and `#8`: clean container/Docker ergonomics (`D27`).
+- [GitHub issue `#45`](https://github.com/zcaceres/gtasks-mcp/issues/45): `Dockerfile` builder stage missing `COPY scripts ./scripts` after `scripts/build.ts` was introduced (`D27`, `D45`).
 
 ## Shape
 
