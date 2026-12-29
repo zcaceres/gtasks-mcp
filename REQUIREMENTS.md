@@ -70,8 +70,9 @@ Terminology.
 - **logout:** best-effort revoke stored **OAuth Credentials** at Google OAuth 2.0 and always delete the local credentials file (D13).
 - **list task lists / get task list / create task list / update task list / delete task list:** manage **Task Lists**, guarding `@default` from deletion (D2, D8, I4).
 - **list tasks / get task / search tasks / create task / update task / move task / delete task / clear completed tasks:** manage **Tasks** within or across **Task Lists** (D2, D7, D8).
-- **outline task tree / move task tree / complete task tree / create tasks from outline / undelete task:** view a **Task List** as a **Task Tree** (D39), orchestrate multi-step subtask moves, completions, and outline creation (D40), and restore unpurged deleted **Tasks** (D42).
+- **move task tree / complete task tree / create tasks from outline / undelete task:** orchestrate multi-step subtask moves, completions, and outline creation (D40), and restore unpurged deleted **Tasks** (D42).
 - **resolve task list title:** find the one **Task List** whose title matches a given title exactly, ignoring case and surrounding spaces, refusing an unknown or ambiguous title (D38).
+- **list accounts:** list the **Accounts** with stored **OAuth Credentials**, `default` first when signed in (D43).
 - **list task resources / read task resource:** paginate active **Tasks** across **Task Lists** as **Task Resources** using an opaque composite cursor and retrieve a single **Task Resource** in O(1) by URI (D9).
 
 ## External Systems
@@ -86,7 +87,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
 | OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D6, D26, D28, D30 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
-| Clock | Token expiry checks, request timeouts, and MCP tool call deadlines | D6, D44 |
+| Clock | Token expiry checks, request timeouts, and MCP tool call time limits | D6, D44 |
 
 ## Functional Requirements
 
@@ -106,7 +107,7 @@ system computes a value for us, its rule for it is recorded here, as that system
 - Agents can outline a Task List as a **Task Tree** (`tasks_tree`) and orchestrate multi-call subtask moves, completions, and outline creation (`tasks_move_tree`, `tasks_complete_tree`, `tasks_create_many`) (D39, D40).
 
 ### Interfaces & MCP Resources
-- The MCP server (`gtasks-mcp`, or `gtasks mcp`, over `stdio` or Streamable HTTP via `--http`) exposes 19 Terminology-aligned tools (`tasklists_{list,get,create,update,delete}`, `tasks_{list,get,search,tree,create,update,move,delete,clear,move_tree,complete_tree,create_many,undelete}`, and `accounts_list`), supports resolving Task Lists by exact case-insensitive title (`taskListTitle`/`destinationTasklistTitle`) and selecting named **Accounts** (`account`), enforces a `120s` per-call Google Tasks API deadline, returns text plus **Structured Content** matching each tool's `outputSchema`, and maps typed domain errors to `isError: true` text results (D1, D8, D10, D12, D30, D37, D38, D39, D40, D42, D43, D44).
+- The MCP server (`gtasks-mcp`, or `gtasks mcp`, over `stdio` or Streamable HTTP via `--http`) exposes 19 Terminology-aligned tools (`tasklists_{list,get,create,update,delete}`, `tasks_{list,get,search,tree,create,update,move,delete,clear,move_tree,complete_tree,create_many,undelete}`, and `accounts_list`), supports resolving Task Lists by exact case-insensitive title (`taskListTitle`/`destinationTasklistTitle`) and selecting named **Accounts** (`account`), enforces a `120s` per-call MCP tool call time limit, returns text plus **Structured Content** matching each tool's `outputSchema`, and maps typed domain errors to `isError: true` text results (D1, D8, D10, D12, D30, D37, D38, D39, D40, D42, D43, D44).
 - The MCP server exposes **Task Resources** at `gtasks:///lists/<taskListId>/tasks/<taskId>` with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`, supporting O(1) `resources/read` and composite-cursor `resources/list` that omits `nextCursor` when complete (D2, D9).
 - The local CLI (`gtasks`) exposes `mcp`, `auth` (`login`, `status`, `logout`), `lists`, and `tasks` subcommands (including `--account`, `--read-only`, and `--deadline`/`--clear-deadline`) over the same domain core, outputting clean structured text by default, supporting `--json` for machine-readable output, and writing typed errors to `stderr` with exit code `1` (D1, D8, D10, D13, D29, D30, D41, D43).
 
@@ -300,7 +301,7 @@ for an undecided rule and will change with it.
 
 ### D44. One MCP tool call stops calling Google Tasks API after `120s`
 
-- **Decided (2026-12-20):** Every MCP tool call has a `120s` deadline, measured on the Clock from when the call starts. It is checked before each Google Tasks API call the tool makes (title lookups included, `D38`) and threaded into the REST client retry loop (`D19`, `D36`) so retries never sleep or fire past the remaining budget. Once passed, no further call is sent and the tool returns `isError: true` naming how many Google Tasks API calls it made (and what multi-step tools in `D40` completed so far; nothing is rolled back). Each tool call, including one for another Account (`D43`), has its own deadline. MCP Resources and the CLI have none.
+- **Decided (2026-12-28):** Every MCP tool call has a `120s` tool call time limit, measured on the Clock from when the call starts. It is checked before each Google Tasks API call the tool makes (title lookups included, `D38`) and threaded into the REST client retry loop (`D19`, `D36`) so retries never sleep or fire past the remaining budget. Once passed, no further call is sent and the tool returns `isError: true` naming how many Google Tasks API calls it made (and what multi-step tools in `D40` completed so far; nothing is rolled back). Each tool call, including one for another Account (`D43`), has its own tool call time limit. MCP Resources and the CLI have none.
 
 ### D45. Opt-in build commit metadata in `--version` and MCP `serverInfo`
 

@@ -23,7 +23,7 @@ invariants it cites. Scenarios that share an id make up one criterion.
 8. **Outline a Task List.** Retrieve a **Task Tree** for one list or every list as indented text and nested **Structured Content**.
 9. **Orchestrate Subtasks & Restore Deleted Tasks.** Create tasks from a **Task Outline**, move or complete a task with its subtasks, and restore an unpurged deleted **Task**.
 10. **Use Several Accounts.** List signed-in **Accounts** and target a named Account on MCP tool calls, defaulting to `default`.
-11. **Stop a Long Tool Call.** Stop calling Google Tasks API once a tool call's deadline has passed and report progress made so far.
+11. **Stop a Long Tool Call.** Stop calling Google Tasks API once a tool call's time limit has passed and report progress made so far.
 
 ## 1. Initialize & Discover Tools and Resource Template
 
@@ -233,15 +233,15 @@ Scenario: Target a named Account while enforcing malformed-name and read-only gu
 
 ```gherkin
 @MC-11 @D44
-Scenario: Stop a read tool call once its 120s deadline has passed
+Scenario: Stop a read tool call once its 120s time limit has passed
   Given each Google Tasks API call takes 70 seconds
   When the Agent calls tasks_tree with allLists true
   Then the tool returns isError naming how many Google Tasks API calls it made
 
 @MC-11 @D40 @D44
-Scenario: Report partial progress when a multi-step tool hits its deadline and isolate the next call's deadline
+Scenario: Report partial progress when a multi-step tool hits its time limit and isolate the next call's time limit
   Given each Google Tasks API call takes 70 seconds
   When the Agent calls tasks_complete_tree for a task with an open subtask
   Then the subtask is completed, and the error says so and names the task still open
-  And the next tool call starts with its own fresh 120s deadline
+  And the next tool call starts with its own fresh 120s time limit
 ```

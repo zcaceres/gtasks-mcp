@@ -8,7 +8,7 @@ each gtasks call now takes 70s
 [isError]
 Stopped: this tool call reached its 120s limit after 2 Google Tasks API call(s) and sent nothing more
 
-# A multi-step tool says what it finished before the deadline stopped it (D44, D39)
+# A multi-step tool says what it finished before the time limit stopped it (D44, D39)
 > mcp-call-tool tasks_complete_tree {"taskId":"task_1"}
 [isError]
 Completed 1 task(s), then failed: Stopped: this tool call reached its 120s limit after 2 Google Tasks API call(s) and sent nothing more. Still open: Buy milk (id: task_1).

@@ -2,7 +2,7 @@ import { type AccountName, DEFAULT_ACCOUNT } from '../auth/nouns.ts';
 import { parseAccountName } from '../auth/verbs.ts';
 import {
   DEFAULT_RESOURCE_PAGE_SIZE,
-  MCP_TOOL_CALL_DEADLINE_MS,
+  MCP_TOOL_CALL_TIME_LIMIT_MS,
   MCP_TOOL_NAMES,
   type McpError,
   type McpStructuredContent,
@@ -18,11 +18,11 @@ import {
   formatTaskResourceUri,
   isMutatingMcpTool,
   taskListTitleArgs,
-  toolCallDeadlineMessage,
-  toolCallDeadlinePassed,
+  toolCallTimeLimitMessage,
+  toolCallTimeLimitPassed,
 } from '../mcp/queries.ts';
 import { decodeResourceCursor, parseMcpToolCall, parseTaskResourceUri } from '../mcp/verbs.ts';
-import { runWithCallDeadline } from '../shared/deadline.ts';
+import { runWithCallTimeLimit } from '../shared/time-limit.ts';
 import { err, type GTasksApiError, ok, type Result, type TaskId, type TaskListId } from '../shared/types.ts';
 import type { TaskList } from '../tasklists/nouns.ts';
 import type {
@@ -104,7 +104,7 @@ export type CreateMcpServiceOptions = {
   readonly account?: AccountName;
   /** The other signed-in Accounts; without it only `default` exists (D43). */
   readonly accounts?: McpAccounts;
-  /** The clock a tool call's deadline is measured on (D44); the real clock when left out. */
+  /** The clock a tool call's time limit is measured on (D44); the real clock when left out. */
   readonly now?: Now;
 };
 
@@ -174,7 +174,7 @@ export const beforeEachGoogleCall = (
 
 /**
  * App-level MCP dispatcher linking `src/mcp/`, `src/tasklists/`, and `src/tasks/` over port interfaces.
- * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server. Each tool call gets its own deadline
+ * Shared by the DD harness, MCP `stdio` server, and Streamable HTTP server. Each tool call gets its own time limit
  * (D44), checked before every Google Tasks API call and threaded into REST retries; resources make one bounded call per list.
  */
 export const createMcpService = (options: CreateMcpServiceOptions): McpService => {
@@ -184,16 +184,16 @@ export const createMcpService = (options: CreateMcpServiceOptions): McpService =
     ...service,
     callTool: (name: string, rawArgs: unknown): Promise<McpToolResult> => {
       const startedAt = now();
-      const deadlineAtMs = startedAt.getTime() + MCP_TOOL_CALL_DEADLINE_MS;
+      const timeLimitAtMs = startedAt.getTime() + MCP_TOOL_CALL_TIME_LIMIT_MS;
       let googleCalls = 0;
       const gtasks = beforeEachGoogleCall(options.gtasks, () => {
-        if (toolCallDeadlinePassed(startedAt, now())) {
-          return { kind: 'deadline', message: toolCallDeadlineMessage(googleCalls) };
+        if (toolCallTimeLimitPassed(startedAt, now())) {
+          return { kind: 'time_limit', message: toolCallTimeLimitMessage(googleCalls) };
         }
         googleCalls += 1;
         return undefined;
       });
-      return runWithCallDeadline(deadlineAtMs, async () => {
+      return runWithCallTimeLimit(timeLimitAtMs, async () => {
         const res = await createUnguardedMcpService({ ...options, gtasks }).callTool(name, rawArgs);
         if (res.isError && options.account !== undefined && options.account !== DEFAULT_ACCOUNT) {
           return {

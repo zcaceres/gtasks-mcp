@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { getActiveCallDeadlineMs } from '../../shared/deadline.ts';
 import { redactSecrets } from '../../shared/redact.ts';
+import { getActiveCallTimeLimitMs } from '../../shared/time-limit.ts';
 import { err, type GTasksApiError, ok, type Result, TaskId, TaskListId } from '../../shared/types.ts';
 import type {
   CreateTaskListRequest,
@@ -294,8 +294,8 @@ export type GTasksRestClientOptions = {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly random?: () => number;
   readonly nowMs?: () => number;
-  /** Optional override for the active call deadline (epoch ms) used to bound retries (D44). */
-  readonly getDeadlineAtMs?: () => number | undefined;
+  /** Optional override for the active call time limit (epoch ms) used to bound retries (D44). */
+  readonly getTimeLimitAtMs?: () => number | undefined;
 };
 
 export type GTasksRestClient = {
@@ -350,14 +350,14 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
     if (hasDotSegment(path)) {
       return err({ kind: 'http', status: 400, message: 'refused locally: an id must not be "." or ".."' });
     }
-    const deadlineAtMs = options.getDeadlineAtMs?.() ?? getActiveCallDeadlineMs();
+    const timeLimitAtMs = options.getTimeLimitAtMs?.() ?? getActiveCallTimeLimitMs();
     for (let retry = 0; ; retry++) {
       let attemptTimeoutMs = timeoutMs;
-      if (deadlineAtMs !== undefined) {
-        const remaining = deadlineAtMs - nowMs();
+      if (timeLimitAtMs !== undefined) {
+        const remaining = timeLimitAtMs - nowMs();
         if (remaining <= 0) {
           return err({
-            kind: 'deadline',
+            kind: 'time_limit',
             message: 'Stopped: this tool call reached its 120s limit and sent nothing more',
           });
         }
@@ -368,11 +368,11 @@ export const createGTasksRestClient = (options: GTasksRestClientOptions): GTasks
         return attempt.result;
       }
       const delay = retryDelayMs(retry, attempt.failure, random());
-      if (deadlineAtMs !== undefined) {
-        const remaining = deadlineAtMs - nowMs();
+      if (timeLimitAtMs !== undefined) {
+        const remaining = timeLimitAtMs - nowMs();
         if (remaining <= 0 || delay >= remaining) {
           return err({
-            kind: 'deadline',
+            kind: 'time_limit',
             message: 'Stopped: this tool call reached its 120s limit while retrying and sent nothing more',
           });
         }
