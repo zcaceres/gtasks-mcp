@@ -1,3 +1,4 @@
+import type { GTasksDomainError, GTasksDomainErrorCode } from '../shared/gtasks-error.ts';
 import type { TaskId, TaskListId } from '../shared/types.ts';
 
 export const DEFAULT_TASKS_LIST_ID = '@default' as const;
@@ -163,19 +164,9 @@ export type DeleteTaskRequest = {
   readonly taskId: TaskId;
 };
 
-export type TaskErrorCode =
-  | 'invalid_request'
-  | 'not_found'
-  | 'unauthorized'
-  | 'forbidden'
-  | 'rate_limited'
-  | 'timeout'
-  | 'upstream_error';
+export type TaskErrorCode = GTasksDomainErrorCode;
 
-export type TaskError = {
-  readonly code: TaskErrorCode;
-  readonly message: string;
-};
+export type TaskError = GTasksDomainError;
 
 /** One Task in a Task Tree, with its subtasks in position order (D39). */
 export type TaskTreeNode = {

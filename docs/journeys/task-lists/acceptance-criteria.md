@@ -111,6 +111,6 @@ Scenario: Delete a non-default task list
 Scenario: Map Google Tasks API HTTP errors and timeouts to typed, secret-redacted errors
   Given Google Tasks API responds with 401, 403, 404, 429, 500, or times out after 30s
   When any task-list verb runs
-  Then a typed domain error is returned after bounded retries of transient failures are exhausted
+  Then a typed domain error is returned after bounded retries of transient failures are exhausted, preserving specific non-generic 404 details
   And any Bearer tokens or secrets are redacted
 ```

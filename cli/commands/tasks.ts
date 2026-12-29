@@ -1,5 +1,6 @@
 import { readAllListsPage } from '../../src/app/all-lists-page.ts';
 import { searchTasks } from '../../src/app/search-tasks.ts';
+import { listAllTaskLists, TASK_LIST_SCAN_TRUNCATION_WARNING } from '../../src/app/shared.ts';
 import { err, ok, type TaskListId } from '../../src/shared/types.ts';
 import type { TaskStatus } from '../../src/tasks/nouns.ts';
 import { formatSearchResult, formatTaskDetail, formatTaskPage } from '../../src/tasks/queries.ts';
@@ -88,17 +89,18 @@ export const listTasksCommand: Command = {
         return ok(formatTaskPage(page.value));
       }
       case 'all-lists': {
-        const listsRes = await world.gtasks.listTaskLists({ maxResults: 100 });
-        if (!listsRes.ok) return err(mapTaskApiError(listsRes.error).message);
+        const listsRes = await listAllTaskLists(world.gtasks.listTaskLists);
+        if (!listsRes.ok) return err(listsRes.error.message);
         const page = await readAllListsPage(req, listsRes.value.items, world.gtasks.listTasks);
         if (!page.ok) {
           return err(
             page.error.kind === 'api'
-              ? mapTaskApiError(page.error.error).message
+              ? mapTaskApiError(page.error.error, page.error.taskListId, 'task-list').message
               : `Task list ${page.error.taskListId} is gone since the previous page: start again without --page-token`,
           );
         }
-        return ok(formatTaskPage(page.value, { includeListId: true }));
+        const lines = formatTaskPage(page.value, { includeListId: true });
+        return ok(listsRes.value.truncated ? [...lines, TASK_LIST_SCAN_TRUNCATION_WARNING] : lines);
       }
       default:
         return req satisfies never;
@@ -184,14 +186,17 @@ export const searchTasksCommand: Command = {
 
     const req = validated.value;
     let lists: readonly { readonly id: TaskListId }[] = [];
+    let taskListsTruncated = false;
     if (req.kind === 'all-lists') {
-      const listsRes = await world.gtasks.listTaskLists({ maxResults: 100 });
-      if (!listsRes.ok) return err(mapTaskApiError(listsRes.error).message);
+      const listsRes = await listAllTaskLists(world.gtasks.listTaskLists);
+      if (!listsRes.ok) return err(listsRes.error.message);
       lists = listsRes.value.items;
+      taskListsTruncated = listsRes.value.truncated;
     }
     const found = await searchTasks(req, lists, world.gtasks.listTasks);
     if (!found.ok) return err(mapTaskApiError(found.error.error, found.error.taskListId, 'task-list').message);
-    return ok(formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' }));
+    const lines = formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' });
+    return ok(taskListsTruncated ? [...lines, TASK_LIST_SCAN_TRUNCATION_WARNING] : lines);
   },
 };
 

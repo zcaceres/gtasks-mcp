@@ -142,11 +142,12 @@ Scenario: Resolve a Task List by exact case-insensitive title on MCP tools
   When the Agent calls tasks_move with destinationTasklistTitle "groceries"
   Then the task moves to "Groceries"
 
-@MC-7 @D38
+@MC-7 @D35 @D38
 Scenario: Refuse partial, ambiguous, or doubled-up Task List titles
   Given Task Lists exist including duplicate titles
   When the Agent passes a partial title, a title two lists share, or a title together with its id
   Then the tool returns isError=true naming the available titles or the matching lists' ids
+  And if more than 20 pages of task lists exist during title lookup, the response warns that the task list scan stopped at the 20-page limit
 
 @MC-7 @D38 @I1
 Scenario: Refuse read-only mutations before resolving Task List titles
@@ -166,12 +167,13 @@ Scenario: Read the default Task List as an outline hiding completed tasks
   And Structured Content nests each task's subtasks under it
   And tasks_tree remains available in read-only Access Mode
 
-@MC-8 @D37 @D39
+@MC-8 @D35 @D37 @D39
 Scenario: Outline a Task List with completed tasks or across all lists with a 20-page cap
   Given Task Lists contain active and completed tasks
   When the Agent calls tasks_tree with includeCompleted true or with allLists true
   Then completed tasks appear in place or every Task List gets its own section
   And a Task List whose pages keep naming a next page is read for at most 20 pages, saying it stopped early
+  And an allLists=true tree over an account with more than 20 pages of task lists warns that the task list scan was truncated at the 20-page limit
 ```
 
 ## 9. Orchestrate Subtasks & Restore Deleted Tasks

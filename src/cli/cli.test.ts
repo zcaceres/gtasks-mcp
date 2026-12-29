@@ -7,6 +7,7 @@ import { createFsMock } from '../integrations/fs/mock.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { createOAuthMock } from '../integrations/oauth/mock.ts';
 import { createAuthRuntime } from '../integrations/oauth/runtime.ts';
+import { TaskListId } from '../shared/types.ts';
 import { formatBuildVersion } from '../shared/version.ts';
 import { formatCliHelp, formatJsonOutput } from './queries.ts';
 import { parseCliArgs, validateApiBaseUrl } from './verbs.ts';
@@ -228,6 +229,90 @@ describe('runCliCommand execution (CV-2, CV-3, D10, D13, D29, I4, I6)', () => {
     const jsonOut = await runCliCommand(['tasks', 'search', 'needle', '--json'], { auth, gtasks: pagedGTasks });
     expect(jsonOut.exitCode).toBe(0);
     expect(JSON.parse(jsonOut.stdout)).toEqual({ query: 'needle', items: [], truncated: true, stoppedBy: 'scan-cap' });
+  });
+
+  it('prints configPath in plain-text auth status when loaded from a file (D13)', async () => {
+    const env = createEnvMock();
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const gtasks = createGTasksMock(now);
+    await fs.writeFile(
+      '/home/user/.config/gtasks-mcp/gcp-oauth.keys.json',
+      JSON.stringify({ installed: { client_id: 'cid', client_secret: 'csec' } }),
+      0o600,
+    );
+    const auth = createAuthRuntime({
+      readEnv: env.read,
+      fs,
+      oauth: {
+        exchangeCode: oauth.exchangeCode,
+        refreshToken: oauth.refreshToken,
+        revokeToken: oauth.revokeToken,
+      },
+      now,
+    });
+
+    const res = await runCliCommand(['auth', 'status'], { auth, gtasks });
+    expect(res.exitCode).toBe(0);
+    expect(res.stdout).toContain('configSource: default-config-dir');
+    expect(res.stdout).toContain('configPath: /home/user/.config/gtasks-mcp/gcp-oauth.keys.json');
+  });
+
+  it('warns when all-lists CLI reads hit the 20-page task-list scan cap (D35)', async () => {
+    const env = createEnvMock();
+    const fs = createFsMock();
+    const now = () => new Date('2026-01-05T09:00:00.000Z');
+    const oauth = createOAuthMock(now);
+    const gtasks = createGTasksMock(now);
+    const auth = createAuthRuntime({
+      readEnv: env.read,
+      fs,
+      oauth: {
+        exchangeCode: oauth.exchangeCode,
+        refreshToken: oauth.refreshToken,
+        revokeToken: oauth.revokeToken,
+      },
+      now,
+    });
+
+    let listPages = 0;
+    const cappedGTasks = {
+      ...gtasks,
+      listTaskLists: async () => {
+        listPages += 1;
+        return {
+          ok: true as const,
+          value: {
+            items: [{ id: TaskListId(`list_${listPages}`), title: `List ${listPages}` }],
+            nextPageToken: `page_${listPages + 1}`,
+          },
+        };
+      },
+      listTasks: async () => ({ ok: true as const, value: { items: [] } }),
+    };
+
+    const listText = await runCliCommand(['tasks', 'list', '--all-lists'], { auth, gtasks: cappedGTasks });
+    expect(listText.exitCode).toBe(0);
+    expect(listPages).toBe(20);
+    expect(listText.stdout).toContain('20-page');
+
+    listPages = 0;
+    const listJson = await runCliCommand(['tasks', 'list', '--all-lists', '--json'], { auth, gtasks: cappedGTasks });
+    expect(listJson.exitCode).toBe(0);
+    const parsedList = JSON.parse(listJson.stdout);
+    expect(parsedList.warning).toContain('20-page');
+
+    listPages = 0;
+    const searchJson = await runCliCommand(['tasks', 'search', 'needle', '--all-lists', '--json'], {
+      auth,
+      gtasks: cappedGTasks,
+    });
+    expect(searchJson.exitCode).toBe(0);
+    const parsedSearch = JSON.parse(searchJson.stdout);
+    expect(parsedSearch.truncated).toBe(true);
+    expect(parsedSearch.stoppedBy).toBe('scan-cap');
+    expect(parsedSearch.warning).toContain('20-page');
   });
 
   it('supports --deadline and --clear-deadline on tasks create and update (D41)', async () => {

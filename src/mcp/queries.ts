@@ -712,8 +712,8 @@ const withTitleArgs = (tool: Omit<McpToolDefinition, 'outputSchema'>): McpToolDe
     ]),
   );
   // A title stands in for the id, so the id is no longer required when the tool takes a title.
-  const titled = new Set(TITLE_ARGS[tool.name].map((arg) => arg.idArg));
-  const required = (tool.inputSchema.required ?? []).filter((key) => key !== 'taskListId' || !titled.has(key));
+  const titled: ReadonlySet<string> = new Set(TITLE_ARGS[tool.name].map((arg) => arg.idArg));
+  const required = (tool.inputSchema.required ?? []).filter((key) => !titled.has(key));
   // Every tool but accounts_list can act as another signed-in Account (D43).
   const account =
     tool.name === 'accounts_list' ? {} : { account: { type: 'string' as const, description: ACCOUNT_ARG_DESCRIPTION } };

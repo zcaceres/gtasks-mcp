@@ -1,4 +1,9 @@
-import { beforeEachGoogleCall, createMcpService, type McpAccounts } from '../../src/app/mcp-service.ts';
+import {
+  beforeEachGoogleCall,
+  createMcpService,
+  type GTasksClientPorts,
+  type McpAccounts,
+} from '../../src/app/mcp-service.ts';
 import { AccountName } from '../../src/auth/nouns.ts';
 import { createAuthRuntime } from '../../src/integrations/oauth/runtime.ts';
 import { mcpToolCatalog } from '../../src/mcp/queries.ts';
@@ -40,50 +45,56 @@ export const mcpCallToolCommand: Command = {
       }
     }
 
-    const auth = createAuthRuntime({
-      readEnv: world.env.read,
-      fs: world.fs,
-      oauth: {
-        exchangeCode: world.oauth.exchangeCode,
-        refreshToken: world.oauth.refreshToken,
-        revokeToken: world.oauth.revokeToken,
-      },
-      now: world.clock.now,
-    });
-    const getAccessMode = async () => {
-      const mode = await auth.getAccessMode(flagReadOnly);
-      return mode.ok ? ok(mode.value) : err(mode.error.message);
+    const accessModeFor = (account?: AccountName) => {
+      const auth = createAuthRuntime({
+        readEnv: world.env.read,
+        fs: world.fs,
+        oauth: {
+          exchangeCode: world.oauth.exchangeCode,
+          refreshToken: world.oauth.refreshToken,
+          revokeToken: world.oauth.revokeToken,
+        },
+        now: world.clock.now,
+        ...(account !== undefined ? { account } : {}),
+      });
+      return async () => {
+        const mode = await auth.getAccessMode(flagReadOnly);
+        return mode.ok ? ok(mode.value) : err(mode.error.message);
+      };
     };
+    // Google's latency, played on the world clock: each call moves it on before answering (D44).
+    const withLatency = (ports: GTasksClientPorts): GTasksClientPorts =>
+      beforeEachGoogleCall(ports, () => {
+        world.clock.advance({ ms: world.gtasksLatency.ms });
+        return undefined;
+      });
+    const sortedAccountNames = (): readonly string[] => ['default', ...[...world.gtasksAccounts.keys()].sort()];
     const accounts: McpAccounts = {
-      list: async () => ok(['default', ...[...world.gtasksAccounts.keys()].sort()]),
+      list: async () => ok(sortedAccountNames()),
       serviceFor: async (name) => {
         const other = world.gtasksAccounts.get(name);
         if (other === undefined) {
           return err(
-            `Account "${name}" not found. Available: ${['default', ...world.gtasksAccounts.keys()].join(', ')}. Run \`gtasks auth login --account ${name}\` to add it.`,
+            `Account "${name}" not found. Available: ${sortedAccountNames().join(', ')}. Run \`gtasks auth login --account ${name}\` to add it.`,
           );
         }
+        const account = AccountName(name);
         return ok(
           createMcpService({
-            gtasks: other,
-            account: AccountName(name),
+            gtasks: withLatency(other),
+            account,
             now: world.clock.now,
             ...(flagReadOnly ? { readOnly: true } : {}),
-            getAccessMode,
+            getAccessMode: accessModeFor(account),
           }),
         );
       },
     };
-    // Google's latency, played on the world clock: each call moves it on before answering (D44).
-    const gtasks = beforeEachGoogleCall(world.gtasks, () => {
-      world.clock.advance({ ms: world.gtasksLatency.ms });
-      return undefined;
-    });
     const service = createMcpService({
-      gtasks,
+      gtasks: withLatency(world.gtasks),
       now: world.clock.now,
       ...(flagReadOnly ? { readOnly: true } : {}),
-      getAccessMode,
+      getAccessMode: accessModeFor(),
       accounts,
     });
     const result = await service.callTool(toolName, parsedArgs);

@@ -4,6 +4,7 @@ import { CLI_VERSION, type CliRunResult } from '../cli/nouns.ts';
 import { formatCliHelp, formatJsonOutput } from '../cli/queries.ts';
 import { parseCliArgs } from '../cli/verbs.ts';
 import type { AuthRuntime } from '../integrations/oauth/runtime.ts';
+import { rewriteAccountLoginHint } from '../shared/account-hint.ts';
 import { err, ok, type Result, type TaskListId } from '../shared/types.ts';
 import { formatTaskListDetail, formatTaskListPage } from '../tasklists/queries.ts';
 import {
@@ -29,6 +30,12 @@ import {
 import { readAllListsPage } from './all-lists-page.ts';
 import type { GTasksClientPorts } from './mcp-service.ts';
 import { searchTasks } from './search-tasks.ts';
+import {
+  type AllTaskListsScan,
+  listAllTaskLists as loadAllTaskLists,
+  readOnlyRefusalMessage,
+  TASK_LIST_SCAN_TRUNCATION_WARNING,
+} from './shared.ts';
 
 export type CliRunnerDeps = {
   readonly auth: Pick<AuthRuntime, 'getStatus' | 'getAccessMode' | 'login' | 'logout'>;
@@ -39,9 +46,7 @@ export type CliRunnerDeps = {
 
 const okOut = (stdout: string): CliRunResult => ({ exitCode: 0, stdout, stderr: '' });
 const formatAccountError = (stderr: string, account?: AccountName): string =>
-  account !== undefined && account !== DEFAULT_ACCOUNT
-    ? stderr.replaceAll('`gtasks auth login`', `\`gtasks auth login --account ${account}\``)
-    : stderr;
+  rewriteAccountLoginHint(stderr, account, DEFAULT_ACCOUNT);
 
 const CLI_MUTATING_OPS: Readonly<Partial<Record<string, string>>> = {
   'lists-create': 'tasklists_create',
@@ -74,26 +79,15 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
     const accessModeRes = await deps.auth.getAccessMode(flagReadOnly);
     if (!accessModeRes.ok) return errOut(accessModeRes.error.message);
     if (accessModeRes.value === 'read-only') {
-      return errOut(`Read-only mode is active: mutating operation "${mutatingOp}" is refused.`);
+      return errOut(readOnlyRefusalMessage(mutatingOp));
     }
   } else if (cmd.kind.startsWith('lists-') || cmd.kind.startsWith('tasks-')) {
     const accessModeRes = await deps.auth.getAccessMode(flagReadOnly);
     if (!accessModeRes.ok) return errOut(accessModeRes.error.message);
   }
-  const listAllTaskLists = async (): Promise<Result<readonly { readonly id: TaskListId }[], string>> => {
-    const all: { readonly id: TaskListId }[] = [];
-    let pageToken: string | undefined;
-    for (let i = 0; i < 20; i++) {
-      const page = await deps.gtasks.listTaskLists({
-        maxResults: 100,
-        ...(pageToken !== undefined ? { pageToken } : {}),
-      });
-      if (!page.ok) return err(mapTaskListApiError(page.error).message);
-      all.push(...page.value.items);
-      if (page.value.nextPageToken === undefined) break;
-      pageToken = page.value.nextPageToken;
-    }
-    return ok(all);
+  const listAllTaskLists = async (): Promise<Result<AllTaskListsScan, string>> => {
+    const listed = await loadAllTaskLists(deps.gtasks.listTaskLists);
+    return listed.ok ? ok(listed.value) : err(listed.error.message);
   };
 
   switch (cmd.kind) {
@@ -110,6 +104,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
       const lines = [
         `configured: ${status.configured}`,
         ...(status.configSource !== undefined ? [`configSource: ${status.configSource}`] : []),
+        ...(status.configPath !== undefined ? [`configPath: ${status.configPath}`] : []),
         ...(status.configError !== undefined ? [`configError: ${status.configError}`] : []),
         `authenticated: ${status.authenticated}`,
         ...(status.account !== undefined ? [`account: ${status.account}`] : []),
@@ -221,7 +216,7 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
         case 'all-lists': {
           const listsRes = await listAllTaskLists();
           if (!listsRes.ok) return errOut(listsRes.error);
-          const page = await readAllListsPage(req, listsRes.value, deps.gtasks.listTasks);
+          const page = await readAllListsPage(req, listsRes.value.items, deps.gtasks.listTasks);
           if (!page.ok) {
             return errOut(
               page.error.kind === 'api'
@@ -230,8 +225,12 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
             );
           }
           const resultPage = page.value;
+          const warning = listsRes.value.truncated ? TASK_LIST_SCAN_TRUNCATION_WARNING : undefined;
+          const textLines = formatTaskPage(resultPage, { includeListId: true });
           return okOut(
-            cmd.json ? formatJsonOutput(resultPage) : formatTaskPage(resultPage, { includeListId: true }).join('\n'),
+            cmd.json
+              ? formatJsonOutput({ ...resultPage, ...(warning !== undefined ? { warning } : {}) })
+              : (warning !== undefined ? [...textLines, warning] : textLines).join('\n'),
           );
         }
         default:
@@ -262,21 +261,27 @@ export const runCliCommand = async (argv: readonly string[], deps: CliRunnerDeps
       const req = validated.value;
 
       let lists: readonly { readonly id: TaskListId }[] = [];
+      let taskListsTruncated = false;
       if (req.kind === 'all-lists') {
         const listsRes = await listAllTaskLists();
         if (!listsRes.ok) return errOut(listsRes.error);
-        lists = listsRes.value;
+        lists = listsRes.value.items;
+        taskListsTruncated = listsRes.value.truncated;
       }
       const found = await searchTasks(req, lists, deps.gtasks.listTasks);
       if (!found.ok) return errOut(mapTaskApiError(found.error.error, found.error.taskListId, 'task-list').message);
+      const stoppedBy = found.value.truncated ?? (taskListsTruncated ? 'scan-cap' : undefined);
+      const warning = taskListsTruncated ? TASK_LIST_SCAN_TRUNCATION_WARNING : undefined;
+      const textLines = formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' });
       return okOut(
         cmd.json
           ? formatJsonOutput({
               query: found.value.query,
               items: found.value.items,
-              ...(found.value.truncated !== undefined ? { truncated: true, stoppedBy: found.value.truncated } : {}),
+              ...(stoppedBy !== undefined ? { truncated: true, stoppedBy } : {}),
+              ...(warning !== undefined ? { warning } : {}),
             })
-          : formatSearchResult(found.value, { includeListId: req.kind === 'all-lists' }).join('\n'),
+          : (warning !== undefined ? [...textLines, warning] : textLines).join('\n'),
       );
     }
 

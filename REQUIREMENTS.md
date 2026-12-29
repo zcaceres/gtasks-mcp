@@ -191,7 +191,7 @@ for an undecided rule and will change with it.
 
 ### D13. CLI authentication lifecycle (`login`, `status`, `logout`)
 
-- **Decided (2026-12-01):** The `gtasks auth` CLI exposes `login [--no-browser] [--read-only]` (requesting `https://www.googleapis.com/auth/tasks` or `https://www.googleapis.com/auth/tasks.readonly` per `D30`, with `access_type=offline` and `prompt=consent`, printing the consent URL and optionally skipping auto-opening the browser), `status [--read-only]` (reporting **Auth Status** *(derived)* without secrets), and `logout` (attempting best-effort Google OAuth token revocation and always deleting the local credentials file, succeeding idempotently if already logged out).
+- **Decided (2026-12-29):** The `gtasks auth` CLI exposes `login [--no-browser] [--read-only]` (requesting `https://www.googleapis.com/auth/tasks` or `https://www.googleapis.com/auth/tasks.readonly` per `D30`, with `access_type=offline` and `prompt=consent`, printing the consent URL and optionally skipping auto-opening the browser), `status [--read-only]` (reporting **Auth Status** *(derived)* without secrets, including `configPath` in plain-text output whenever OAuth Client Config was loaded from a file, matching `--json` and the harness), and `logout` (attempting best-effort Google OAuth token revocation and always deleting the local credentials file, succeeding idempotently if already logged out).
 
 ### D14. Strict OAuth Client Config precedence and OS config directory defaults
 
@@ -211,7 +211,7 @@ for an undecided rule and will change with it.
 
 ### D19. Google Tasks REST client contract
 
-- **Decided (2026-12-20):** The shared Google Tasks API v1 REST client (`D11`) uses native `fetch` calls with a `30s` timeout per attempt, retrying only the transient failures `D36` allows, parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors, and redacts OAuth tokens/secrets from every error message (`I6`).
+- **Decided (2026-12-29):** The shared Google Tasks API v1 REST client (`D11`) uses native `fetch` calls with a `30s` timeout per attempt, retrying only the transient failures `D36` allows, parses API responses at the edge with Zod, maps HTTP statuses (`400`, `401`, `403`, `404`, `429`, `5xx`) and timeouts/network failures to typed domain errors (preserving specific non-generic redacted `404` details from Google Tasks API consistently for both Task Lists and Tasks, falling back to `Task list not found[: <id>]` or `Task not found[: <id>]` on generic `404`s), and redacts OAuth tokens/secrets from every error message (`I6`).
 
 ### D20. Scoped `search tasks` defaults, matching rules, and per-list scan cap
 
@@ -259,10 +259,11 @@ for an undecided rule and will change with it.
 
 ### D35. Every read says when it stopped before the end
 
-- **Decided (2026-12-20):** No read stops silently.
+- **Decided (2026-12-29):** No read stops silently.
   - `list tasks` with `allLists: true` pages like a single list. It reads the lists in order, each through its own pages, up to `maxResults`, and returns a `nextPageToken` whenever any list or page is left unread (which may yield an empty trailing page if remaining lists are empty). Paging on until there is none reads every task of every list once.
   - That token is opaque. It carries the Task List to go on in, that list's own page token, and a key of the filters. It is accepted only back with `allLists: true` and the same filters (`maxResults` may change). A single-list token is refused with `allLists: true`, and an all-lists token without it. If the Task List it points to is gone, the read is refused, so the caller starts again.
   - `search tasks` reports `truncated` whenever it stopped with tasks or lists left unsearched, and says why (`stoppedBy`: `"scan-cap"` for the per-list scan cap in `D20`, or `"max-results"` when `maxResults` matches stopped the search early). It reports `stoppedBy` in CLI `--json` (`D29`) and appends a text note too.
+  - Internal multi-list scans of an account's Task Lists (`allLists: true` reads, `tasks_tree`, `resources/list`, and `taskListTitle` resolution in `D38`) read at most `20` pages (`2,000` Task Lists). Whenever more Task List pages remain beyond that cap, the read continues with the scanned lists and surfaces a warning to the caller that the Task List scan was truncated at the 20-page limit (text warning note on `tasks_list`, `tasks_search`, `tasks_tree`, and `taskListTitle` calls; `warning` in CLI `--json` and Structured Content where applicable; `stderr` warning for `resources/list` so MCP `stdout` stays clean under `I3`).
 
 ### D36. Bounded retries for transient Google Tasks API failures
 
