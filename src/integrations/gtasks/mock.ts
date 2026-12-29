@@ -13,15 +13,7 @@ import type {
   ListTaskListsPort,
   UpdateTaskListPort,
 } from '../../tasklists/ports.ts';
-import type {
-  AssignmentInfo,
-  CreateTaskRequest,
-  MoveTaskRequest,
-  Task,
-  TaskPage,
-  TaskStatus,
-  UpdateTaskRequest,
-} from '../../tasks/nouns.ts';
+import type { CreateTaskRequest, MoveTaskRequest, Task, TaskPage, UpdateTaskRequest } from '../../tasks/nouns.ts';
 import type {
   ClearTasksPort,
   CreateTaskPort,
@@ -32,30 +24,7 @@ import type {
   MoveTaskPort,
   UpdateTaskPort,
 } from '../../tasks/ports.ts';
-
-type MutableTaskList = {
-  id: TaskListId;
-  title: string;
-  updated: string;
-};
-
-type MutableTask = {
-  id: TaskId;
-  taskListId: TaskListId;
-  title: string;
-  notes?: string;
-  status: TaskStatus;
-  due?: string;
-  deadline?: string;
-  completed?: string;
-  parent?: TaskId;
-  position: string;
-  hidden?: boolean;
-  deleted?: boolean;
-  webViewLink?: string;
-  assignmentInfo?: AssignmentInfo;
-  updated: string;
-};
+import { defaultListFixtures, defaultTaskFixtures, type MutableTask, type MutableTaskList } from './fixtures.ts';
 
 export type GTasksMock = {
   readonly listTaskLists: ListTaskListsPort;
@@ -75,78 +44,6 @@ export type GTasksMock = {
   /** From now on every tasks.list page is empty yet names a next page, as a misbehaving server might (D20, D39). */
   readonly endlessEmptyPages: () => void;
 };
-
-const defaultListFixtures = (): MutableTaskList[] => [
-  { id: TaskListId('list_default'), title: 'My Tasks', updated: '2026-01-05T08:00:00.000Z' },
-  { id: TaskListId('list_work'), title: 'Work', updated: '2026-01-05T08:15:00.000Z' },
-  { id: TaskListId('list_groceries'), title: 'Groceries', updated: '2026-01-05T08:30:00.000Z' },
-];
-
-const defaultTaskFixtures = (): MutableTask[] => [
-  {
-    id: TaskId('task_1'),
-    taskListId: TaskListId('list_default'),
-    title: 'Buy milk',
-    notes: 'Whole milk',
-    status: 'needsAction',
-    due: '2026-01-10T00:00:00.000Z',
-    position: '00000000000000000001',
-    webViewLink: 'https://tasks.google.com/task/task_1',
-    updated: '2026-01-05T08:05:00.000Z',
-  },
-  {
-    id: TaskId('task_2'),
-    taskListId: TaskListId('list_default'),
-    title: 'Pay rent',
-    status: 'completed',
-    completed: '2026-01-04T15:00:00.000Z',
-    hidden: true,
-    position: '00000000000000000002',
-    updated: '2026-01-04T15:00:00.000Z',
-  },
-  {
-    id: TaskId('task_3'),
-    taskListId: TaskListId('list_default'),
-    title: 'Check pantry',
-    status: 'needsAction',
-    parent: TaskId('task_1'),
-    position: '00000000000000000001',
-    updated: '2026-01-05T08:06:00.000Z',
-  },
-  {
-    id: TaskId('task_4'),
-    taskListId: TaskListId('list_default'),
-    title: 'Review Q1 doc',
-    status: 'needsAction',
-    position: '00000000000000000003',
-    webViewLink: 'https://docs.google.com/document/d/doc_1',
-    assignmentInfo: {
-      surfaceType: 'DOCUMENT',
-      linkToTask: 'https://docs.google.com/document/d/doc_1',
-      driveResourceInfo: { driveFileId: 'doc_1', resourceKey: 'rk_1' },
-    },
-    updated: '2026-01-05T08:07:00.000Z',
-  },
-  {
-    id: TaskId('task_w1'),
-    taskListId: TaskListId('list_work'),
-    title: 'Ship v2 release',
-    notes: 'Coordinate milk-run smoke check',
-    status: 'needsAction',
-    due: '2026-01-15T00:00:00.000Z',
-    position: '00000000000000000001',
-    webViewLink: 'https://tasks.google.com/task/task_w1',
-    updated: '2026-01-05T08:20:00.000Z',
-  },
-  {
-    id: TaskId('task_g1'),
-    taskListId: TaskListId('list_groceries'),
-    title: 'Oat milk',
-    status: 'needsAction',
-    position: '00000000000000000001',
-    updated: '2026-01-05T08:35:00.000Z',
-  },
-];
 
 const toTaskList = (entry: MutableTaskList): TaskList => ({
   id: entry.id,
@@ -172,6 +69,34 @@ const toTask = (entry: MutableTask): Task => ({
   ...(entry.assignmentInfo !== undefined ? { assignmentInfo: entry.assignmentInfo } : {}),
 });
 
+const applyNullableField = (
+  target: MutableTask,
+  key: 'notes' | 'due' | 'deadline',
+  value: string | null | undefined,
+): void => {
+  if (value === undefined) return;
+  if (value === null) {
+    delete target[key];
+  } else {
+    target[key] = value;
+  }
+};
+
+const paginateSlice = <T, R>(
+  items: readonly T[],
+  offset: number,
+  maxResults: number,
+  map: (item: T) => R,
+): { readonly items: readonly R[]; readonly nextPageToken?: string } => {
+  const slice = items.slice(offset, offset + maxResults).map(map);
+  const nextOffset = offset + maxResults;
+  const nextPageToken = nextOffset < items.length ? `page_${nextOffset}` : undefined;
+  return {
+    items: slice,
+    ...(nextPageToken !== undefined ? { nextPageToken } : {}),
+  };
+};
+
 export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09:00:00.000Z')): GTasksMock => {
   let lists: MutableTaskList[] = defaultListFixtures();
   let tasks: MutableTask[] = defaultTaskFixtures();
@@ -186,11 +111,25 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
     return failure;
   };
 
-  const resolveList = (id: TaskListId): MutableTaskList | undefined => {
-    if (id === '@default') {
-      return lists.find((item) => item.id === 'list_default') ?? lists[0];
+  const withInjectedError =
+    <A extends unknown[], T>(
+      fn: (...args: A) => Result<T, GTasksApiError>,
+    ): ((...args: A) => Promise<Result<T, GTasksApiError>>) =>
+    async (...args: A): Promise<Result<T, GTasksApiError>> => {
+      const injected = consumeError();
+      if (injected) return err(injected);
+      return fn(...args);
+    };
+
+  const requireList = (id: TaskListId): Result<MutableTaskList, GTasksApiError> => {
+    const found =
+      id === '@default'
+        ? (lists.find((item) => item.id === 'list_default') ?? lists[0])
+        : lists.find((i) => i.id === id);
+    if (!found) {
+      return err({ kind: 'http', status: 404, message: `Task list not found: ${id}` });
     }
-    return lists.find((item) => item.id === id);
+    return ok(found);
   };
 
   const parseOffset = (pageToken: string | undefined): Result<number, GTasksApiError> => {
@@ -204,36 +143,19 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
   };
 
   return {
-    listTaskLists: async (request: ListTaskListsRequest): Promise<Result<TaskListPage, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-
+    listTaskLists: withInjectedError((request: ListTaskListsRequest): Result<TaskListPage, GTasksApiError> => {
       const offsetRes = parseOffset(request.pageToken);
       if (!offsetRes.ok) return offsetRes;
-      const offset = offsetRes.value;
+      return ok(paginateSlice(lists, offsetRes.value, request.maxResults, toTaskList));
+    }),
 
-      const slice = lists.slice(offset, offset + request.maxResults).map(toTaskList);
-      const nextOffset = offset + request.maxResults;
-      const nextPageToken = nextOffset < lists.length ? `page_${nextOffset}` : undefined;
-      return ok({
-        items: slice,
-        ...(nextPageToken !== undefined ? { nextPageToken } : {}),
-      });
-    },
+    getTaskList: withInjectedError((taskListId: TaskListId): Result<TaskList, GTasksApiError> => {
+      const found = requireList(taskListId);
+      if (!found.ok) return found;
+      return ok(toTaskList(found.value));
+    }),
 
-    getTaskList: async (taskListId: TaskListId): Promise<Result<TaskList, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const found = resolveList(taskListId);
-      if (!found) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${taskListId}` });
-      }
-      return ok(toTaskList(found));
-    },
-
-    createTaskList: async (request: CreateTaskListRequest): Promise<Result<TaskList, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
+    createTaskList: withInjectedError((request: CreateTaskListRequest): Result<TaskList, GTasksApiError> => {
       const created: MutableTaskList = {
         id: TaskListId(`list_${nextListSeq++}`),
         title: request.title,
@@ -241,23 +163,17 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       };
       lists.push(created);
       return ok(toTaskList(created));
-    },
+    }),
 
-    updateTaskList: async (request: UpdateTaskListRequest): Promise<Result<TaskList, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const found = resolveList(request.taskListId);
-      if (!found) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${request.taskListId}` });
-      }
-      found.title = request.title;
-      found.updated = now().toISOString();
-      return ok(toTaskList(found));
-    },
+    updateTaskList: withInjectedError((request: UpdateTaskListRequest): Result<TaskList, GTasksApiError> => {
+      const found = requireList(request.taskListId);
+      if (!found.ok) return found;
+      found.value.title = request.title;
+      found.value.updated = now().toISOString();
+      return ok(toTaskList(found.value));
+    }),
 
-    deleteTaskList: async (taskListId: TaskListId): Promise<Result<void, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
+    deleteTaskList: withInjectedError((taskListId: TaskListId): Result<void, GTasksApiError> => {
       if (taskListId === '@default' || taskListId === 'list_default') {
         return err({ kind: 'http', status: 400, message: 'Cannot delete default task list' });
       }
@@ -268,16 +184,12 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       lists.splice(index, 1);
       tasks = tasks.filter((task) => task.taskListId !== taskListId);
       return ok(undefined);
-    },
+    }),
 
-    listTasks: async (query: ListTasksQuery): Promise<Result<TaskPage, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-
-      const list = resolveList(query.taskListId);
-      if (!list) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${query.taskListId}` });
-      }
+    listTasks: withInjectedError((query: ListTasksQuery): Result<TaskPage, GTasksApiError> => {
+      const listRes = requireList(query.taskListId);
+      if (!listRes.ok) return listRes;
+      const list = listRes.value;
 
       const offsetRes = parseOffset(query.pageToken);
       if (!offsetRes.ok) return offsetRes;
@@ -302,36 +214,23 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
         return true;
       });
 
-      const slice = filtered.slice(offset, offset + query.maxResults).map(toTask);
-      const nextOffset = offset + query.maxResults;
-      const nextPageToken = nextOffset < filtered.length ? `page_${nextOffset}` : undefined;
-      return ok({
-        items: slice,
-        ...(nextPageToken !== undefined ? { nextPageToken } : {}),
-      });
-    },
+      return ok(paginateSlice(filtered, offset, query.maxResults, toTask));
+    }),
 
-    getTask: async (taskListId: TaskListId, taskId: TaskId): Promise<Result<Task, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const list = resolveList(taskListId);
-      if (!list) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${taskListId}` });
-      }
-      const found = tasks.find((t) => t.taskListId === list.id && t.id === taskId && !t.deleted);
+    getTask: withInjectedError((taskListId: TaskListId, taskId: TaskId): Result<Task, GTasksApiError> => {
+      const listRes = requireList(taskListId);
+      if (!listRes.ok) return listRes;
+      const found = tasks.find((t) => t.taskListId === listRes.value.id && t.id === taskId && !t.deleted);
       if (!found) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${taskId}` });
       }
       return ok(toTask(found));
-    },
+    }),
 
-    createTask: async (request: CreateTaskRequest): Promise<Result<Task, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const list = resolveList(request.taskListId);
-      if (!list) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${request.taskListId}` });
-      }
+    createTask: withInjectedError((request: CreateTaskRequest): Result<Task, GTasksApiError> => {
+      const listRes = requireList(request.taskListId);
+      if (!listRes.ok) return listRes;
+      const list = listRes.value;
       if (request.parent !== undefined) {
         const parentTask = tasks.find((t) => t.taskListId === list.id && t.id === request.parent && !t.deleted);
         if (!parentTask) {
@@ -364,83 +263,48 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
         tasks.push(created);
       }
       return ok(toTask(created));
-    },
+    }),
 
-    updateTask: async (request: UpdateTaskRequest): Promise<Result<Task, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const list = resolveList(request.taskListId);
-      if (!list) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${request.taskListId}` });
-      }
+    updateTask: withInjectedError((request: UpdateTaskRequest): Result<Task, GTasksApiError> => {
+      const listRes = requireList(request.taskListId);
+      if (!listRes.ok) return listRes;
       const restoring = request.patch.deleted === false;
-      const found = tasks.find((t) => t.taskListId === list.id && t.id === request.taskId && (restoring || !t.deleted));
+      const found = tasks.find(
+        (t) => t.taskListId === listRes.value.id && t.id === request.taskId && (restoring || !t.deleted),
+      );
       if (!found) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${request.taskId}` });
       }
       if (restoring) delete found.deleted;
       const { patch } = request;
-      if (patch.title !== undefined) {
-        found.title = patch.title;
-      }
-      if (patch.notes !== undefined) {
-        if (patch.notes === null) {
-          delete found.notes;
-        } else {
-          found.notes = patch.notes;
-        }
-      }
-      if (patch.due !== undefined) {
-        if (patch.due === null) {
-          delete found.due;
-        } else {
-          found.due = patch.due;
-        }
-      }
+      if (patch.title !== undefined) found.title = patch.title;
+      applyNullableField(found, 'notes', patch.notes);
+      applyNullableField(found, 'due', patch.due);
       if (patch.status !== undefined) {
         found.status = patch.status;
         if (patch.status === 'completed' && found.completed === undefined) {
           found.completed = now().toISOString();
         }
       }
-      if (patch.deadline !== undefined) {
-        if (patch.deadline === null) {
-          delete found.deadline;
-        } else {
-          found.deadline = patch.deadline;
-        }
-      }
-      if (patch.completed === null) {
-        delete found.completed;
-      }
+      applyNullableField(found, 'deadline', patch.deadline);
+      if (patch.completed === null) delete found.completed;
       found.updated = now().toISOString();
       return ok(toTask(found));
-    },
+    }),
 
-    moveTask: async (request: MoveTaskRequest): Promise<Result<Task, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const sourceList = resolveList(request.taskListId);
-      if (!sourceList) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${request.taskListId}` });
-      }
+    moveTask: withInjectedError((request: MoveTaskRequest): Result<Task, GTasksApiError> => {
+      const sourceListRes = requireList(request.taskListId);
+      if (!sourceListRes.ok) return sourceListRes;
+      const sourceList = sourceListRes.value;
       const idx = tasks.findIndex((t) => t.taskListId === sourceList.id && t.id === request.taskId && !t.deleted);
-      if (idx === -1) {
-        return err({ kind: 'http', status: 404, message: `Task not found: ${request.taskId}` });
-      }
-      const found = tasks[idx];
+      const found = idx !== -1 ? tasks[idx] : undefined;
       if (!found) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${request.taskId}` });
       }
-      const destList =
-        request.destinationTasklist !== undefined ? resolveList(request.destinationTasklist) : sourceList;
-      if (!destList) {
-        return err({
-          kind: 'http',
-          status: 404,
-          message: `Task list not found: ${request.destinationTasklist ?? request.taskListId}`,
-        });
-      }
+      const destListRes =
+        request.destinationTasklist !== undefined ? requireList(request.destinationTasklist) : ok(sourceList);
+      if (!destListRes.ok) return destListRes;
+      const destList = destListRes.value;
       if (request.parent !== undefined) {
         const parentTask = tasks.find((t) => t.taskListId === destList.id && t.id === request.parent && !t.deleted);
         if (!parentTask) {
@@ -467,40 +331,32 @@ export const createGTasksMock = (now: () => Date = () => new Date('2026-01-05T09
       }
 
       return ok(toTask(found));
-    },
+    }),
 
-    deleteTask: async (taskListId: TaskListId, taskId: TaskId): Promise<Result<void, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const list = resolveList(taskListId);
-      if (!list) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${taskListId}` });
-      }
-      const exists = tasks.some((t) => t.taskListId === list.id && t.id === taskId && !t.deleted);
+    deleteTask: withInjectedError((taskListId: TaskListId, taskId: TaskId): Result<void, GTasksApiError> => {
+      const listRes = requireList(taskListId);
+      if (!listRes.ok) return listRes;
+      const exists = tasks.some((t) => t.taskListId === listRes.value.id && t.id === taskId && !t.deleted);
       if (!exists) {
         return err({ kind: 'http', status: 404, message: `Task not found: ${taskId}` });
       }
       // Google keeps a deleted Task (with its subtasks) flagged `deleted` until it is purged (D42).
       for (const t of tasks) {
-        if (t.taskListId === list.id && (t.id === taskId || t.parent === taskId)) t.deleted = true;
+        if (t.taskListId === listRes.value.id && (t.id === taskId || t.parent === taskId)) t.deleted = true;
       }
       return ok(undefined);
-    },
+    }),
 
-    clearTasks: async (taskListId: TaskListId): Promise<Result<void, GTasksApiError>> => {
-      const injected = consumeError();
-      if (injected) return err(injected);
-      const list = resolveList(taskListId);
-      if (!list) {
-        return err({ kind: 'http', status: 404, message: `Task list not found: ${taskListId}` });
-      }
+    clearTasks: withInjectedError((taskListId: TaskListId): Result<void, GTasksApiError> => {
+      const listRes = requireList(taskListId);
+      if (!listRes.ok) return listRes;
       for (const task of tasks) {
-        if (task.taskListId === list.id && task.status === 'completed') {
+        if (task.taskListId === listRes.value.id && task.status === 'completed') {
           task.hidden = true;
         }
       }
       return ok(undefined);
-    },
+    }),
 
     failNext: (error: GTasksApiError): void => {
       nextError = error;

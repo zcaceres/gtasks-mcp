@@ -1,7 +1,4 @@
 #!/usr/bin/env node
-import { realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { runCliCommand, splitAccountFlag } from './app/cli-runner.ts';
 import { runServerMain } from './app/mcp-server.ts';
 import { validateApiBaseUrl } from './cli/verbs.ts';
@@ -10,6 +7,7 @@ import { createNodeFsStore } from './integrations/fs/store.ts';
 import { createGTasksRestClient } from './integrations/gtasks/client.ts';
 import { createGoogleOAuthAdapter } from './integrations/oauth/client.ts';
 import { createAuthRuntime } from './integrations/oauth/runtime.ts';
+import { isDirectExecution } from './shared/entrypoint.ts';
 import { redactSecrets } from './shared/redact.ts';
 import { err, ok, type Result } from './shared/types.ts';
 
@@ -68,17 +66,7 @@ export const runCliMain = async (argv: readonly string[]): Promise<number> => {
   return result.exitCode;
 };
 
-const isDirectExecution = (): boolean => {
-  const entry = process.argv[1];
-  if (!entry) return false;
-  try {
-    return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
-  } catch {
-    return resolve(entry) === resolve(fileURLToPath(import.meta.url));
-  }
-};
-
-if (isDirectExecution()) {
+if (isDirectExecution(import.meta.url)) {
   runCliMain(process.argv.slice(2))
     .then((code) => {
       process.exitCode = code;
