@@ -50,8 +50,9 @@ npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 ```
 
 - Endpoint: `POST /mcp` (stateless; defaults to `127.0.0.1:3000`).
-- Flags: `--http`, `--host <addr>` (requires `--http`), `--port <1..65535>` (requires `--http`), `--read-only`.
+- Flags: `--http`, `--host <addr>` (requires `--http`), `--port <1..65535>` (requires `--http`), `--socket <path>` (unix socket instead of TCP; not with `--host`/`--port`), `--public` (internet-facing behind a TLS proxy: OAuth only), `--no-auth` (refused beside an access policy), `--read-only`.
 - Guards: Loopback binds validate `Host` and `Origin` headers (`403` on mismatch). Unknown paths (including `/sse`) return `404`; non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds use `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS`; loopback binds also accept the entries listed there, for a local reverse proxy.
+- Access policy (optional): without one, every caller that passes the guards is served, as before. With `~/.config/gtasks-mcp/access.json` (or `GTASKS_ACCESS_FILE`), each request is authenticated (Tailscale identity headers on `--socket` only, or OAuth bearer tokens checked as an MCP resource server with RFC 9728 metadata), each caller may use only its granted Accounts (`read-only` or `read-write`), each tool call writes one audit line to `stderr`, and requests are rate- and size-limited (`401`, `403`, `429`, `413`).
 
 ### 4. Local CLI (`gtasks`)
 

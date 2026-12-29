@@ -3,16 +3,30 @@ import { err, ok, type Result } from '../../shared/types.ts';
 
 export type ServerMode =
   | { readonly kind: 'stdio'; readonly readOnly?: boolean }
-  | { readonly kind: 'http'; readonly host: string; readonly port: number; readonly readOnly?: boolean };
+  | {
+      readonly kind: 'http';
+      readonly host: string;
+      readonly port: number;
+      readonly readOnly?: boolean;
+      /** Listen on this unix socket instead of TCP (D47). */
+      readonly socket?: string;
+      /** Serve every caller without an Access Policy, as before D46 (D53). */
+      readonly noAuth?: boolean;
+      /** Reachable from the internet through a TLS proxy such as Tailscale Funnel: OAuth only (D54). */
+      readonly public?: boolean;
+    };
 
 const PORT_DIGITS_RE = /^\d+$/;
 
-/** Parses `gtasks-mcp` startup flags (`stdio` by default, or `--http [--host <addr>] [--port <n>] [--read-only]`) (D12, D26, D30). */
+/** Parses `gtasks-mcp` startup flags (`stdio` by default, or `--http [--host <addr>] [--port <n> | --socket <path>] [--no-auth | --public] [--read-only]`) (D12, D26, D30, D47, D53, D54). */
 export const parseServerArgs = (argv: readonly string[]): Result<ServerMode, string> => {
   let httpMode = false;
   let readOnly = false;
   let host: string | undefined;
   let port: number | undefined;
+  let socket: string | undefined;
+  let noAuth = false;
+  let publicMode = false;
 
   const parseHostValue = (value: string | undefined): Result<string, string> => {
     if (value === undefined || value.startsWith('--') || value.trim().length === 0) {
@@ -60,6 +74,14 @@ export const parseServerArgs = (argv: readonly string[]): Result<ServerMode, str
       const parsed = parsePortValue(arg.slice('--port='.length));
       if (!parsed.ok) return parsed;
       port = parsed.value;
+    } else if (arg === '--public') {
+      publicMode = true;
+    } else if (arg === '--no-auth') {
+      noAuth = true;
+    } else if (arg === '--socket' || arg.startsWith('--socket=')) {
+      const value = arg === '--socket' ? argv[++i] : arg.slice('--socket='.length);
+      if (value === undefined || !value.startsWith('/')) return err('--socket requires an absolute path');
+      socket = value;
     } else {
       return err(`Unknown flag: ${arg}`);
     }
@@ -68,14 +90,23 @@ export const parseServerArgs = (argv: readonly string[]): Result<ServerMode, str
   if (!httpMode) {
     if (host !== undefined) return err('--host requires --http');
     if (port !== undefined) return err('--port requires --http');
+    if (socket !== undefined) return err('--socket requires --http');
+    if (noAuth) return err('--no-auth requires --http');
+    if (publicMode) return err('--public requires --http');
     return ok({
       kind: 'stdio',
       ...(readOnly ? { readOnly: true } : {}),
     });
   }
 
+  if (socket !== undefined && (host !== undefined || port !== undefined)) {
+    return err('--socket cannot be combined with --host or --port');
+  }
   return ok({
     kind: 'http',
+    ...(socket !== undefined ? { socket } : {}),
+    ...(noAuth ? { noAuth: true } : {}),
+    ...(publicMode ? { public: true } : {}),
     host: host ?? DEFAULT_HTTP_HOST,
     port: port ?? DEFAULT_HTTP_PORT,
     ...(readOnly ? { readOnly: true } : {}),

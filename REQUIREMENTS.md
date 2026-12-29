@@ -6,7 +6,7 @@ raised it. Everything here says what's true now; git keeps how it got there (`gi
 number is never reused, a resolved question points to its decision under [Resolved questions](#resolved-questions),
 and a withdrawn decision keeps its heading as one line.
 
-<!-- Next ids: D46 · U4 · I7 (earlier ids compacted; see git log --grep <id>) -->
+<!-- Next ids: D61 · U4 · I8 (earlier ids compacted; see git log --grep <id>) -->
 
 What each journey's users can do and see is in its acceptance criteria, which cite these rules:
 
@@ -25,7 +25,9 @@ something they cover.
 
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest`): `tasklists` & `tasks` resources, `tasks.move` (`destinationTasklist`/`parent`/`previous`), `tasks.list` filters (`showCompleted`/`showHidden`/`showDeleted`/`showAssigned`/`dueMin`/`dueMax`), `deadline`, `webViewLink`/`assignmentInfo`, field/account limits, and OAuth scopes.
 - Google OAuth 2.0 for Native/Desktop Apps (`developers.google.com/identity/protocols/oauth2/native-app`): loopback redirect (`127.0.0.1:0`), PKCE `S256`, CSRF `state`, offline refresh tokens, and token revocation.
-- Model Context Protocol `2025-11-25` specification (`modelcontextprotocol.io`): `stdio` & Streamable HTTP transports, tool annotations, `outputSchema` / Structured Content, and Resources / Resource Templates.
+- Model Context Protocol `2025-11-25` specification (`modelcontextprotocol.io`): `stdio` & Streamable HTTP transports, tool annotations, `outputSchema` / Structured Content, Resources / Resource Templates, and its authorization section (the server as an OAuth resource server).
+- OAuth 2.0 Protected Resource Metadata (RFC 9728), Authorization Server Metadata (RFC 8414), Token Introspection (RFC 7662), and JWT access tokens (RFC 7519, RFC 9068).
+- Tailscale `serve` and Funnel documentation (`tailscale.com/kb/1312/serve`, `tailscale.com/kb/1223/funnel`): identity headers (`Tailscale-User-Login`, `Tailscale-User-Name`) added for tailnet users, and proxying to a unix socket.
 
 ## Terminology
 
@@ -54,6 +56,10 @@ Terminology.
 - **Task Resource:** an MCP Resource addressing a **Task** via `gtasks:///lists/<taskListId>/tasks/<taskId>` (with Resource Template `gtasks:///lists/{taskListId}/tasks/{taskId}`) (D9).
 - **Task Tree** *(derived)*: the **Tasks** of a **Task List** as an outline, each top-level **Task** with its subtasks nested under it in position order; computed from listed Tasks, never stored (D39).
 - **Account:** a name for one signed-in Google account's **OAuth Credentials**; `default` is the original credentials file (D43).
+- **Auth Provider** *(proposed)*: one way of telling who sent a Streamable HTTP request (Tailscale identity, an OAuth bearer token, later others); it names a **Principal**, has nothing to say, or rejects the request (D46).
+- **Principal** *(proposed)*: someone an **Auth Provider** has authenticated, named by the provider and a subject stable within it (a Tailscale login, an OAuth email or `sub`) (D46, D52).
+- **Access Policy** *(proposed)*: the Operator's file saying which **Auth Providers** are on and, for each **Principal**, which **Accounts** it may use and in which mode (D48).
+- **Grant** *(proposed)*: what the **Access Policy** allows one **Principal**: its **Accounts**, each `read-only` or `read-write`, and the one used when a call names none (D48).
 - **Task Outline:** text giving several **Tasks** to create in order, one title per line, an indented line being a subtask of the line above it (D40).
 - **Page:** a bounded slice of **Task Lists**, **Tasks**, or **Task Resources** paired with an optional opaque next-page cursor (D2, D7, D9).
 - **Structured Content:** the JSON object a successful MCP tool call returns beside its text, matching the tool's declared output schema (D37).
@@ -85,9 +91,11 @@ system computes a value for us, its rule for it is recorded here, as that system
 | Google Tasks API v1 | Direct REST v1 calls over native `fetch` (`tasklists` `list`/`get`/`insert`/`patch`/`delete` and `tasks` `list`/`get`/`insert`/`patch`/`move`/`delete`/`clear`); enforces title ≤ 1,024 chars, notes ≤ 8,192 chars, 1-level subtask nesting, date-only `due`, non-deletable `@default`, and read-only restrictions on externally assigned tasks | D2, D7, D8, D11 |
 | Google OAuth 2.0 | Loopback authorization code exchange and token refresh via `google-auth-library` for `https://www.googleapis.com/auth/tasks` or `https://www.googleapis.com/auth/tasks.readonly` scope | D2, D6, D11, D30 |
 | Local Filesystem | Reading OAuth Client Config and reading/writing OAuth Credentials with `0600` permissions under the OS user config dir | D6 |
-| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`) | D6, D26, D28, D30 |
+| OS Environment | Operator configuration (`GTASKS_OAUTH_KEYS_PATH`, `GTASKS_CREDENTIALS_PATH`, `GTASKS_CLIENT_ID`, `GTASKS_CLIENT_SECRET`, `GTASKS_READ_ONLY`, `GTASKS_ALLOWED_HOSTS`, `GTASKS_ALLOWED_ORIGINS`, `GTASKS_API_BASE_URL`, `GTASKS_ACCESS_FILE`) | D6, D26, D28, D30, D48 |
 | Local Browser / Loopback HTTP | Opening or printing the Google OAuth consent URL and receiving the localhost callback during explicit `gtasks auth` | D6 |
 | Clock | Token expiry checks, request timeouts, and MCP tool call time limits | D6, D44 |
+| Tailscale `serve` / Funnel | A local TLS proxy in front of a unix socket that adds the tailnet user's identity headers and overwrites client-sent ones; Funnel exposes it to the internet without them | D47, D54 |
+| OAuth issuers (Google, Tailscale `tsidp`, others) | Signed JWT access tokens and their JWKS, RFC 8414 / OpenID discovery metadata, Google's tokeninfo endpoint, and RFC 7662 introspection for opaque tokens. Issuing tokens is theirs, not this server's | D49, D51, D57 |
 
 ## Functional Requirements
 
@@ -136,12 +144,13 @@ for an undecided rule and will change with it.
 | I4 | The `@default` Task List can never be deleted; attempting to delete it is refused before calling Google Tasks API. | D2, D8 | Decided |
 | I5 | In Streamable HTTP mode (`--http`), incoming requests with a disallowed `Host` or `Origin` header are rejected (`403`) to prevent localhost DNS rebinding, and unknown paths (including legacy `/sse`) return `404`. | D1, D12 | Decided |
 | I6 | OAuth secrets (`clientSecret`, `accessToken`, `refreshToken`, `Authorization` bearer tokens) are never leaked into error messages, CLI `stderr`/`stdout`, MCP tool results, or harness output. | D6, D12 | Decided |
+| I7 | Over Streamable HTTP with an Access Policy, a request reaches Google Tasks API only for a Principal the policy names, only as one of its Grant's Accounts, and never above that Account's granted mode; Tailscale identity headers are trusted only on the unix socket. | D47, D48 | Proposed |
 
 ## Not Yet in Scope
 
 - Google Calendar integration and calendar OAuth scopes (D2; deferred to keep least-privilege Tasks scope).
 - Legacy HTTP+SSE MCP transport (replaced by MCP `2025-11-25` Streamable HTTP per D1, D2).
-- Multi-tenant hosted OAuth server / shared cloud deployment (D1, D2).
+- Multi-tenant hosted OAuth server / shared cloud deployment (D1, D2). Over Streamable HTTP the server can check OAuth tokens as a resource server (D49), but issuing them stays with an external issuer.
 
 ## Decision Log
 
@@ -306,6 +315,73 @@ for an undecided rule and will change with it.
 ### D45. Opt-in build commit metadata in `--version` and MCP `serverInfo`
 
 - **Decided (2026-12-20):** `gtasks --version` (`D29`) and MCP `serverInfo.version` (`D12`) report clean SemVer (`2.0.0`) by default so dev runs, tests, Docker builds without `.git`, and npm releases stay deterministic. When a valid git commit SHA (7–40 hex characters) is explicitly injected at build time via `GTASKS_BUILD_COMMIT`, it is appended as SemVer build metadata (`2.0.0+<sha>`).
+
+### D46. HTTP callers are authenticated by pluggable Auth Providers *(proposed)*
+
+- **Proposed (2026-12-29):** Only when an Access Policy exists (`D48`), every Streamable HTTP request is passed to the enabled Auth Providers in order. The first to authenticate or reject decides; a rejection is `401` and no later provider is asked. No Principal at all is `401` (with `WWW-Authenticate` when OAuth is on, `D49`); a Principal the policy doesn't name is `403`. Every provider has the same shape, so adding one (a static token, mTLS) touches no other. Without an Access Policy nothing changes (`D53`). `stdio` and the CLI act as the Operator and are not gated.
+
+### D47. Tailscale identity is trusted only on a unix socket *(proposed)*
+
+- **Proposed (2026-12-29):** `--socket <path>` (absolute; not with `--host` or `--port`) serves Streamable HTTP on a unix socket instead of TCP. A folder the server creates is `0700`; an existing folder that its group or others can open is refused, never changed. The socket is `0600`. `tailscale serve` proxies to it (`tailscale serve --https=8443 unix:<path>`) and adds `Tailscale-User-Login` and `Tailscale-User-Name`. The Tailscale Auth Provider names the Principal `tailscale:<login>` from them, only on the socket: on TCP any local process could forge them, so a request carrying them there is rejected. Tagged devices carry no user headers and so are never a Tailscale Principal. Tailscale's source deletes any client-sent `Tailscale-User-*`, `Tailscale-Funnel-Request` and `Tailscale-Headers-Info` headers before setting its own, sets none of them for Funnel requests (only `Tailscale-Funnel-Request: ?1`), and overwrites `X-Forwarded-For` and `X-Forwarded-Host`. It sends `Host: localhost` to a socket, so on the socket the `Host` check (`D26`) reads `X-Forwarded-Host`.
+
+### D48. Each Principal is granted one or more Accounts *(proposed)*
+
+- **Proposed (2026-12-29):** The Access Policy (`GTASKS_ACCESS_FILE`, or `<configDir>/access.json`, `D14`) lists Principals by provider and subject, each with its Accounts (`D43`) as `read-only` or `read-write`, and an optional default (else the first). A call's `account` must be one of the caller's; without one it acts as the caller's default. `accounts_list` shows only the caller's Accounts that are signed in. The effective Access Mode is the lowest of the server's (`D30`), the Grant's, and the stored credentials' scope; a Grant's `read-only` applies to that Account only, so a caller may still change another Account granted `read-write`. A malformed policy, a Principal listed twice, or a default outside its Accounts stops the server at startup.
+
+### D49. OAuth bearer tokens are checked as an MCP resource server *(proposed)*
+
+- **Proposed (2026-12-29):** When the Access Policy configures an issuer and this server's resource URL, the OAuth Auth Provider accepts `Authorization: Bearer` JWTs signed `RS256` or `ES256` with a key from the issuer's JWKS (from `jwksUri`, else RFC 8414 or OpenID discovery, whose `issuer` must match), with `iss` equal to the issuer, `aud` containing the resource URL (or another audience `D51` allows), and `exp`, `nbf` and `iat` within 60 s of the Clock. The Principal is `oauth:<email>` (`D52`) or `oauth:<sub>`. The server publishes RFC 9728 Protected Resource Metadata at `/.well-known/oauth-protected-resource<resource path>`, unauthenticated, and names it in `WWW-Authenticate`. Issuing tokens is the issuer's job, not this server's.
+
+### D50. One audit line per gated HTTP tool call *(proposed)*
+
+- **Proposed (2026-12-29):** With an Access Policy, each MCP tool call writes one line to `stderr`: time, provider, subject, tool, Account, granted mode, and `ok`, `error` or `refused`. Never arguments, titles, notes or tokens (`I6`). Values are quoted so a crafted subject cannot add fields.
+
+### D51. Several OAuth issuers, each checking only its own tokens *(proposed)*
+
+- **Proposed (2026-12-29):** The Access Policy may trust several issuers at once, such as Google (`https://accounts.google.com`) and Tailscale's `tsidp`. Each token goes to the issuer its `iss` names and is checked only against that issuer's keys; a token naming none of them is unauthenticated (`D46`). All issuers share one resource URL. An issuer may list extra accepted `audiences`, because Google's ID tokens carry the OAuth client id in `aud` rather than this server's URL.
+
+### D52. OAuth callers are named by verified email *(proposed)*
+
+- **Proposed (2026-12-29):** An OAuth Principal's subject is its `email` claim, refused when the issuer says it is not verified (`email_verified` false; Google's tokeninfo must say it is, `D59`). An issuer may opt for `sub` instead (`"subjectClaim": "sub"`).
+
+### D53. Without an Access Policy, Streamable HTTP is served as before *(proposed)*
+
+- **Proposed (2026-12-29):** `gtasks-mcp --http` without an Access Policy serves every caller that passes the Host/Origin guards (`D26`), exactly as before `D46`: no Auth Provider, no audit line, no rate or size limit. It starts gated when an Access Policy exists. `--no-auth` says "open" explicitly and is refused beside an Access Policy, so a forgotten file or flag is never silently ignored.
+
+### D54. `--public` serves the internet through a TLS proxy, OAuth only *(proposed)*
+
+- **Proposed (2026-12-29):** `gtasks-mcp --http --public` is for a server reachable from the internet through a TLS proxy such as Tailscale Funnel. It starts only behind one (`--socket`, or a loopback `--host`), only with an Access Policy naming at least one OAuth issuer, only with every issuer, resource and key URL `https:`, and never with `--no-auth`. Tailscale identity is off under `--public`, so tailnet devices sign in with OAuth too. A request body must state its length (`D56`), and tokens have a maximum lifetime (`D55`).
+
+### D55. A bad token and an unreachable issuer answer differently *(proposed)*
+
+- **Proposed (2026-12-29):** A token that fails its checks is `401` with `WWW-Authenticate: …, error="invalid_token"`, so the client signs in again. An issuer whose keys cannot be fetched is `503` with `Retry-After: 30`, so the client retries. Under `--public` a token must carry `iat` and live at most an hour from `iat` to `exp` (`PUBLIC_MAX_TOKEN_LIFETIME_SECONDS`), which limits how long a stolen one works.
+
+### D56. Gated requests are limited in rate and size *(proposed)*
+
+- **Proposed (2026-12-29), values proposed:** With an Access Policy, each client address may make 300 requests a minute before authentication, and each Principal 120 a minute after it; past either, `429` with `Retry-After`. The client address is `X-Forwarded-For` on the socket (set by the proxy), else the listener. A request body over 1 MiB is `413`, before it is read; under `--public` a body of unstated length is `411`.
+
+### D57. Opaque access tokens are checked by asking their issuer *(proposed)*
+
+- **Proposed (2026-12-29):** Google's and tsidp's access tokens are opaque, so `D49`'s signature check cannot apply to them. An issuer's `tokenCheck` says how its tokens are checked: `jwt` (`D49`, the default); `google-tokeninfo`, which posts `ya29.` tokens to Google's tokeninfo endpoint and needs the OAuth client id in `audiences` (`D51`); or `introspection` (RFC 7662), which posts the token to the issuer's introspection endpoint (configured, or discovered from its metadata), with client credentials when given (the secret read from a file, never from the policy). The answer must be active, carry `exp`, name this server's resource URL or an accepted audience, and give a verified email (`D52`). A JWT-shaped token goes to the JWT issuers, a `ya29.` token to Google, and any other to the one introspecting issuer. A valid answer is remembered for at most five minutes and never past the token's expiry; an unreachable issuer is `503` (`D55`). Tokens always travel in a POST body, never a URL.
+
+### D58. The resource metadata names the scopes to ask for *(proposed)*
+
+- **Proposed (2026-12-29):** The Protected Resource Metadata (`D49`) lists `scopes_supported`, so an MCP client knows what to ask the issuer for: an issuer's own `scopes`, else `openid email` when Principals are named by email (`D52`), else `openid`. Google refuses a sign-in that asks for no scope.
+
+### D59. Made-up credentials cost the caller, not the issuer *(proposed)*
+
+- **Proposed (2026-12-29):** A public server must not let anyone on the internet make it call the issuer at will, nor grow its tables without bound (`D56`). So:
+  - a token the issuer refused is refused again for a minute without asking;
+  - the server asks the issuer at most 600 times a minute and 16 at once, whoever sends the tokens; past that it answers `503`;
+  - an address that sends 10 refused credentials in a minute gets `429` for the rest of that minute;
+  - one IPv6 /64 counts as one address;
+  - the rate-limit and token tables keep at most a fixed number of entries, dropping the oldest;
+  - Google must state that the email is verified (`email_verified`), not merely leave it out;
+  - each refused request is logged (time, status, address, reason; never a credential), at most 30 lines a minute plus a count of the rest.
+
+### D60. An issuer may ask Google for a refresh token through this server's metadata *(proposed)*
+
+- **Proposed (2026-12-29):** Google gives an MCP client no refresh token unless the sign-in asks for one. An issuer in the Access Policy may set `"offlineAccess": true` (at most one issuer). The Protected Resource Metadata (`D49`) then names this server's origin as the authorization server, and the server serves `/.well-known/oauth-authorization-server`: the issuer's own metadata, fetched on first use and kept an hour, with `issuer` set to this origin and `authorization_endpoint` adding `access_type=offline&prompt=consent`. Every other endpoint stays the issuer's. Not served as `openid-configuration`, which would promise ID tokens this server does not issue. Off unless the policy sets it.
 
 ## Undecided Questions
 

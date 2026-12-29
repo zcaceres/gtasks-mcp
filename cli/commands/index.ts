@@ -1,4 +1,5 @@
 import type { Command } from '../command.ts';
+import { authenticateTailscaleCommand, checkRequestSizeCommand, httpAccessStartupCommand } from './access.ts';
 import {
   accessModeCommand,
   authenticateCommand,
@@ -62,6 +63,9 @@ export const commands: Readonly<Record<string, Command>> = {
   'list-task-resources': listTaskResourcesCommand,
   'read-task-resource': readTaskResourceCommand,
   'validate-http-request': validateHttpRequestCommand,
+  'http-access-startup': httpAccessStartupCommand,
+  'authenticate-tailscale': authenticateTailscaleCommand,
+  'check-request-size': checkRequestSizeCommand,
   'run-cli': runCliHarnessCommand,
   clock,
   env,

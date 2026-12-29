@@ -1,0 +1,38 @@
+# Streamable HTTP Slice 03: Optional Access Policy gate (SH-5, SH-6, SH-7)
+
+# Without an Access Policy, --http starts open, as before; --no-auth says so explicitly (SH-5, D53)
+> http-access-startup no-policy
+open
+
+> http-access-startup no-policy --no-auth
+open
+
+# With an Access Policy, --http starts gated, and --no-auth beside it is refused (SH-5, D46, D53)
+> http-access-startup policy
+gated
+
+> http-access-startup policy --no-auth
+refused: --no-auth was given but an access policy exists: remove one of them
+
+# Tailscale identity names a Principal only on the unix socket; on TCP its headers are rejected (SH-6, D47, I7)
+> authenticate-tailscale unix --login alice@github --name Alice
+authenticated tailscale:alice@github
+
+> authenticate-tailscale tcp --login alice@github
+rejected (invalid): Tailscale identity headers are only accepted on the unix socket
+
+> authenticate-tailscale unix
+not-mine
+
+# Gated request bodies are capped at 1 MiB, and under --public must state their length (SH-7, D54, D56)
+> check-request-size 1048576
+allow
+
+> check-request-size 1048577
+413 Payload Too Large
+
+> check-request-size none
+allow
+
+> check-request-size none --require-length
+411 Length Required

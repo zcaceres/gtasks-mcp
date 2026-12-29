@@ -594,6 +594,26 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
               <span class="spec-tag">3000</span>
             </div>
             <div class="spec-row">
+              <span class="spec-key">--socket &lt;path&gt;</span>
+              <span class="spec-desc">Listen on a unix socket instead of TCP (not with <code>--host</code>/<code>--port</code>); the only listener that trusts Tailscale identity headers.</span>
+              <span class="spec-tag">off</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">--public</span>
+              <span class="spec-desc">Internet-facing behind a TLS proxy such as Tailscale Funnel: needs an access policy with OAuth, <code>https:</code> URLs and a socket or loopback bind.</span>
+              <span class="spec-tag">off</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">--no-auth</span>
+              <span class="spec-desc">State that every caller is served; refused when an access policy exists.</span>
+              <span class="spec-tag">off</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">GTASKS_ACCESS_FILE</span>
+              <span class="spec-desc">Access policy (default <code>access.json</code> in the config dir). Without one, every caller is served as before; with one, callers are authenticated (Tailscale identity or OAuth bearer tokens) and limited to their granted accounts.</span>
+              <span class="spec-tag">optional</span>
+            </div>
+            <div class="spec-row">
               <span class="spec-key">GTASKS_ALLOWED_HOSTS</span>
               <span class="spec-desc">Comma-separated <code>Host</code> allowlist for non-loopback binds, or added alongside loopback defaults behind a local reverse proxy (e.g. <code>tailscale serve</code>).</span>
               <span class="spec-tag">optional</span>

@@ -111,6 +111,9 @@ npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 | `--http` | *(off — uses `stdio`)* | Enable stateless MCP `2025-11-25` Streamable HTTP transport on `POST /mcp` |
 | `--host <addr>` | `127.0.0.1` | Bind address (requires `--http`) |
 | `--port <n>` | `3000` | Listen port `1`–`65535` (requires `--http`) |
+| `--socket <path>` | *(off)* | Listen on a unix socket (absolute path) instead of TCP; needed for Tailscale identity. Not with `--host`/`--port` |
+| `--public` | *(off)* | For a server reachable from the internet through a TLS proxy such as Tailscale Funnel: needs an access policy with OAuth, stricter checks |
+| `--no-auth` | *(off)* | State explicitly that every caller is served; refused when an access policy exists |
 | `--read-only` | *(off)* | Hide mutating tools from `tools/list` and refuse all mutations locally |
 
 Loopback listeners validate `Host` and `Origin` headers against loopback hosts (`403` on mismatch to block DNS rebinding). Unknown paths (including legacy `/sse`) return `404`, and non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds warn on `stderr` and honor `GTASKS_ALLOWED_HOSTS` / `GTASKS_ALLOWED_ORIGINS`. Loopback binds also accept the `Host`/`Origin` values listed there, so a local reverse proxy such as `tailscale serve` can forward its own hostname without widening the bind address.
@@ -120,6 +123,69 @@ Connect with MCP Inspector:
 ```bash
 npx @modelcontextprotocol/inspector --url http://127.0.0.1:3000/mcp
 ```
+
+### Who may call it: access policy, Tailscale identity, and OAuth (optional)
+
+By default nothing changes: without an access policy, `--http` serves every request that passes the `Host`/`Origin`
+guards, as before. To decide who may call the server and which Google accounts each caller may use, put an access
+policy at `~/.config/gtasks-mcp/access.json` (or point `GTASKS_ACCESS_FILE` at one). The HTTP server then asks every
+request who sent it and lets that caller use only the accounts listed for them:
+
+```json
+{
+  "providers": {
+    "tailscale": true,
+    "oauth": { "issuer": "https://idp.example.com", "resource": "https://box.example.ts.net:8443/mcp" }
+  },
+  "principals": [
+    { "provider": "tailscale", "subject": "alice@github", "accounts": { "default": "read-write", "work": "read-only" } },
+    { "provider": "oauth", "subject": "bob@example.com", "accounts": { "work": "read-write" } }
+  ]
+}
+```
+
+A request with no accepted identity gets `401`, a caller not in the policy `403`. A call's `account` must be one of
+the caller's (without one, the caller's `defaultAccount`, else the first one listed), and a `read-only` grant refuses
+mutations on that account. Each tool call writes one `audit` line to `stderr` (who, tool, account, outcome; never
+task content or tokens). Each client address may make 300 requests a minute and each caller 120; bodies over 1 MiB
+are refused. A malformed policy stops the server at startup.
+
+**Tailscale identity** is trusted only over a unix socket, where no other local process can forge its headers:
+
+```bash
+gtasks-mcp --http --socket "$XDG_RUNTIME_DIR/gtasks-mcp/mcp.sock"
+tailscale serve --bg --https=8443 "unix:$XDG_RUNTIME_DIR/gtasks-mcp/mcp.sock"
+```
+
+The socket's folder is created `0700` (an existing folder that others can open is refused) and the socket is `0600`.
+List `box.example.ts.net:8443` in `GTASKS_ALLOWED_HOSTS`.
+
+**OAuth bearer tokens** are checked as an MCP resource server: the server publishes RFC 9728 Protected Resource
+Metadata at `/.well-known/oauth-protected-resource` followed by the resource's path (`…/mcp`) and names it in `WWW-Authenticate`, so MCP
+clients can find the issuer and sign in there. `oauth` may be one issuer or a list, such as Google and Tailscale's
+`tsidp`; each token is checked only by the issuer it names. Per issuer:
+
+| Field | Meaning |
+|-------|---------|
+| `issuer`, `resource` | The issuer's URL and this server's MCP URL (the token's expected audience) |
+| `audiences` | Other accepted audiences, such as your OAuth client id (Google's ID tokens carry it in `aud`) |
+| `jwksUri` | The issuer's signing keys, when its RFC 8414 / OpenID discovery metadata doesn't give them |
+| `tokenCheck` | `jwt` (default: signature checked with the issuer's JWKS), `google-tokeninfo` (Google's opaque `ya29.` access tokens), or `introspection` (RFC 7662, such as `tsidp`) |
+| `introspectionEndpoint`, `introspectionClientId`, `introspectionClientSecretFile` | For `introspection`: where to ask (else discovered) and the client credentials, the secret read from a file |
+| `subjectClaim` | `email` (default, refused when the issuer says it is not verified) or `sub` |
+| `scopes` | What clients should ask for (default `openid email`) |
+| `offlineAccess` | `true` on one issuer (Google) to publish this server's own `/.well-known/oauth-authorization-server`, whose sign-in URL adds `access_type=offline&prompt=consent` so clients get a refresh token |
+
+Give MCP clients' sign-in an OAuth client in a different Google Cloud project from the server's own Google Tasks
+client (see the tip above): approving another client in the same project can revoke the server's grant.
+
+**Public servers:** to open the server to the internet through [Tailscale Funnel](https://tailscale.com/kb/1223/funnel)
+or another TLS proxy, add `--public`. It then accepts OAuth only, needs `https:` issuer and resource URLs and a
+`--socket` or loopback bind, caps token lifetime at an hour, requires a stated body length, and limits how often
+made-up tokens can make it ask the issuer.
+
+`--no-auth` states that every caller is served and is refused when an access policy exists, so the two can't
+silently contradict each other.
 
 ### As a local CLI (`gtasks`)
 
@@ -212,7 +278,7 @@ gtasks <command> [subcommand] [options]
 
 | Command | Description |
 |---------|-------------|
-| `mcp [--http [--host <addr>] [--port <n>]] [--read-only]` | Start the MCP server (`stdio` or Streamable HTTP; alias for `gtasks-mcp`) |
+| `mcp [--http [--host <addr>] [--port <n> \| --socket <path>] [--no-auth \| --public]] [--read-only]` | Start the MCP server (`stdio` or Streamable HTTP; alias for `gtasks-mcp`) |
 | `auth login [--no-browser] [--read-only] [--json]` | Run loopback OAuth 2.0 login and persist `0600` credentials |
 | `auth status [--read-only] [--json]` | Show OAuth config, effective Access Mode, and token expiry status |
 | `auth logout [--json]` | Best-effort revoke token and remove local credentials |
@@ -231,13 +297,14 @@ All errors are redacted and written to `stderr` with exit code `1`.
 | `GTASKS_READ_ONLY` | Strict boolean (`true`/`1`/`false`/`0`) enabling read-only mode; fails fast on invalid values |
 | `GTASKS_ALLOWED_HOSTS` | Comma-separated allowed `Host` values for `--http`: required for non-loopback deployments, and added to the loopback values on a loopback bind behind a local reverse proxy |
 | `GTASKS_ALLOWED_ORIGINS` | Comma-separated allowed `Origin` values for `--http`: required for browser clients of non-loopback deployments, and added to the loopback values on a loopback bind behind a local reverse proxy |
+| `GTASKS_ACCESS_FILE` | Path to the HTTP access policy (default `<configDir>/access.json`); without one, `--http` serves every caller as before |
 | `GTASKS_API_BASE_URL` | Optional Google Tasks API base URL override (restricted to `https://` or loopback `http://127.0.0.1` / `http://localhost` for offline replay testing) |
 
 ## Security & Reliability
 
 - **Credential Hygiene:** Stored credentials are written atomically with owner-only `0600` permissions (in `0700` parent dirs), token refresh merges onto existing credentials without clobbering `refresh_token`, and all tokens/client secrets/bearer headers are redacted from errors, CLI output, and MCP responses.
 - **No Surprises on Startup:** Headless MCP servers never open a browser and keep `stdio` `stdout` strictly JSON-RPC clean.
-- **Local Safety Guards:** `@default` task list deletion is blocked locally, read-only mode refuses all 12 mutations locally before calling the API, and Streamable HTTP blocks DNS-rebinding `Host`/`Origin` mismatches with `403`.
+- **Local Safety Guards:** `@default` task list deletion is blocked locally, read-only mode refuses all 12 mutations locally before calling the API, and Streamable HTTP blocks DNS-rebinding `Host`/`Origin` mismatches with `403`. With an access policy, Streamable HTTP also authenticates every caller and limits it to its granted accounts.
 - **Predictable Network Calls:** Direct REST v1 calls over native `fetch` with a `30s` timeout per attempt, up to 3 retries for rate limits and transient failures (never repeating a `POST` that may have reached Google), and strict Zod response validation. One MCP tool call stops calling Google (including retries) after `120s` and says how far it got.
 
 ## Development

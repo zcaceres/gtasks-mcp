@@ -1,5 +1,13 @@
 import { err, ok, type Result } from '../shared/types.ts';
-import { type HttpAllowlist, type HttpGuardError, type HttpRequestMeta, MCP_HTTP_ENDPOINT } from './nouns.ts';
+import {
+  type HttpAllowlist,
+  type HttpGuardError,
+  type HttpRequestMeta,
+  type HttpSizeError,
+  MAX_REQUEST_BYTES,
+  MCP_HTTP_ENDPOINT,
+  type PublicStartupFacts,
+} from './nouns.ts';
 import { isLoopbackHost, normalizeHost } from './queries.ts';
 
 const isWildcardHost = (hostname: string): boolean => {
@@ -142,4 +150,49 @@ export const validateHttpRequest = (req: HttpRequestMeta, config: HttpAllowlist)
   }
 
   return ok(undefined);
+};
+
+/**
+ * How Streamable HTTP starts (D53): gated when an Access Policy exists, otherwise open to every caller that passes the
+ * Host/Origin guards, as without an Access Policy before (D26). `--no-auth` states "open" explicitly and is refused
+ * beside an Access Policy, so the flag is never silently ignored.
+ */
+export const httpAccessStartup = (hasAccessPolicy: boolean, noAuth: boolean): Result<'gated' | 'open', string> => {
+  if (hasAccessPolicy && noAuth) {
+    return err('--no-auth was given but an access policy exists: remove one of them');
+  }
+  return ok(hasAccessPolicy ? 'gated' : 'open');
+};
+
+/**
+ * Refuses a request body over `MAX_REQUEST_BYTES` before it is read (D56). With `requireLength` (`--public`), a body
+ * of unstated length is refused too, since it could only be measured by reading it.
+ */
+export const checkRequestSize = (
+  contentLength: string | undefined,
+  requireLength: boolean,
+): Result<true, HttpSizeError> => {
+  if (contentLength === undefined) {
+    return requireLength ? err({ status: 411, message: 'Length Required' }) : ok(true);
+  }
+  const bytes = /^\d+$/.test(contentLength.trim()) ? Number(contentLength.trim()) : Number.NaN;
+  if (!Number.isSafeInteger(bytes)) return err({ status: 413, message: 'Payload Too Large' });
+  return bytes > MAX_REQUEST_BYTES ? err({ status: 413, message: 'Payload Too Large' }) : ok(true);
+};
+
+/**
+ * Whether `--public` may start (D54): behind a TLS proxy such as Tailscale Funnel (a unix socket or a loopback bind,
+ * never a public bind of its own), with an Access Policy naming at least one OAuth issuer, every OAuth URL `https:`,
+ * and never `--no-auth`.
+ */
+export const allowPublicStartup = (facts: PublicStartupFacts): Result<true, string> => {
+  if (facts.noAuth) return err('--public cannot be combined with --no-auth');
+  if (!facts.hasAccessPolicy) return err('--public needs an access policy (access.json)');
+  if (facts.oauthUrls.length === 0) return err('--public needs at least one OAuth issuer in the access policy');
+  const plain = facts.oauthUrls.find((url) => !url.startsWith('https://'));
+  if (plain !== undefined) return err(`--public needs https OAuth URLs, not ${plain}`);
+  if (!facts.listensOnSocket && !isLoopbackHost(facts.host)) {
+    return err('--public must sit behind a TLS proxy such as Tailscale Funnel: use --socket or a loopback --host');
+  }
+  return ok(true);
 };
