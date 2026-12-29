@@ -500,4 +500,29 @@ describe('createGTasksRestClient — retries (D36)', () => {
     expect(api.count()).toBe(1);
     expect(sleeps).toEqual([]);
   });
+
+  it('reports time_limit instead of timeout when an in-flight POST aborts due to the active per-call time limit (D36, D44)', async () => {
+    const now = Date.now();
+    const slowClient = createGTasksRestClient({
+      baseUrl: 'https://tasks.googleapis.com/tasks/v1',
+      timeoutMs: 30_000,
+      maxRetries: 3,
+      getAccessToken: async () => ({ ok: true, value: 'ya29.test' }),
+      fetchImpl: (async (_input: string | URL | Request, init?: RequestInit) => {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            const abortErr = new Error('aborted');
+            abortErr.name = 'AbortError';
+            reject(abortErr);
+          });
+        });
+      }) as typeof fetch,
+    });
+    const res = await runWithCallTimeLimit(now + 20, () => slowClient.createTaskList({ title: 'Slow' }));
+    expect(res.ok).toBe(false);
+    if (!res.ok) {
+      expect(res.error.kind).toBe('time_limit');
+      expect(res.error.message).toContain('120s limit');
+    }
+  });
 });
