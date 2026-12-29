@@ -746,7 +746,7 @@ const MUTATING_TOOL_NAMES: ReadonlySet<McpToolName> = new Set(
   MCP_TOOL_CATALOG.filter((tool) => !tool.annotations.readOnlyHint).map((tool) => tool.name),
 );
 
-/** Returns the derived MCP Tool Catalog (7 read-only tools when readOnly=true, all 19 otherwise) (D8, D12, D24, D30, D32). */
+/** Returns the derived MCP Tool Catalog (7 read-only tools when readOnly=true, all 19 otherwise) (D8, D12, D24, D30). */
 export const mcpToolCatalog = (options: { readonly readOnly?: boolean } = {}): readonly McpToolDefinition[] =>
   options.readOnly === true ? READ_ONLY_TOOL_CATALOG : MCP_TOOL_CATALOG;
 
@@ -760,7 +760,7 @@ export const taskResourceTemplate = (): TaskResourceTemplate => TASK_RESOURCE_TE
 export const formatTaskResourceUri = (taskListId: TaskListId, taskId: TaskId): string =>
   `${MCP_RESOURCE_URI_PREFIX}${encodeURIComponent(taskListId)}/tasks/${encodeURIComponent(taskId)}`;
 
-/** Encodes a composite resources/list cursor as opaque base64url JSON (D25). */
+/** Encodes a composite resources/list cursor as opaque base64url JSON (D9). */
 export const encodeResourceCursor = (cursor: ResourceCursor): string => {
   const payload = cursor.t !== undefined ? { l: cursor.l, t: cursor.t } : { l: cursor.l };
   return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');

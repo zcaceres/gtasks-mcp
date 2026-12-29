@@ -55,7 +55,7 @@ describe('MCP tool catalog & resource template (MC-1, D8, D9, D12, D24)', () => 
   });
 });
 
-describe('Task Resource URI & composite cursor parsing (MC-4, MC-5, D9, D25)', () => {
+describe('Task Resource URI & composite cursor parsing (MC-4, MC-5, D9)', () => {
   it('formats and parses Task Resource URIs including URL-encoded IDs', () => {
     const uri = formatTaskResourceUri(TaskListId('@default'), TaskId('task/1'));
     expect(uri).toBe('gtasks:///lists/%40default/tasks/task%2F1');

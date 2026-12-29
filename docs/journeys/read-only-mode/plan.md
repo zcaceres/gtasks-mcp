@@ -7,7 +7,6 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D30, D31, D32, I1, I6.
 - Google Tasks API v1 OAuth scopes (`https://www.googleapis.com/auth/tasks.readonly` vs `https://www.googleapis.com/auth/tasks`).
 
 ## Shape
@@ -37,9 +36,9 @@ three Form Factors (`cli`, `mcp-stdio`, `mcp-http`), wired to `--read-only` and 
 ### Done
 
 1. **01 — Access Mode Core & Read-Only OAuth Scope (Tracer Bullet).** Added `AccessMode`, `TASKS_READONLY_SCOPE`, `parseReadOnlyEnv`, `accessMode`, `isReadOnlyScope`, `--read-only` in `buildAuthorizationRequest` & `AuthRuntime.login`, `accessMode` in `AuthStatus`, harness commands (`access-mode`, `authenticate --read-only`), unit tests, and Slice 01 scenario. Covers RO-1, RO-2.
-   ([spec](specs/01-access-mode-and-readonly-oauth/spec.md), `scenarios/read-only-mode/01-access-mode-and-readonly-oauth.txt`)
+   (`scenarios/read-only-mode/01-access-mode-and-readonly-oauth.txt`)
 2. **02 — Defense-in-Depth Read-Only Enforcement Across MCP (`stdio` + `--http`) & CLI (`gtasks`).** Added `mcpToolCatalog({ readOnly })`, `isMutatingMcpTool`, `--read-only` flag in `parseServerArgs` & `parseCliArgs`, local read-only mutation guard (`I1`) across `src/app/mcp-service.ts`, `src/integrations/mcp/{server,http}.ts`, `src/app/cli-runner.ts`, `src/index.ts`, and `src/cli.ts`, plus harness scenario and end-to-end tests across all 3 Form Factors. Covers RO-3, RO-4.
-   ([spec](specs/02-readonly-enforcement-all-form-factors/spec.md), `scenarios/read-only-mode/02-readonly-enforcement-all-form-factors.txt`)
+   (`scenarios/read-only-mode/02-readonly-enforcement-all-form-factors.txt`)
 
 ### Next
 

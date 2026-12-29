@@ -7,10 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D3, D4, D7, D8, D10, D13–D16, D18–D30, I4, I6.
-- Sibling `~/fetch-mcp`: `bun build --target node`, `verify:replay` / `verify:live` multi-form-factor runner pattern.
-- GitHub issues `#6` and `#8`: clean container/Docker ergonomics (`D27`).
-- [GitHub issue `#45`](https://github.com/zcaceres/gtasks-mcp/issues/45): `Dockerfile` builder stage missing `COPY scripts ./scripts` after `scripts/build.ts` was introduced (`D27`, `D45`).
+- Node.js `>= 22` LTS & Bun build/runtime targets (`D3`, `D4`, `D27`).
 
 ## Shape
 
@@ -41,11 +38,9 @@ help/version output. An app-level runner (`src/app/cli-runner.ts`) links `src/cl
 ### Done
 
 1. **01 — CLI Parser & Runner Core (Tracer Bullet).** Pure `src/cli/{nouns,queries,verbs,cli.test}.ts`, app-level `src/app/cli-runner.ts` linking `src/cli/`, `src/auth/`, `src/tasklists/`, and `src/tasks/`, harness command `run-cli`, unit tests, and Slice 01 scenario. Covers CV-1, CV-2, CV-3.
-   ([spec](specs/01-cli-parser-and-formatter-core/spec.md), `scenarios/cli-and-verification/01-cli-parser-and-formatter-core.txt`)
+   (`scenarios/cli-and-verification/01-cli-parser-and-formatter-core.txt`)
 2. **02 — Live `gtasks` Entrypoint, `dist/` Build & Slim `Dockerfile`.** Added `src/cli.ts`, `GTASKS_API_BASE_URL` validation in `src/index.ts` & `src/cli.ts`, `bun run build` script in `package.json`, slim multi-stage Node 22 `Dockerfile` (`D27`), and subprocess tests running built `dist/cli.js` & `dist/index.js` on Bun and Node. Covers CV-2, CV-3, CV-4.
-   ([spec](specs/02-cli-entrypoint-build-and-docker/spec.md))
 3. **03 — Multi-Form-Factor Replay & Live Verification Runner.** Implemented `src/integrations/verify/runner.ts` (`bun run verify:replay` and `bun run verify:live`) verifying unmodified `dist/` binaries across `cli`, `mcp-stdio`, and `mcp-http`, plus automated replay test. Covers CV-5.
-   ([spec](specs/03-multi-form-factor-verification/spec.md))
 
 ### Next
 

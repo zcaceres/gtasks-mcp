@@ -11,7 +11,7 @@ import { createGTasksRestClient } from '../gtasks/client.ts';
 import { createGTasksMock } from '../gtasks/mock.ts';
 import { createGTasksMcpServer } from './server.ts';
 
-describe('createGTasksMcpServer over MCP SDK InMemoryTransport (MC-1..MC-5, D8, D9, D12, D23, D25)', () => {
+describe('createGTasksMcpServer over MCP SDK InMemoryTransport (MC-1..MC-5, D8, D9, D12, D23)', () => {
   it('handles tools/list, tools/call, resources/templates/list, resources/list pagination, and O(1) resources/read', async () => {
     const mock = createGTasksMock();
     const service = createMcpService({ gtasks: mock, defaultResourcePageSize: 2 });

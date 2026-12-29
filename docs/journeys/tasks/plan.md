@@ -7,8 +7,6 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): system terminology, D2, D7, D8, D10, D11, D19, D20–D22, I6.
-- Legacy `Tasks.ts` (preserved in git history) & `github-archive/` issues `#2`, `#13` and PRs `#21`, `#25`, `#33`, `#36`: partial `patch` updates, `list` scoping, `search` match count bug, `webViewLink`, and due date normalization.
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest/v1/tasks`): `list` filters (`showCompleted`, `showHidden`, `showDeleted`, `showAssigned`, `dueMin`, `dueMax`, `completedMin`, `completedMax`, `updatedMin`), `insert`/`move` (`parent`, `previous`, `destinationTasklist`), `patch`, `delete`, `clear`, `webViewLink`, `assignmentInfo`, and field limits (`title` ≤ 1,024; `notes` ≤ 8,192).
 
 ## Shape
@@ -37,13 +35,12 @@ The shared `src/integrations/gtasks/{mock,client}.ts` backs both the harness and
 ### Done
 
 1. **01 — List & Get Tasks + Calendar Due Date (Tracer Bullet).** `src/tasks/{nouns,ports,verbs,queries}.ts`, calendar `parseDueDate` (`D10`), `list tasks` (`@default`, `includeCompleted`, `maxResults`, server-side filters, `allLists`) & `get task`, rich fixtures in `src/integrations/gtasks/mock.ts`, and harness commands (`list-tasks`, `get-task`). Covers TK-1, TK-2, TK-8.
-   ([spec](specs/01-list-and-get-tasks/spec.md), `scenarios/tasks/01-list-and-get-tasks.txt`)
-2. **02 — Search & Clear Completed Tasks.** Added `validateSearchTasksRequest`, `filterTasksByQuery` (`D20`, `#33`), `validateClearTasksRequest`, `clearTasks` mock method, and harness commands (`search-tasks`, `clear-completed-tasks`). Covers TK-3, TK-7.
-   ([spec](specs/02-search-and-clear-tasks/spec.md), `scenarios/tasks/02-search-and-clear-tasks.txt`)
+   (`scenarios/tasks/01-list-and-get-tasks.txt`)
+2. **02 — Search & Clear Completed Tasks.** Added `validateSearchTasksRequest`, `filterTasksByQuery` (`D20`), `validateClearTasksRequest`, `clearTasks` mock method, and harness commands (`search-tasks`, `clear-completed-tasks`). Covers TK-3, TK-7.
+   (`scenarios/tasks/02-search-and-clear-tasks.txt`)
 3. **03 — Create, Update, Move & Delete Tasks.** Added `validateCreateTaskRequest`, `validateUpdateTaskRequest` (`PATCH` + `null`/`""` field clearing + `needsAction` clears `completed`, `D21`), `validateMoveTaskRequest` (`destinationTasklist`/`parent`/`previous`, self-parent guard `D22`), `validateDeleteTaskRequest`, mock mutations, and harness commands (`create-task`, `update-task`, `move-task`, `delete-task`). Covers TK-4, TK-5, TK-6, TK-7.
-   ([spec](specs/03-create-update-move-delete-tasks/spec.md), `scenarios/tasks/03-create-update-move-delete-tasks.txt`)
+   (`scenarios/tasks/03-create-update-move-delete-tasks.txt`)
 4. **04 — Google Tasks REST Adapter (`tasks`).** Extended `src/integrations/gtasks/client.ts` with all 7 Google Tasks API v1 `tasks` endpoints (`list`, `get`, `insert`, `patch`, `move`, `delete`, `clear`), strict Zod wire schemas for `webViewLink`, `assignmentInfo`, and `links`, and real local `127.0.0.1` HTTP integration tests. Covers D11, D19, TK-1–TK-8.
-   ([spec](specs/04-google-tasks-rest-tasks-adapter/spec.md))
 
 ### Next
 
