@@ -7,8 +7,6 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): system terminology, D2, D8, D10, D11, D18, D19, I4, I6.
-- `github-archive/` issue `#3` and PRs `#21`, `#26`: task list discovery and full task list CRUD requirements.
 - Google Tasks API v1 REST reference (`developers.google.com/workspace/tasks/reference/rest/v1/tasklists`): `list`, `get`, `insert`, `patch`, `delete`, `@default`, `maxResults` (`1`–`100`, default `20`), and `1,024`-character title limit.
 
 ## Shape
@@ -45,11 +43,10 @@ a scenario that runs it.
 ### Done
 
 1. **01 — List & Get Task Lists (Tracer Bullet).** Nominal `TaskListId` in `src/shared/types.ts`, `src/tasklists/{nouns,ports,verbs,queries}.ts`, shared `src/integrations/gtasks/mock.ts`, and harness commands (`list-task-lists`, `get-task-list`, `gtasks`). Covers TL-1, TL-2, TL-6.
-   ([spec](specs/01-list-and-get-task-lists/spec.md), `scenarios/task-lists/01-list-and-get-task-lists.txt`)
+   (`scenarios/task-lists/01-list-and-get-task-lists.txt`)
 2. **02 — Create, Update & Delete Task Lists.** Added `validateCreateTaskListRequest`, `validateUpdateTaskListRequest`, `validateDeleteTaskListRequest` (`@default` guard `I4`, 1,024-char title guard `D18`), mock mutations, and harness commands (`create-task-list`, `update-task-list`, `delete-task-list`). Covers TL-3, TL-4, TL-5, TL-6.
-   ([spec](specs/02-create-update-delete-task-lists/spec.md), `scenarios/task-lists/02-create-update-delete-task-lists.txt`)
+   (`scenarios/task-lists/02-create-update-delete-task-lists.txt`)
 3. **03 — Google Tasks REST Adapter (`tasklists`).** Implemented lightweight native-`fetch` `src/integrations/gtasks/client.ts` (`30s` timeout per attempt with bounded retries `D36`, Zod edge response parsing, typed HTTP error mapping, secret redaction `I6`) for all 5 `tasklists` endpoints with real local `127.0.0.1` HTTP integration tests. Covers live REST conformance for TL-1–TL-6.
-   ([spec](specs/03-google-tasks-rest-adapter/spec.md))
 
 ### Next
 

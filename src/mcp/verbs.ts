@@ -187,7 +187,7 @@ export const parseTaskResourceUri = (uri: string): Result<TaskResourceUri, McpEr
   return ok({ taskListId: TaskListId(listId), taskId: TaskId(taskId) });
 };
 
-/** Decodes an opaque base64url composite cursor (D9, D25). */
+/** Decodes an opaque base64url composite cursor (D9). */
 export const decodeResourceCursor = (raw: string): Result<ResourceCursor, McpError> => {
   if (raw.length === 0 || !BASE64URL_RE.test(raw)) {
     return err({ code: 'invalid_request', message: 'Invalid resource cursor' });

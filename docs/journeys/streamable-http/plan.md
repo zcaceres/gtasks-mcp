@@ -7,9 +7,7 @@ decisions (D#) and questions (U#) are in [`REQUIREMENTS.md`](../../../REQUIREMEN
 
 The designs, flows, tickets and documents behind this journey, from its design session.
 
-- [`REQUIREMENTS.md`](../../../REQUIREMENTS.md): D1, D12, D23, D26, D33, I3, I5, I6.
-- Sibling `~/fetch-mcp/src/mcp/http.ts` (`D32`) and `~/markdownify-mcp/REQUIREMENTS.md` (`D33`): loopback/non-loopback `Host`/`Origin` DNS-rebinding guards, stateless `StreamableHTTPServerTransport` with `enableJsonResponse: true`, `403`/`404`/`405` (`Allow: POST`) routing, and non-loopback `stderr` warning.
-- MCP `2025-11-25` Streamable HTTP transport specification (`@modelcontextprotocol/sdk@1.32.2` `StreamableHTTPServerTransport`).
+- MCP `2025-11-25` Streamable HTTP transport specification (`modelcontextprotocol.io`).
 
 ## Shape
 
@@ -37,9 +35,8 @@ writing startup logs/warnings only to `stderr`.
 ### Done
 
 1. **01 — HTTP Startup Flags & DNS-Rebinding Guard Core (Tracer Bullet).** Pure `src/http/{nouns,queries,verbs}.ts`, edge flag parser `src/integrations/mcp/args.ts`, harness command (`validate-http-request`), unit tests, and Slice 01 scenario. Covers SH-1, SH-2, SH-3.
-   ([spec](specs/01-http-args-and-dns-rebinding-guards/spec.md), `scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt`)
+   (`scenarios/streamable-http/01-http-args-and-dns-rebinding-guards.txt`)
 2. **02 — Stateless Streamable HTTP Server & `--http` Wiring.** Implemented `startStreamableHttpServer()` in `src/integrations/mcp/http.ts`, wired `--http`/`--host`/`--port` + `GTASKS_ALLOWED_HOSTS`/`GTASKS_ALLOWED_ORIGINS` in `src/index.ts`, and added live loopback HTTP (`403`/`404`/`405`/redaction) + MCP SDK `StreamableHTTPClientTransport` integration tests. Covers SH-1, SH-2, SH-3, SH-4.
-   ([spec](specs/02-stateless-http-server-and-wiring/spec.md))
 
 ### Next
 
