@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import http from 'node:http';
-import { runWithCallDeadline } from '../../shared/deadline.ts';
+import { runWithCallTimeLimit } from '../../shared/time-limit.ts';
 import { ok, TaskId, TaskListId } from '../../shared/types.ts';
 import { createGTasksRestClient, isRetryableAttempt, parseRetryAfterMs, retryDelayMs } from './client.ts';
 
@@ -487,16 +487,16 @@ describe('createGTasksRestClient — retries (D36)', () => {
     expect(parseRetryAfterMs('soon', 0)).toBeUndefined();
   });
 
-  it('stops retrying immediately when Retry-After would exceed the active per-call deadline (D44)', async () => {
+  it('stops retrying immediately when Retry-After would exceed the active per-call time limit (D44)', async () => {
     const api = await statusServer([
       { status: 429, body: { error: { message: 'slow down' } }, headers: { 'Retry-After': '30' } },
       { status: 200 },
     ]);
     const sleeps: number[] = [];
     const client = makeClient(api.baseUrl, sleeps);
-    const res = await runWithCallDeadline(10_000, () => client.getTaskList(TaskListId('l1')));
+    const res = await runWithCallTimeLimit(10_000, () => client.getTaskList(TaskListId('l1')));
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error.kind).toBe('deadline');
+    if (!res.ok) expect(res.error.kind).toBe('time_limit');
     expect(api.count()).toBe(1);
     expect(sleeps).toEqual([]);
   });

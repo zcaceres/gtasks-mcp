@@ -20,7 +20,7 @@ bun run harness        # interactive; type help
 | `scenarios/mcp-interface/03-task-tree.txt` | `tasks_tree` outline for one list or all lists, `includeCompleted`, read-only availability, and 20-page cap [MC-8] |
 | `scenarios/mcp-interface/04-subtask-tools.txt` | `tasks_create_many`, `tasks_move_tree`, `tasks_complete_tree`, Task `deadline`, and `tasks_undelete` [MC-3, MC-9] |
 | `scenarios/mcp-interface/05-accounts.txt` | `accounts_list`, per-tool `account` targeting, malformed-name refusal, and read-only enforcement across accounts [MC-10] |
-| `scenarios/mcp-interface/06-tool-call-deadline.txt` | `120s` per-tool-call Google Tasks API deadline stopping reads and multi-step tools cleanly with progress reporting [MC-11] |
+| `scenarios/mcp-interface/06-tool-call-time-limit.txt` | `120s` per-tool-call Google Tasks API time limit stopping reads and multi-step tools cleanly with progress reporting [MC-11] |
 
 ```bash
 bun run harness run scenarios/mcp-interface

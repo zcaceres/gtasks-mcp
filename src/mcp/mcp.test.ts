@@ -363,7 +363,7 @@ describe('Paging caps (D20, D39)', () => {
   });
 });
 
-describe('Tool call deadline (D44)', () => {
+describe('Tool call time limit (D44)', () => {
   const limit = 'Stopped: this tool call reached its 120s limit';
 
   it('stops a fanned-out read between Google calls once 120s have passed, naming how far it got', async () => {
@@ -387,7 +387,7 @@ describe('Tool call deadline (D44)', () => {
     });
   });
 
-  it('says what a multi-step tool finished before the deadline stopped it', async () => {
+  it('says what a multi-step tool finished before the time limit stopped it', async () => {
     const clock = createClockMock();
     const mock = createGTasksMock();
     const service = createMcpService({

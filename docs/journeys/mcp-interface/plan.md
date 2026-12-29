@@ -46,8 +46,8 @@ the `stdio` and `--http` entrypoints with lazy `AuthRuntime` (`D23`, `D26`, `D30
    (`scenarios/mcp-interface/02-task-lists-by-title.txt`, `scenarios/mcp-interface/03-task-tree.txt`, `scenarios/mcp-interface/04-subtask-tools.txt`)
 5. **05 — Several accounts.** `accounts_list`, the `account` argument on every tool (`src/app/mcp-service.ts`), Account names and strict `GTASKS_CREDENTIALS_PATH` isolation in `src/auth/`, `--account` on the CLI, and account-aware `401` hints. Covers MC-10 (`D43`).
    (`scenarios/mcp-interface/05-accounts.txt`)
-6. **06 — Tool call deadline.** `MCP_TOOL_CALL_DEADLINE_MS` and `toolCallDeadlinePassed` / `toolCallDeadlineMessage` in `src/mcp/`, checked before each Google Tasks API call by `beforeEachGoogleCall` in `src/app/mcp-service.ts` and threaded into `src/integrations/gtasks/client.ts` retries via `src/shared/deadline.ts`; world command `gtasks slow <seconds>s`. Covers MC-11 (`D44`).
-   (`scenarios/mcp-interface/06-tool-call-deadline.txt`)
+6. **06 — Tool call time limit.** `MCP_TOOL_CALL_TIME_LIMIT_MS` and `toolCallTimeLimitPassed` / `toolCallTimeLimitMessage` in `src/mcp/`, checked before each Google Tasks API call by `beforeEachGoogleCall` in `src/app/mcp-service.ts` and threaded into `src/integrations/gtasks/client.ts` retries via `src/shared/time-limit.ts`; world command `gtasks slow <seconds>s`. Covers MC-11 (`D44`).
+   (`scenarios/mcp-interface/06-tool-call-time-limit.txt`)
 
 ### Next
 
