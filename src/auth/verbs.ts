@@ -501,3 +501,10 @@ export const mapRefreshError = (
       return failure.kind satisfies never;
   }
 };
+
+/** Where the Access Policy lives (D48): GTASKS_ACCESS_FILE, or `<configDir>/access.json`. */
+export const resolveAccessPolicyPath = (env: EnvSnapshot): string => {
+  const fromEnv = env.vars.GTASKS_ACCESS_FILE?.trim();
+  if (fromEnv !== undefined && fromEnv.length > 0) return fromEnv;
+  return joinPath(env.platform, defaultConfigDir(env), 'access.json');
+};
