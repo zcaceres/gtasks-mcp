@@ -9,7 +9,7 @@ export const formatCliHelp = (): string =>
     '  gtasks <command> [subcommand] [options]',
     '',
     'Commands:',
-    '  mcp [--http [--host <addr>] [--port <n>]] [--read-only]  Start MCP server (alias for gtasks-mcp)',
+    '  mcp [--http [--host <addr>] [--port <n> | --socket <path>] [--no-auth | --public]] [--read-only]  Start MCP server (alias for gtasks-mcp)',
     '',
     '  auth login [--no-browser] [--read-only] [--json]  Authenticate via loopback Google OAuth 2.0',
     '  auth status [--read-only] [--json]               Show OAuth configuration, Access Mode & token status',
