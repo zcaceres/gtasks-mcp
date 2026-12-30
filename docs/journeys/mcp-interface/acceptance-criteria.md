@@ -215,12 +215,13 @@ Scenario: Restore an unpurged deleted Task
 ## 10. Use Several Accounts
 
 ```gherkin
-@MC-10 @D43
+@MC-10 @D43 @D46
 Scenario: List signed-in Accounts and refuse an unknown Account with login hint
   Given only the default account is signed in
   When the Agent calls accounts_list
   Then it lists "default"
   And a tool call with account "work" is refused, naming the login command
+  And over gated Streamable HTTP, accounts_list and Task Resources scope to the Principal's granted Accounts and defaultAccount
 
 @MC-10 @D30 @D43 @I1
 Scenario: Target a named Account while enforcing malformed-name and read-only guards

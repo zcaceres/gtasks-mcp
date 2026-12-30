@@ -22,10 +22,10 @@ invariants it cites. Scenarios that share an id make up one criterion.
 ## 1. Parse CLI Subcommands & Flags
 
 ```gherkin
-@CV-1 @D1 @D8 @D13 @D29
-Scenario: Parse valid auth, lists, and tasks subcommands with optional --json
-  When a CLI User passes valid auth, lists, or tasks subcommands with optional --json
-  Then the CLI parser parses the command cleanly
+@CV-1 @D1 @D8 @D13 @D29 @D46 @D47 @D50
+Scenario: Parse valid mcp, auth, lists, and tasks subcommands with optional --json and HTTP flags
+  When a CLI User passes valid mcp (including --http, --host, --port, --socket, --no-auth, --public, --read-only), auth, lists, or tasks subcommands with optional --json
+  Then the CLI parser or MCP flag parser accepts the command cleanly
 
 @CV-1 @D29 @D45
 Scenario: Return usage text for --help and SemVer version for --version
