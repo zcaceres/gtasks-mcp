@@ -9,6 +9,8 @@ import { authenticateTailscale, parseAccessPolicy } from '../access/verbs.ts';
 import { AccountName } from '../auth/nouns.ts';
 import { createGTasksMock } from '../integrations/gtasks/mock.ts';
 import { type RunningHttpMcpServer, startStreamableHttpServer } from '../integrations/mcp/http.ts';
+import { signJwt, startMockIssuer } from '../integrations/oauth-resource/mock.ts';
+import { createOAuthBearerProvider } from '../integrations/oauth-resource/provider.ts';
 import { ok, TaskListId } from '../shared/types.ts';
 import { createAccessGate, MAX_BAD_CREDENTIALS_PER_MINUTE } from './http-access.ts';
 import { createMcpService } from './mcp-service.ts';
@@ -29,6 +31,8 @@ const POLICY = parseAccessPolicy(
       { provider: 'tailscale', subject: 'kid@github', accounts: { family: 'read-write' } },
       { provider: 'tailscale', subject: 'viewer@github', accounts: { work: 'read-only' } },
       { provider: 'tailscale', subject: 'mixed@github', accounts: { work: 'read-only', default: 'read-write' } },
+      { provider: 'oauth', subject: 'user-42', accounts: { work: 'read-write' } },
+      { provider: 'oauth', subject: 'Kid@Example.com', accounts: { family: 'read-write' } },
     ],
   }),
   (name) => /^[a-z0-9][a-z0-9_-]{0,31}$/.test(name),
@@ -352,5 +356,67 @@ describe('Gated rate limits, body limits, discovery probes, and /.well-known/* g
     const unavailable = await post(b.socketPath, {}, call('accounts_list'));
     expect(unavailable.status).toBe(503);
     expect(unavailable.headers['retry-after']).toBe('30');
+  });
+});
+
+describe('OAuth 2.1 bearer tokens alongside Tailscale & multi-issuer routing (SH-7, D47, D48)', () => {
+  it('routes JWTs across multiple issuers, matches verified emails case-insensitively, and never echoes tokens', async () => {
+    const google = await startMockIssuer();
+    const tsidp = await startMockIssuer();
+    try {
+      const resource = 'https://box.example.ts.net:8443/mcp';
+      const now = (): Date => new Date('2026-12-19T06:00:00.000Z');
+      const providers: AuthProvider[] = [
+        async (r) => authenticateTailscale(r),
+        createOAuthBearerProvider({
+          config: { issuer: google.issuer, resource, audiences: ['google-client-id'], subjectClaim: 'email' },
+          now,
+        }),
+        createOAuthBearerProvider({
+          config: { issuer: tsidp.issuer, resource, subjectClaim: 'sub' },
+          now,
+        }),
+      ];
+      const { socketPath, audit, mocks } = await startGated(providers);
+      const iat = Math.floor(now().getTime() / 1000);
+
+      const googleJwt = signJwt(google.rsa, {
+        iss: google.issuer,
+        aud: 'google-client-id',
+        email: 'kid@example.com',
+        email_verified: true,
+        iat,
+        exp: iat + 600,
+      });
+      const created = await post(
+        socketPath,
+        { Authorization: `Bearer ${googleJwt}` },
+        call('tasklists_create', { title: 'OAuth family list' }),
+      );
+      expect(created.status).toBe(200);
+      expect(created.body).not.toContain('"isError":true');
+      const family = await mocks.family.listTaskLists({ maxResults: 100 });
+      expect(family.ok && family.value.items.some((l) => l.title === 'OAuth family list')).toBe(true);
+      expect(audit.at(-1)).toContain(
+        'provider=oauth subject="kid@example.com" operation="tasklists_create" account="family"',
+      );
+
+      const tsidpJwt = signJwt(tsidp.ec, { iss: tsidp.issuer, aud: resource, sub: 'user-42', iat, exp: iat + 600 });
+      const workCreated = await post(
+        socketPath,
+        { Authorization: `Bearer ${tsidpJwt}` },
+        call('tasklists_create', { title: 'OAuth work list' }),
+      );
+      expect(workCreated.status).toBe(200);
+      const work = await mocks.work.listTaskLists({ maxResults: 100 });
+      expect(work.ok && work.value.items.some((l) => l.title === 'OAuth work list')).toBe(true);
+
+      const forged = await post(socketPath, { Authorization: `Bearer ${googleJwt}x` }, call('accounts_list'));
+      expect(forged.status).toBe(401);
+      expect(forged.body).not.toContain(googleJwt);
+    } finally {
+      await google.close();
+      await tsidp.close();
+    }
   });
 });

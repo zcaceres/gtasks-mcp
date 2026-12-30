@@ -50,8 +50,9 @@ npx -y gtasks mcp --http --host 127.0.0.1 --port 3000
 ```
 
 - Endpoint: `POST /mcp` (stateless; defaults to `127.0.0.1:3000`).
-- Flags: `--http`, `--host <addr>` (requires `--http`), `--port <1..65535>` (requires `--http`), `--read-only`.
-- Guards: Loopback binds validate `Host` and `Origin` headers (`403` on mismatch). Unknown paths (including `/sse`) return `404`; non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds use `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS`; loopback binds also accept the entries listed there, for a local reverse proxy.
+- Flags: `--http`, `--host <addr>` (requires `--http`), `--port <1..65535>` (requires `--http`), `--socket <path>` (owner-only unix socket; not with `--host`/`--port`), `--public` (requires `--socket` and `https:`-only OAuth access policy), `--no-auth` (refused beside an access policy), `--read-only`.
+- Guards: Loopback and unix-socket listeners validate `Host` (`X-Forwarded-Host` on unix sockets) and `Origin` headers (`403` on mismatch) across `/mcp` and enabled `/.well-known/*` OAuth metadata routes. Unknown paths (including `/sse`) return `404`; non-`POST` methods on `/mcp` return `405` (`Allow: POST`). Non-loopback binds use `GTASKS_ALLOWED_HOSTS` and `GTASKS_ALLOWED_ORIGINS`; loopback and unix-socket listeners also accept entries listed there for local reverse proxies.
+- Access Policy (optional, `GTASKS_ACCESS_FILE` or `<configDir>/access.json`): off by default; when present (and fail-fast if `GTASKS_ACCESS_FILE` is explicitly blank or missing), authenticates callers via Tailscale unix-socket identity or OAuth 2.1 bearer tokens (`jwt`, `google-tokeninfo`, RFC 7662 `introspection`, plus opt-in `offlineAccess` RFC 8414 metadata), enforces per-caller Account grants, rate/streamed 1 MiB body limits, and redacted `stderr` audit logging for tools and Task Resources.
 
 ### 4. Local CLI (`gtasks`)
 

@@ -590,8 +590,28 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             </div>
             <div class="spec-row">
               <span class="spec-key">--port &lt;n&gt;</span>
-              <span class="spec-desc">Listen port <code>1</code>–<code>65535</code> (requires <code>--http</code>).</span>
+              <span class="spec-desc">Listen port <code>1</code>–<code>65535</code> (requires <code>--http</code>; not with <code>--socket</code>).</span>
               <span class="spec-tag">3000</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">--socket &lt;path&gt;</span>
+              <span class="spec-desc">Listen on an owner-only unix socket (<code>0700</code> dir, <code>0600</code> socket) instead of TCP; required for Tailscale identity and <code>--public</code>.</span>
+              <span class="spec-tag">off</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">--public</span>
+              <span class="spec-desc">Internet-facing hardening behind a local TLS proxy (e.g. Tailscale Funnel): requires <code>--socket</code> and an <code>https:</code>-only OAuth access policy.</span>
+              <span class="spec-tag">off</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">--no-auth</span>
+              <span class="spec-desc">Assert open HTTP mode explicitly; fails fast if an access policy exists.</span>
+              <span class="spec-tag">off</span>
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">GTASKS_ACCESS_FILE</span>
+              <span class="spec-desc">Optional Streamable HTTP access policy JSON (default <code>&lt;configDir&gt;/access.json</code>; fails fast if explicitly blank or missing). Gates callers via Tailscale unix-socket identity or OAuth 2.1 bearer tokens with per-account grants and redacted <code>stderr</code> audit logs.</span>
+              <span class="spec-tag">optional</span>
             </div>
             <div class="spec-row">
               <span class="spec-key">GTASKS_ALLOWED_HOSTS</span>
