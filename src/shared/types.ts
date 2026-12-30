@@ -16,6 +16,9 @@ export const TaskListId = (id: string): TaskListId => id as TaskListId;
 export type TaskId = Nominal<string, 'TaskId'>;
 export const TaskId = (id: string): TaskId => id as TaskId;
 
+/** Access Mode for a Google Account or global server restriction (D30, D46, I1, I7). */
+export type AccessMode = 'read-only' | 'read-write';
+
 /** Upstream Google Tasks REST transport failure returned by integration ports (D19). */
 export type GTasksApiError =
   | { readonly kind: 'auth'; readonly message: string }

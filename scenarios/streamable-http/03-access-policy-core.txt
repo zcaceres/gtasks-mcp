@@ -1,0 +1,72 @@
+# Streamable HTTP: Access Policy Core, Grants & Guards (SH-2, SH-3, SH-5, SH-6, SH-8)
+
+# Without an Access Policy, --http starts open; with one it starts gated, and --no-auth beside it is refused (SH-5, D46)
+> http-access-startup no-policy
+open
+
+> http-access-startup no-policy --no-auth
+open
+
+> http-access-startup policy
+gated
+
+> http-access-startup policy --no-auth
+refused: --no-auth was given but an access policy exists: remove one of them
+
+# --public requires --socket, an Access Policy with https-only OAuth, and no --no-auth (SH-8, D50)
+> http-access-startup policy --public --socket --oauth-url https://accounts.google.com --oauth-url https://box.tail.ts.net/mcp
+public-gated
+
+> http-access-startup policy --public --oauth-url https://accounts.google.com
+refused: --public requires --socket behind a local TLS reverse proxy
+
+> http-access-startup policy --public --socket --oauth-url http://idp.local
+refused: --public needs https OAuth URLs, not http://idp.local
+
+# Tailscale identity authenticates only on the unix socket; on TCP its headers are rejected (SH-6, D47, I7)
+> authenticate-request unix --tailscale-login alice@github --tailscale-name Alice
+authenticated tailscale:alice@github
+
+> authenticate-request tcp --tailscale-login alice@github
+rejected (invalid): Tailscale identity headers are only accepted on the unix socket
+
+> authenticate-request unix
+not-mine
+
+# Access Policy grants Accounts per Principal, normalizes OAuth emails case-insensitively, and refuses local/ungranted calls (SH-5, SH-6, D46, D48, I7)
+> authorize-account {"providers":{"tailscale":true,"oauth":{"issuer":"https://idp.example","resource":"https://box.tail.ts.net/mcp"}},"principals":[{"provider":"tailscale","subject":"alice@github","accounts":{"default":"read-write","work":"read-only"}},{"provider":"oauth","subject":"Alice@Example.com","accounts":{"work":"read-write"}}]} tailscale alice@github
+allowed account=default mode=read-write
+
+> authorize-account {"providers":{"tailscale":true,"oauth":{"issuer":"https://idp.example","resource":"https://box.tail.ts.net/mcp"}},"principals":[{"provider":"tailscale","subject":"alice@github","accounts":{"default":"read-write","work":"read-only"}},{"provider":"oauth","subject":"Alice@Example.com","accounts":{"work":"read-write"}}]} tailscale alice@github --account work
+allowed account=work mode=read-only
+
+> authorize-account {"providers":{"tailscale":true,"oauth":{"issuer":"https://idp.example","resource":"https://box.tail.ts.net/mcp"}},"principals":[{"provider":"tailscale","subject":"alice@github","accounts":{"default":"read-write","work":"read-only"}},{"provider":"oauth","subject":"Alice@Example.com","accounts":{"work":"read-write"}}]} tailscale alice@github --account family
+refused (forbidden): Account "family" is not available to you. Yours: default, work
+
+> authorize-account {"providers":{"tailscale":true,"oauth":{"issuer":"https://idp.example","resource":"https://box.tail.ts.net/mcp"}},"principals":[{"provider":"tailscale","subject":"alice@github","accounts":{"default":"read-write","work":"read-only"}},{"provider":"oauth","subject":"Alice@Example.com","accounts":{"work":"read-write"}}]} oauth alice@example.com
+allowed account=work mode=read-write
+
+> authorize-account {"providers":{"tailscale":true},"principals":[{"provider":"local","subject":"me","accounts":{"default":"read-write"}}]} tailscale me
+refused (invalid_policy): Invalid access policy: principals.0.provider: Invalid option: expected one of "tailscale"|"oauth"
+
+# Unix-socket X-Forwarded-Host, guarded /.well-known/* metadata routes, and gated body size caps (SH-2, SH-3, SH-8, D26, D47, D48, D50, D51, I5)
+> validate-http-request POST /mcp --unix --host localhost --x-forwarded-host box.tail.ts.net:8443 --allowed-hosts box.tail.ts.net:8443
+allow
+
+> validate-http-request POST /mcp --unix --host localhost
+allow
+
+> validate-http-request GET /.well-known/oauth-protected-resource/mcp --host 127.0.0.1:3000 --metadata-path /.well-known/oauth-protected-resource/mcp
+allow
+
+> validate-http-request GET /.well-known/oauth-protected-resource/mcp --host evil.example --metadata-path /.well-known/oauth-protected-resource/mcp
+403 Forbidden Host header: "evil.example"
+
+> validate-http-request POST /mcp --host 127.0.0.1:3000 --content-length 1048576 --require-length
+allow
+
+> validate-http-request POST /mcp --host 127.0.0.1:3000 --content-length 1048577
+413 Payload Too Large
+
+> validate-http-request POST /mcp --host 127.0.0.1:3000 --content-length none --require-length
+411 Length Required

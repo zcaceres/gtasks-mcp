@@ -19,6 +19,7 @@ import {
   parseReadOnlyEnv,
   planClientConfigLookup,
   planCredentialRefresh,
+  resolveAccessPolicyPath,
   resolveClientConfig,
   resolveCredentialsPath,
   selectRevocationToken,
@@ -487,5 +488,19 @@ describe('Accounts (D43)', () => {
       AccountName('home'),
       AccountName('work'),
     ]);
+  });
+
+  it('resolves Access Policy path from GTASKS_ACCESS_FILE or config dir and fails fast on blank GTASKS_ACCESS_FILE (D46)', () => {
+    expect(resolveAccessPolicyPath(baseEnv())).toEqual({
+      ok: true,
+      value: { path: '/home/user/.config/gtasks-mcp/access.json', explicit: false },
+    });
+    expect(resolveAccessPolicyPath(baseEnv({ GTASKS_ACCESS_FILE: ' /etc/gtasks/access.json ' }))).toEqual({
+      ok: true,
+      value: { path: '/etc/gtasks/access.json', explicit: true },
+    });
+    const blank = resolveAccessPolicyPath(baseEnv({ GTASKS_ACCESS_FILE: '   ' }));
+    expect(blank.ok).toBe(false);
+    if (!blank.ok) expect(blank.error.code).toBe('invalid_config');
   });
 });
