@@ -49,6 +49,9 @@ export const createLiveMcpService = (
       account,
       ...(configuredReadOnly ? { readOnly: true } : {}),
       ...(accounts !== undefined ? { accounts } : {}),
+      onWarning: (message) => {
+        process.stderr.write(`${message}\n`);
+      },
       getAccessMode: async (): Promise<Result<'read-only' | 'read-write', string>> => {
         const modeRes = await auth.getAccessMode(configuredReadOnly);
         if (!modeRes.ok) return err(modeRes.error.message);

@@ -1,4 +1,5 @@
-import { redactSecrets } from '../shared/redact.ts';
+import { mapGTasksApiError } from '../shared/gtasks-error.ts';
+import { refuseIdSegment } from '../shared/ids.ts';
 import { err, type GTasksApiError, ok, type Result, TaskListId } from '../shared/types.ts';
 import {
   type CreateTaskListRequest,
@@ -14,18 +15,6 @@ import {
   type TaskListError,
   type UpdateTaskListRequest,
 } from './nouns.ts';
-
-/**
- * Why a trimmed id (a task list) is refused: blank, or a "." or ".." path
- * segment a URL would collapse (D18, D34). Undefined when it is usable.
- */
-const refuseId = (trimmed: string, field: string): TaskListError | undefined => {
-  if (trimmed.length === 0) return { code: 'invalid_request', message: `${field} must not be blank` };
-  if (trimmed === '.' || trimmed === '..') {
-    return { code: 'invalid_request', message: `${field} must not be "${trimmed}"` };
-  }
-  return undefined;
-};
 
 export const validateListTaskListsRequest = (input: {
   readonly maxResults?: number;
@@ -54,7 +43,7 @@ export const validateGetTaskListRequest = (input: {
   readonly taskListId: string;
 }): Result<GetTaskListRequest, TaskListError> => {
   const trimmed = input.taskListId.trim();
-  const trimmedRefused = refuseId(trimmed, 'taskListId');
+  const trimmedRefused = refuseIdSegment(trimmed, 'taskListId');
   if (trimmedRefused !== undefined) return err(trimmedRefused);
   return ok({ taskListId: TaskListId(trimmed) });
 };
@@ -103,66 +92,11 @@ export const validateDeleteTaskListRequest = (input: {
   return ok({ taskListId: id.value.taskListId });
 };
 
-export const mapTaskListApiError = (error: GTasksApiError, taskListId?: string): TaskListError => {
-  switch (error.kind) {
-    case 'auth':
-      return {
-        code: 'unauthorized',
-        message: redactSecrets(error.message),
-      };
-    case 'timeout':
-      return {
-        code: 'timeout',
-        message: 'Google Tasks API request timed out after 30s',
-      };
-    case 'time_limit':
-      return { code: 'timeout', message: error.message };
-    case 'network':
-    case 'parse':
-      return {
-        code: 'upstream_error',
-        message: `Google Tasks API error: ${redactSecrets(error.message)}`,
-      };
-    case 'http': {
-      if (error.status === 404) {
-        return {
-          code: 'not_found',
-          message: taskListId ? `Task list not found: ${taskListId}` : 'Task list not found',
-        };
-      }
-      if (error.status === 401) {
-        return {
-          code: 'unauthorized',
-          message: 'Unauthorized: Google Tasks API rejected credentials. Run `gtasks auth login` to re-authenticate.',
-        };
-      }
-      if (error.status === 403) {
-        return {
-          code: 'forbidden',
-          message: 'Forbidden: insufficient Google Tasks API permissions',
-        };
-      }
-      if (error.status === 429) {
-        return {
-          code: 'rate_limited',
-          message: 'Rate limited by Google Tasks API: try again later',
-        };
-      }
-      if (error.status === 400) {
-        return {
-          code: 'invalid_request',
-          message: `Google Tasks API rejected request: ${redactSecrets(error.message)}`,
-        };
-      }
-      return {
-        code: 'upstream_error',
-        message: `Google Tasks API error: ${redactSecrets(error.message)}`,
-      };
-    }
-    default:
-      return error satisfies never;
-  }
-};
+export const mapTaskListApiError = (error: GTasksApiError, taskListId?: string): TaskListError =>
+  mapGTasksApiError(error, {
+    resourceLabel: 'Task list',
+    ...(taskListId !== undefined ? { resourceId: taskListId } : {}),
+  });
 
 const normalizeTitle = (title: string): string => title.trim().normalize('NFC').toLowerCase();
 

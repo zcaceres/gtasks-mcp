@@ -63,7 +63,7 @@ Scenario: Refuse a missing or malformed explicit keys file without fallback
 Scenario: Inspect Auth Status across unconfigured, configured, authenticated, malformed, and expired states
   Given OAuth Client Config, optional OAuth Credentials, and Clock
   When a CLI User or Operator queries Auth Status
-  Then Auth Status reports configuration source, credentials path, and authentication and expiry state
+  Then Auth Status reports configuration source, configuration file path when loaded from a file, credentials path, and authentication and expiry state
   And Auth Status never prints OAuth client secrets or tokens
 ```
 

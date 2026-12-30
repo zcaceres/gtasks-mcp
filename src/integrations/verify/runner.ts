@@ -8,8 +8,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { z } from 'zod';
-import { isDirectExecution } from '../../shared/entrypoint.ts';
 import { redactSecrets } from '../../shared/redact.ts';
+import { isDirectExecution } from '../entrypoint.ts';
 import { REPLAY_ACCESS_TOKEN, startReplayGoogleTasksServer } from './replay-server.ts';
 
 export { startReplayGoogleTasksServer } from './replay-server.ts';

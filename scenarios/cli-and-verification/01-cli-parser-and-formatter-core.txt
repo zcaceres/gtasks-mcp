@@ -20,6 +20,18 @@ Unknown command: unknown-cmd
   "accessMode": "read-write"
 }
 
+> fs write /home/user/.config/gtasks-mcp/gcp-oauth.keys.json {"installed":{"client_id":"cli-id","client_secret":"cli-secret"}}
+wrote /home/user/.config/gtasks-mcp/gcp-oauth.keys.json (mode 0600)
+
+> run-cli auth status
+[exit 0]
+configured: true
+configSource: default-config-dir
+configPath: /home/user/.config/gtasks-mcp/gcp-oauth.keys.json
+authenticated: false
+credentialsPath: /home/user/.config/gtasks-mcp/credentials.json
+accessMode: read-write
+
 # Lists CRUD in text & --json plus @default delete refusal (CV-2, D8, D10, D29, I4)
 > run-cli lists list
 [exit 0]

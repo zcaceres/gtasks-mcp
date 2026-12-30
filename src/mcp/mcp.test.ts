@@ -327,6 +327,89 @@ describe('Task lists by title (D38)', () => {
 
     expect(listCalls).toBe(0);
   });
+
+  it('does not require destinationTasklist in tasks_move_tree inputSchema when destinationTasklistTitle can stand in (D38, D40)', () => {
+    const moveTree = mcpToolCatalog().find((tool) => tool.name === 'tasks_move_tree');
+    expect(moveTree?.inputSchema.required).toEqual(['taskId']);
+  });
+
+  it('declares optional warning in outputSchema for every title/allLists tool and documents both scan caps on tasks_search (D35, D37)', () => {
+    const catalog = mcpToolCatalog();
+    const withTitleOrAllLists = catalog.filter((tool) => 'taskListTitle' in tool.inputSchema.properties);
+    expect(withTitleOrAllLists.length).toBe(16);
+    for (const tool of withTitleOrAllLists) {
+      expect(tool.outputSchema.properties.warning).toMatchObject({ type: 'string' });
+      expect(tool.outputSchema.required).not.toContain('warning');
+    }
+    const noTitleTools = catalog.filter((tool) => !('taskListTitle' in tool.inputSchema.properties));
+    for (const tool of noTitleTools) {
+      expect('warning' in tool.outputSchema.properties).toBe(false);
+    }
+    const search = catalog.find((tool) => tool.name === 'tasks_search');
+    const stoppedBy = search?.outputSchema.properties.stoppedBy;
+    expect(stoppedBy && 'description' in stoppedBy ? stoppedBy.description : '').toContain('task-list');
+  });
+
+  it('warns when internal task-list enumeration hits the 20-page cap across MCP tools and resources (D35)', async () => {
+    const mock = createGTasksMock();
+    let listPages = 0;
+    const warnings: string[] = [];
+    const cappedGTasks = {
+      ...mock,
+      listTaskLists: async () => {
+        listPages += 1;
+        return {
+          ok: true as const,
+          value: {
+            items: [{ id: TaskListId(`list_${listPages}`), title: `List ${listPages}` }],
+            nextPageToken: `page_${listPages + 1}`,
+          },
+        };
+      },
+      listTasks: async () => ({ ok: true as const, value: { items: [] } }),
+    };
+    const service = createMcpService({
+      gtasks: cappedGTasks,
+      onWarning: (message) => warnings.push(message),
+    });
+
+    const listed = await service.callTool('tasks_list', { allLists: true });
+    expect(listPages).toBe(20);
+    expect(listed.isError).toBe(false);
+    expect(listed.text).toContain('20-page');
+    if (!listed.isError) expect(listed.structured.warning).toContain('20-page');
+
+    listPages = 0;
+    const searched = await service.callTool('tasks_search', { query: 'x', allLists: true });
+    expect(searched.isError).toBe(false);
+    expect(searched.text).toContain('20-page');
+    if (!searched.isError) {
+      expect(searched.structured.truncated).toBe(true);
+      expect(searched.structured.stoppedBy).toBe('scan-cap');
+      expect(searched.structured.warning).toContain('20-page');
+    }
+
+    listPages = 0;
+    const tree = await service.callTool('tasks_tree', { allLists: true });
+    expect(tree.isError).toBe(false);
+    expect(tree.text).toContain('20-page');
+    if (!tree.isError) expect(tree.structured.warning).toContain('20-page');
+
+    listPages = 0;
+    const missingTitle = await service.callTool('tasks_list', { taskListTitle: 'Unlisted' });
+    expect(missingTitle.isError).toBe(true);
+    expect(missingTitle.text).toContain('20-page');
+
+    listPages = 0;
+    const foundTitle = await service.callTool('tasks_list', { taskListTitle: 'List 1' });
+    expect(foundTitle.isError).toBe(false);
+    expect(foundTitle.text).toContain('20-page');
+
+    listPages = 0;
+    const resPage = await service.listTaskResources();
+    expect(resPage.ok).toBe(true);
+    expect(warnings.some((w) => w.includes('20-page'))).toBe(true);
+  });
 });
 
 describe('Paging caps (D20, D39)', () => {

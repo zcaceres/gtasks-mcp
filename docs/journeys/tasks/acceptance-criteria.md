@@ -49,6 +49,7 @@ Scenario: Page across all task lists via opt-in allLists without stopping silent
   When the actor lists tasks with allLists=true and follows each nextPageToken with the same filters until none is returned
   Then active tasks across all task lists are returned up to maxResults per page
   And every active task of every list has been returned once
+  And if the account has more than 20 pages of task lists, a warning notes that the task list scan was truncated at the 20-page limit
 
 @TK-1 @D22 @D35
 Scenario: Refuse conflicting allLists flags or mismatched page tokens locally
@@ -86,7 +87,7 @@ Scenario: Search tasks across all lists and report truncation when stopped early
   Given matching tasks exist across multiple task lists
   When the actor searches with allLists=true
   Then matching tasks across all lists (by title or notes, case-insensitive) are returned up to maxResults
-  And if a list exceeds the 20-page (2,000-task) scan cap or maxResults stops the search with unread tasks or lists remaining, truncated is reported with the reason and a text note
+  And if a list exceeds the 20-page (2,000-task) scan cap, the account exceeds the 20-page task-list scan cap, or maxResults stops the search with unread tasks or lists remaining, truncated is reported with the reason and a text note
 
 @TK-3 @D20
 Scenario: Refuse blank search query or conflicting allLists flags locally

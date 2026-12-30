@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createLiveMcpService, runServerMain, startStdioServer } from './app/mcp-server.ts';
-import { isDirectExecution } from './shared/entrypoint.ts';
+import { isDirectExecution } from './integrations/entrypoint.ts';
 import { redactSecrets } from './shared/redact.ts';
 
 export { createLiveMcpService, runServerMain, startStdioServer };

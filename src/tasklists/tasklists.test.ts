@@ -50,6 +50,16 @@ describe('Task list upstream error mapping & formatting (TL-1, TL-2, TL-6, D10, 
       code: 'not_found',
       message: 'Task list not found: list_x',
     });
+    expect(mapTaskListApiError({ kind: 'http', status: 404, message: 'HTTP 404' }, 'list_x')).toEqual({
+      code: 'not_found',
+      message: 'Task list not found: list_x',
+    });
+    expect(
+      mapTaskListApiError({ kind: 'http', status: 404, message: 'List purged Bearer ya29.secret-404' }, 'list_x'),
+    ).toEqual({
+      code: 'not_found',
+      message: 'List purged Bearer [REDACTED]',
+    });
     expect(mapTaskListApiError({ kind: 'http', status: 401, message: 'Invalid Credentials' })).toEqual({
       code: 'unauthorized',
       message: 'Unauthorized: Google Tasks API rejected credentials. Run `gtasks auth login` to re-authenticate.',
