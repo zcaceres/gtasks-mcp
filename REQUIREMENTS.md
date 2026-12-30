@@ -28,7 +28,6 @@ something they cover.
 - Model Context Protocol `2025-11-25` specification (`modelcontextprotocol.io`): `stdio` & Streamable HTTP transports, tool annotations, `outputSchema` / Structured Content, Resources / Resource Templates, and MCP authorization (server as OAuth 2.1 resource server).
 - OAuth 2.0 Protected Resource Metadata (RFC 9728), Authorization Server Metadata (RFC 8414), Token Introspection (RFC 7662), and JWT access tokens (RFC 7519, RFC 9068).
 - Tailscale `serve` and Funnel documentation (`tailscale.com/kb/1312/serve`, `tailscale.com/kb/1223/funnel`): identity headers (`Tailscale-User-Login`, `Tailscale-User-Name`) added for tailnet users and proxying to a unix socket.
-- GitHub PR #51 (`github.com/zcaceres/gtasks-mcp/pull/51`, 2026-12-29): design proposal for optional Streamable HTTP Access Policy, Tailscale unix-socket identity, and OAuth 2.1 resource server support.
 
 ## Terminology
 
