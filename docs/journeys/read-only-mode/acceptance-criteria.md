@@ -45,15 +45,15 @@ Scenario: Request tasks.readonly scope on read-only login and surface accessMode
 ## 3. Hide Mutating MCP Tools & Refuse All Mutations Locally
 
 ```gherkin
-@RO-3 @D30
-Scenario: Advertise only the 7 read-only tools on tools/list when started read-only
-  Given gtasks-mcp is started with --read-only or GTASKS_READ_ONLY=true
+@RO-3 @D30 @D46
+Scenario: Advertise only the 7 read-only tools on tools/list when read-only applies to all available Accounts
+  Given gtasks-mcp is started with --read-only or GTASKS_READ_ONLY=true, or a gated HTTP Principal's granted Accounts are all read-only
   When an Agent calls tools/list
   Then only the 7 read-only tools are advertised
 
-@RO-3 @D30 @I1
+@RO-3 @D30 @D46 @I1 @I7
 Scenario: Refuse all 12 mutating operations locally before calling Google Tasks API
-  Given effective Access Mode is read-only (via --read-only, GTASKS_READ_ONLY=true, or tasks.readonly-only credentials)
+  Given effective Access Mode for the target Account is read-only (via --read-only, GTASKS_READ_ONLY=true, tasks.readonly-only credentials, or a read-only Grant)
   When an Agent or CLI User invokes any of the 12 mutating operations across cli, mcp-stdio, or mcp-http
   Then the operation is refused locally before calling Google Tasks API
 ```
