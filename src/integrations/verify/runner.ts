@@ -76,12 +76,17 @@ const spawnHttpDistServer = async (
   distIndexPath: string,
   port: number,
   env: Record<string, string>,
+  extraArgs: readonly string[] = [],
 ): Promise<{ readonly url: string; readonly stop: () => Promise<void> }> => {
-  const child = spawn(process.execPath, [distIndexPath, '--http', '--host', '127.0.0.1', '--port', String(port)], {
-    cwd: process.cwd(),
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child = spawn(
+    process.execPath,
+    [distIndexPath, '--http', '--host', '127.0.0.1', '--port', String(port), ...extraArgs],
+    {
+      cwd: process.cwd(),
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
 
   let stderrBuf = '';
   let stdoutBuf = '';
@@ -218,6 +223,9 @@ export const runReplayVerification = async (cwd: string = process.cwd()): Promis
     baseEnv.GTASKS_CLIENT_SECRET = 'replay-client-secret';
     baseEnv.GTASKS_CREDENTIALS_PATH = credsPath;
     baseEnv.GTASKS_API_BASE_URL = replayServer.baseUrl;
+    // Isolate from any local `<configDir>/access.json` without setting GTASKS_ACCESS_FILE (fail-closed, D46).
+    baseEnv.XDG_CONFIG_HOME = join(tempDir, 'config');
+    baseEnv.APPDATA = join(tempDir, 'config');
 
     // 1. CLI form factor
     results.push(
@@ -292,7 +300,7 @@ export const runReplayVerification = async (cwd: string = process.cwd()): Promis
     results.push(
       await runFormFactorCheck('mcp-http', async (checks) => {
         const port = await findFreePort();
-        const httpProc = await spawnHttpDistServer(distIndex, port, baseEnv);
+        const httpProc = await spawnHttpDistServer(distIndex, port, baseEnv, ['--no-auth']);
         try {
           const sse = await fetch(`http://127.0.0.1:${port}/sse`);
           if (sse.status !== 404) throw new Error(`Expected 404 on /sse, got ${sse.status}`);
