@@ -333,6 +333,23 @@ describe('Task lists by title (D38)', () => {
     expect(moveTree?.inputSchema.required).toEqual(['taskId']);
   });
 
+  it('declares optional warning in outputSchema for every title/allLists tool and documents both scan caps on tasks_search (D35, D37)', () => {
+    const catalog = mcpToolCatalog();
+    const withTitleOrAllLists = catalog.filter((tool) => 'taskListTitle' in tool.inputSchema.properties);
+    expect(withTitleOrAllLists.length).toBe(16);
+    for (const tool of withTitleOrAllLists) {
+      expect(tool.outputSchema.properties.warning).toMatchObject({ type: 'string' });
+      expect(tool.outputSchema.required).not.toContain('warning');
+    }
+    const noTitleTools = catalog.filter((tool) => !('taskListTitle' in tool.inputSchema.properties));
+    for (const tool of noTitleTools) {
+      expect('warning' in tool.outputSchema.properties).toBe(false);
+    }
+    const search = catalog.find((tool) => tool.name === 'tasks_search');
+    const stoppedBy = search?.outputSchema.properties.stoppedBy;
+    expect(stoppedBy && 'description' in stoppedBy ? stoppedBy.description : '').toContain('task-list');
+  });
+
   it('warns when internal task-list enumeration hits the 20-page cap across MCP tools and resources (D35)', async () => {
     const mock = createGTasksMock();
     let listPages = 0;

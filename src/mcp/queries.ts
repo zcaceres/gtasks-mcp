@@ -64,6 +64,12 @@ const NEXT_PAGE_TOKEN: McpOutputSchemaNode = {
   description: 'Pass as pageToken to fetch the next page; absent on the last page.',
 };
 
+const TASK_LIST_SCAN_WARNING: McpOutputSchemaNode = {
+  type: 'string',
+  description:
+    'Present when the internal 20-page Task List scan stopped early and additional task lists were not read.',
+};
+
 const TASK_LIST_PAGE_OUTPUT: McpToolOutputSchema = {
   type: 'object',
   properties: { taskLists: { type: 'array', items: TASK_LIST_SCHEMA }, nextPageToken: NEXT_PAGE_TOKEN },
@@ -105,7 +111,8 @@ const OUTPUT_SCHEMAS: Readonly<Record<McpToolName, McpToolOutputSchema>> = {
       stoppedBy: {
         type: 'string',
         enum: ['scan-cap', 'max-results'],
-        description: 'When truncated: the per-list scan cap, or maxResults matches found with tasks left unread.',
+        description:
+          'When truncated: the 20-page task or task-list scan cap, or maxResults matches found with tasks left unread.',
       },
     },
     required: ['query', 'tasks', 'truncated'],
@@ -725,10 +732,15 @@ const withTitleArgs = (tool: Omit<McpToolDefinition, 'outputSchema'>): McpToolDe
   };
 };
 
+const withOutputWarning = (name: McpToolName, schema: McpToolOutputSchema): McpToolOutputSchema =>
+  TITLE_ARGS[name].length > 0
+    ? { ...schema, properties: { ...schema.properties, warning: TASK_LIST_SCAN_WARNING } }
+    : schema;
+
 const MCP_TOOL_CATALOG: readonly McpToolDefinition[] = BASE_TOOL_CATALOG.map((tool) => ({
   ...tool,
   inputSchema: withTitleArgs(tool),
-  outputSchema: OUTPUT_SCHEMAS[tool.name],
+  outputSchema: withOutputWarning(tool.name, OUTPUT_SCHEMAS[tool.name]),
 }));
 
 const TASK_RESOURCE_TEMPLATE: TaskResourceTemplate = {

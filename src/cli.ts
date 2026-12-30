@@ -2,12 +2,12 @@
 import { runCliCommand, splitAccountFlag } from './app/cli-runner.ts';
 import { runServerMain } from './app/mcp-server.ts';
 import { validateApiBaseUrl } from './cli/verbs.ts';
+import { isDirectExecution } from './integrations/entrypoint.ts';
 import { readNodeEnv } from './integrations/env/node.ts';
 import { createNodeFsStore } from './integrations/fs/store.ts';
 import { createGTasksRestClient } from './integrations/gtasks/client.ts';
 import { createGoogleOAuthAdapter } from './integrations/oauth/client.ts';
 import { createAuthRuntime } from './integrations/oauth/runtime.ts';
-import { isDirectExecution } from './shared/entrypoint.ts';
 import { redactSecrets } from './shared/redact.ts';
 import { err, ok, type Result } from './shared/types.ts';
 

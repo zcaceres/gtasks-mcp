@@ -88,12 +88,13 @@ Scenario: Refuse a non-calendar Deadline value
 ## 4. List Task Resources with Composite Cursor
 
 ```gherkin
-@MC-4 @D9
+@MC-4 @D9 @D35 @I3
 Scenario: Paginate Task Resources across lists with an opaque composite cursor and omit final nextCursor
   Given active tasks exist across multiple task lists
   When the Agent calls resources/list across pages until completion
   Then every resource URI has the form gtasks:///lists/<taskListId>/tasks/<taskId>
   And intermediate pages return an opaque nextCursor while the final page omits nextCursor completely
+  And if the account has more than 20 pages of task lists, a truncation warning is emitted to stderr without polluting stdio stdout
 
 @MC-4 @D9
 Scenario: Reject a malformed resources/list cursor cleanly
@@ -134,20 +135,18 @@ Scenario: Handle unknown tools, extra fields, and missing credentials cleanly wi
 ## 7. Name Task Lists by Title
 
 ```gherkin
-@MC-7 @D38
+@MC-7 @D35 @D38
 Scenario: Resolve a Task List by exact case-insensitive title on MCP tools
   Given Task Lists "My Tasks", "Work" and "Groceries"
-  When the Agent calls tasks_list with taskListTitle " work "
-  Then the tasks of "Work" are returned
-  When the Agent calls tasks_move with destinationTasklistTitle "groceries"
-  Then the task moves to "Groceries"
+  When the Agent calls tasks_list with taskListTitle " work " or tasks_move with destinationTasklistTitle "groceries"
+  Then the matching Task List is resolved case-insensitively after trimming
+  And if more than 20 pages of task lists exist during title lookup, the response warns that the task list scan stopped at the 20-page limit
 
-@MC-7 @D35 @D38
+@MC-7 @D38
 Scenario: Refuse partial, ambiguous, or doubled-up Task List titles
   Given Task Lists exist including duplicate titles
   When the Agent passes a partial title, a title two lists share, or a title together with its id
   Then the tool returns isError=true naming the available titles or the matching lists' ids
-  And if more than 20 pages of task lists exist during title lookup, the response warns that the task list scan stopped at the 20-page limit
 
 @MC-7 @D38 @I1
 Scenario: Refuse read-only mutations before resolving Task List titles
