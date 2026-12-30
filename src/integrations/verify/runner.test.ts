@@ -3,6 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { TaskId, TaskListId } from '../../shared/types.ts';
+import { createGTasksRestClient } from '../gtasks/client.ts';
+import { REPLAY_ACCESS_TOKEN } from './replay-server.ts';
 import { runLiveVerification, runReplayVerification, startReplayGoogleTasksServer } from './runner.ts';
 
 describe('Multi-form-factor offline replay verification (CV-5, D1, D4, D28)', () => {
@@ -89,6 +92,63 @@ describe('Multi-form-factor offline replay verification (CV-5, D1, D4, D28)', ()
       }
       await spy.close();
       await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('replay server round-trips deadline, undelete, and completed/updated list filters (D41, D42)', async () => {
+    const server = await startReplayGoogleTasksServer();
+    try {
+      const client = createGTasksRestClient({
+        baseUrl: server.baseUrl,
+        getAccessToken: async () => ({ ok: true, value: REPLAY_ACCESS_TOKEN }),
+      });
+
+      const created = await client.createTask({
+        taskListId: TaskListId('@default'),
+        title: 'Deadline task',
+        deadline: '2026-06-15',
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+      expect(created.value.deadline).toBe('2026-06-15');
+
+      const cleared = await client.updateTask({
+        taskListId: TaskListId('@default'),
+        taskId: created.value.id,
+        patch: { deadline: null },
+      });
+      expect(cleared.ok).toBe(true);
+      if (!cleared.ok) return;
+      expect(cleared.value.deadline).toBeUndefined();
+
+      const del = await client.deleteTask(TaskListId('@default'), created.value.id);
+      expect(del.ok).toBe(true);
+
+      const restored = await client.updateTask({
+        taskListId: TaskListId('@default'),
+        taskId: created.value.id,
+        patch: { deleted: false },
+      });
+      expect(restored.ok).toBe(true);
+      if (!restored.ok) return;
+      expect(restored.value.deleted).toBeUndefined();
+
+      const filtered = await client.listTasks({
+        taskListId: TaskListId('@default'),
+        maxResults: 20,
+        showCompleted: true,
+        showHidden: true,
+        showDeleted: false,
+        showAssigned: false,
+        completedMin: '2026-01-04T00:00:00.000Z',
+        completedMax: '2026-01-05T00:00:00.000Z',
+        updatedMin: '2026-01-04T00:00:00.000Z',
+      });
+      expect(filtered.ok).toBe(true);
+      if (!filtered.ok) return;
+      expect(filtered.value.items.map((t) => t.id)).toEqual([TaskId('task_2')]);
+    } finally {
+      await server.close();
     }
   });
 });
