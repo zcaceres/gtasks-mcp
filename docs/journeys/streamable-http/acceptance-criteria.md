@@ -132,22 +132,32 @@ Scenario: Fail fast when GTASKS_ACCESS_FILE is explicitly blank or missing, or p
   Then startup fails fast with a typed error instead of starting open
 
 @SH-6 @D47 @I7
-Scenario: Trust Tailscale identity only on a unix socket with owner-only permissions
+Scenario: Trust Tailscale identity on an owner-only unix socket
   Given the server listens on --socket with Tailscale identity enabled
   When a request carries Tailscale-User-Login over the unix socket
   Then the caller is authenticated as tailscale:<login>
   And the created socket directory has mode 0700 and the socket has mode 0600, while an existing group- or world-accessible directory is refused without changing its mode
-  And receiving Tailscale identity headers on a TCP listener is rejected with HTTP 401
 
-@SH-6 @D30 @D43 @D46 @D52 @I1 @I6 @I7
-Scenario: Enforce per-Principal Account Grants, scoped Resources, and redacted stderr audit logging
+@SH-6 @D47 @I7
+Scenario: Reject Tailscale identity headers received on a TCP listener
+  Given the server listens on TCP with an Access Policy
+  When a request carries Tailscale-User-Login over TCP
+  Then the server rejects the request with HTTP 401
+
+@SH-6 @D30 @D43 @D46 @I1 @I7
+Scenario: Enforce per-Principal Account Grants, scoped Resources, and read-only tool hiding
   Given a Principal is granted "default" read-write and "work" read-only
   When the Principal calls tools or reads Task Resources
   Then accounts_list shows only its signed-in granted Accounts with its defaultAccount marked isDefault
   And Task Resources operate on its defaultAccount
   And mutating "work" or targeting an ungranted Account is refused locally before calling Google Tasks API
   And a Principal whose granted Accounts are all read-only sees only the 7 read-only tools in tools/list
-  And every tool call and Task Resource operation writes one quoted audit line to stderr without arguments, task content, or secrets
+
+@SH-6 @D52 @I3 @I6
+Scenario: Emit redacted stderr audit lines for gated tool calls and Task Resource operations
+  Given the server is gated by an Access Policy
+  When an authenticated Principal calls a tool or reads Task Resources
+  Then each operation writes one quoted audit line to stderr with effective Access Mode and without arguments, task content, or secrets
 
 @SH-6 @D46 @D47 @D52 @I6
 Scenario: Refuse unauthenticated callers with 401 and unmapped Principals with 403
@@ -163,17 +173,28 @@ Scenario: Verify OAuth bearer tokens across JWT, Google tokeninfo, and RFC 7662 
   And email subjects require explicit email_verified=true unless an issuer explicitly opts out and match case-insensitively
   And an invalid token returns HTTP 401 with WWW-Authenticate error="invalid_token", while an unreachable or saturated issuer returns HTTP 503 with Retry-After
 
-@SH-7 @D26 @D48 @D49 @I5
-Scenario: Serve guarded RFC 9728 Protected Resource Metadata and opt-in offlineAccess Authorization Server Metadata
-  Given an Access Policy enables an OAuth issuer with optional offlineAccess enabled
+@SH-7 @D26 @D48 @I5
+Scenario: Serve guarded RFC 9728 Protected Resource Metadata
+  Given an Access Policy enables one or more OAuth issuers
   When an Agent sends GET to the Protected Resource Metadata path with an allowed Host
   Then the server returns RFC 9728 JSON with scopes_supported without authentication
-  And when offlineAccess is enabled, GET /.well-known/oauth-authorization-server returns cached, deduplicated issuer metadata with this server's origin as issuer and offline consent parameters on authorization_endpoint
 
-@SH-8 @D50 @D51
-Scenario: Enforce gated rate limits, streamed 1 MiB body limits, and --public hardening
+@SH-7 @D26 @D49 @I5
+Scenario: Serve guarded opt-in offlineAccess Authorization Server Metadata
+  Given an Access Policy enables offlineAccess on one OAuth issuer
+  When an Agent sends GET to /.well-known/oauth-authorization-server with an allowed Host
+  Then the server returns cached, deduplicated issuer metadata with this server's origin as issuer and offline consent parameters on authorization_endpoint
+
+@SH-8 @D51
+Scenario: Enforce gated rate limits, bad-credential lockouts, and streamed 1 MiB body limits
   Given the server is gated by an Access Policy
   When a client exceeds per-address or per-Principal request rates, sends repeated rejected credentials, or sends a body exceeding 1 MiB via Content-Length or chunked streaming
-  Then the server returns HTTP 429 with Retry-After or HTTP 413, while missing-auth discovery 401 probes do not trigger bad-credential lockouts
-  And --public starts only on --socket with an https-only OAuth Access Policy and no --no-auth, disables Tailscale identity, returns HTTP 411 when Content-Length is missing, and enforces the 1-hour maximum token lifetime
+  Then the server returns HTTP 429 with Retry-After or HTTP 413
+  And missing-auth discovery 401 probes do not trigger bad-credential lockouts
+
+@SH-8 @D50
+Scenario: Enforce --public startup, Content-Length, and 1-hour token lifetime hardening
+  Given an Operator starts gtasks-mcp --http --public
+  When startup validates preconditions and serves requests
+  Then startup succeeds only on --socket with an https-only OAuth Access Policy and no --no-auth, disables Tailscale identity, returns HTTP 411 when Content-Length is missing, and enforces the 1-hour maximum token lifetime
 ```

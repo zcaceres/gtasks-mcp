@@ -7,7 +7,7 @@
   "author": "zcaceres (@zachcaceres zach.dev)",
   "repository": {
     "type": "git",
-    "url": "https://github.com/zcaceres/gtasks-mcp.git"
+    "url": "git+https://github.com/zcaceres/gtasks-mcp.git"
   },
   "homepage": "https://gtasks.zach.dev",
   "bugs": {

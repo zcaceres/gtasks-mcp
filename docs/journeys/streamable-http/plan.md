@@ -9,7 +9,6 @@ The designs, flows, tickets and documents behind this journey, from its design s
 
 - MCP `2025-11-25` Streamable HTTP transport and authorization specification (`modelcontextprotocol.io`).
 - RFC 9728 (Protected Resource Metadata), RFC 8414 (Authorization Server Metadata), RFC 7662 (Token Introspection), RFC 7519 / RFC 9068 (JWT access tokens), and Tailscale `serve` / Funnel documentation.
-- GitHub PR #51 (`github.com/zcaceres/gtasks-mcp/pull/51`).
 
 ## Shape
 
