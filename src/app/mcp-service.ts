@@ -87,11 +87,14 @@ export type GTasksClientPorts = {
 export type CreateMcpServiceOptions = {
   readonly gtasks: GTasksClientPorts;
   readonly defaultResourcePageSize?: number;
+  /** Server-wide read-only mode refusing mutations across every Account (D30, I1). */
   readonly readOnly?: boolean;
+  /** Per-Account read-only mode (e.g. a Grant's read-only Account cap) refusing mutations on this Account only (D46, I7). */
+  readonly accountReadOnly?: boolean;
   readonly getAccessMode?: () => Promise<Result<'read-only' | 'read-write', string>>;
-  /** The Account this service acts as; `default` when omitted (D43). */
+  /** The Account this service acts as when a call omits `account`: `default` or a Principal's `defaultAccount` (D43, D46). */
   readonly account?: AccountName;
-  /** The other signed-in Accounts; without it only `default` exists (D43). */
+  /** The other signed-in Accounts; without it only `selfAccount` exists (D43, D46). */
   readonly accounts?: McpAccounts;
   /** The clock a tool call's time limit is measured on (D44); the real clock when left out. */
   readonly now?: Now;
@@ -214,11 +217,11 @@ const resolveTitleArgs = async (
 
 const refuseIfReadOnly = async (
   tool: McpToolName,
-  options: Pick<CreateMcpServiceOptions, 'readOnly' | 'getAccessMode'>,
+  options: Pick<CreateMcpServiceOptions, 'readOnly' | 'accountReadOnly' | 'getAccessMode'>,
 ): Promise<McpToolResult | undefined> => {
   if (!isMutatingMcpTool(tool)) return undefined;
   const refusal = errText(readOnlyRefusalMessage(tool));
-  if (options.readOnly === true) return refusal;
+  if (options.readOnly === true || options.accountReadOnly === true) return refusal;
   if (options.getAccessMode !== undefined) {
     const modeRes = await options.getAccessMode();
     if (!modeRes.ok) return errText(modeRes.error);
@@ -231,8 +234,9 @@ const dispatchToolCall = async (
   name: string,
   rawArgsWithAccount: unknown,
   gtasks: GTasksClientPorts,
-  options: Pick<CreateMcpServiceOptions, 'readOnly' | 'getAccessMode' | 'accounts'>,
+  options: Pick<CreateMcpServiceOptions, 'readOnly' | 'accountReadOnly' | 'getAccessMode' | 'account' | 'accounts'>,
 ): Promise<McpToolResult> => {
+  const selfAccount = options.account ?? DEFAULT_ACCOUNT;
   const tool = MCP_TOOL_NAMES.find((candidate) => candidate === name);
   if (tool === undefined) {
     return errText(`Unknown tool: ${name}`);
@@ -241,15 +245,15 @@ const dispatchToolCall = async (
   if (options.readOnly === true && isMutatingMcpTool(tool)) {
     return errText(readOnlyRefusalMessage(tool));
   }
-  // Another Account's call goes to a service acting as it, which applies every rule below itself (D43).
+  // Another Account's call goes to a service acting as it, which applies every rule below itself (D43, D46).
   const split = splitAccountArg(rawArgsWithAccount);
   if (!split.ok) return errText(split.error);
   if (split.value.account !== undefined && tool !== 'accounts_list') {
     const account = parseAccountName(split.value.account);
     if (!account.ok) return errText(account.error.message);
-    if (account.value !== DEFAULT_ACCOUNT) {
+    if (account.value !== selfAccount) {
       if (options.accounts === undefined) {
-        return errText(`Account "${account.value}" not found. Available: ${DEFAULT_ACCOUNT}`);
+        return errText(`Account "${account.value}" not found. Available: ${selfAccount}`);
       }
       const other = await options.accounts.serviceFor(account.value);
       if (!other.ok) return errText(other.error);
@@ -438,11 +442,11 @@ const dispatchToolCall = async (
       case 'tasks_complete_tree':
         return handleTasksCompleteTree(call.args, gtasks);
       case 'accounts_list': {
-        const listed = options.accounts !== undefined ? await options.accounts.list() : ok([DEFAULT_ACCOUNT]);
+        const listed = options.accounts !== undefined ? await options.accounts.list() : ok([selfAccount]);
         if (!listed.ok) return errText(listed.error);
         const accounts = listed.value.map((accountName) => ({
           name: accountName,
-          isDefault: accountName === DEFAULT_ACCOUNT,
+          isDefault: accountName === selfAccount,
         }));
         if (accounts.length === 0) {
           return okResult(['No accounts are signed in. Run `gtasks auth login` first.'], { accounts });

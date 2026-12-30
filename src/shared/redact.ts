@@ -10,6 +10,8 @@ export const redactSecrets = (text: string, secrets: readonly (string | undefine
     result = result.replace(new RegExp(escapeRegex(secret), 'g'), '[REDACTED]');
   }
   result = result.replace(/Bearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]');
+  result = result.replace(/Basic\s+[A-Za-z0-9+/]+=*/gi, 'Basic [REDACTED]');
+  result = result.replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, '[REDACTED]');
   result = result.replace(/\bya29\.[A-Za-z0-9\-._~+/]+/g, '[REDACTED]');
   result = result.replace(/\b1\/\/[A-Za-z0-9\-._~+/]+/g, '[REDACTED]');
   result = result.replace(/\bGOCSPX-[A-Za-z0-9\-._~+/]+/g, '[REDACTED]');
