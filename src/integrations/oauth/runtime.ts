@@ -29,6 +29,7 @@ import {
   serializeCredentialsFile,
   validateLoopbackCallback,
 } from '../../auth/verbs.ts';
+import { rewriteAccountLoginHint } from '../../shared/account-hint.ts';
 import { redactSecrets } from '../../shared/redact.ts';
 import { err, ok, type Result } from '../../shared/types.ts';
 import {
@@ -96,7 +97,7 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
       ? result
       : err({
           ...result.error,
-          message: result.error.message.replaceAll('`gtasks auth login`', `\`gtasks auth login --account ${account}\``),
+          message: rewriteAccountLoginHint(result.error.message, account, DEFAULT_ACCOUNT),
         });
   const now: Now = deps.now ?? (() => new Date());
   const openBrowser = deps.openBrowser ?? openSystemBrowser;
@@ -130,6 +131,29 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
     const parsed = parseCredentialsFile(file.value, pathResult.value);
     if (!parsed.ok) return parsed;
     return ok({ path: pathResult.value, credentials: parsed.value });
+  };
+
+  const saveCredentials = async (
+    credentialsPath: string,
+    credentials: OAuthCredentials,
+    clientSecret: string,
+  ): Promise<Result<void, AuthError>> => {
+    const written = await deps.fs.writeFile(
+      credentialsPath,
+      serializeCredentialsFile(credentials),
+      CREDENTIALS_FILE_MODE,
+    );
+    if (!written.ok) {
+      return err({
+        code: 'storage_failed',
+        message: `Failed to save OAuth credentials at ${credentialsPath}: ${redactSecrets(written.error, [
+          clientSecret,
+          credentials.accessToken,
+          credentials.refreshToken,
+        ])}`,
+      });
+    }
+    return ok(undefined);
   };
 
   const runtime: AuthRuntime = {
@@ -224,21 +248,8 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
           const merged = mergeRefreshedCredentials(credentials, refreshed.value);
           if (!merged.ok) return merged;
 
-          const written = await deps.fs.writeFile(
-            credentialsPath,
-            serializeCredentialsFile(merged.value),
-            CREDENTIALS_FILE_MODE,
-          );
-          if (!written.ok) {
-            return err({
-              code: 'storage_failed',
-              message: `Failed to save OAuth credentials at ${credentialsPath}: ${redactSecrets(written.error, [
-                config.clientSecret,
-                merged.value.accessToken,
-                merged.value.refreshToken,
-              ])}`,
-            });
-          }
+          const saved = await saveCredentials(credentialsPath, merged.value, config.clientSecret);
+          if (!saved.ok) return saved;
 
           const accessToken = merged.value.accessToken;
           if (!accessToken) {
@@ -323,21 +334,8 @@ export const createAuthRuntime = (deps: AuthRuntimeDeps): AuthRuntime => {
       const finalized = finalizeAuthenticatedCredentials(exchanged.value, requestedScope);
       if (!finalized.ok) return finalized;
 
-      const written = await deps.fs.writeFile(
-        credentialsPath,
-        serializeCredentialsFile(finalized.value),
-        CREDENTIALS_FILE_MODE,
-      );
-      if (!written.ok) {
-        return err({
-          code: 'storage_failed',
-          message: `Failed to save OAuth credentials at ${credentialsPath}: ${redactSecrets(written.error, [
-            config.clientSecret,
-            finalized.value.accessToken,
-            finalized.value.refreshToken,
-          ])}`,
-        });
-      }
+      const saved = await saveCredentials(credentialsPath, finalized.value, config.clientSecret);
+      if (!saved.ok) return saved;
 
       return ok({
         scope: finalized.value.scope ?? requestedScope,
