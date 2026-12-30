@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { redactSecrets } from '../shared/redact.ts';
 import { err, ok, type Result } from '../shared/types.ts';
 import {
+  type AccessPolicyLookup,
   AccountName,
   type AuthError,
   type AuthorizationRequest,
@@ -500,4 +501,22 @@ export const mapRefreshError = (
     default:
       return failure.kind satisfies never;
   }
+};
+
+/**
+ * Resolves the Access Policy file path (`GTASKS_ACCESS_FILE` or `<configDir>/access.json`), failing fast when
+ * `GTASKS_ACCESS_FILE` is explicitly set to a blank value (D46).
+ */
+export const resolveAccessPolicyPath = (env: EnvSnapshot): Result<AccessPolicyLookup, AuthError> => {
+  if (Object.hasOwn(env.vars, 'GTASKS_ACCESS_FILE') && env.vars.GTASKS_ACCESS_FILE !== undefined) {
+    const trimmed = env.vars.GTASKS_ACCESS_FILE.trim();
+    if (trimmed.length === 0) {
+      return err({
+        code: 'invalid_config',
+        message: 'GTASKS_ACCESS_FILE must not be blank',
+      });
+    }
+    return ok({ path: trimmed, explicit: true });
+  }
+  return ok({ path: joinPath(env.platform, defaultConfigDir(env), 'access.json'), explicit: false });
 };

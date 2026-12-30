@@ -1,9 +1,9 @@
-import type { Nominal } from '../shared/types.ts';
+import type { AccessMode, Nominal } from '../shared/types.ts';
+
+export type { AccessMode };
 
 export const TASKS_RW_SCOPE = 'https://www.googleapis.com/auth/tasks' as const;
 export const TASKS_READONLY_SCOPE = 'https://www.googleapis.com/auth/tasks.readonly' as const;
-
-export type AccessMode = 'read-only' | 'read-write';
 
 export type Platform = 'darwin' | 'linux' | 'win32';
 
@@ -33,6 +33,11 @@ export type ClientConfigLookup =
       readonly source: 'env-path' | 'default-config-dir';
       readonly path: string;
     };
+
+export type AccessPolicyLookup = {
+  readonly path: string;
+  readonly explicit: boolean;
+};
 
 /**
  * Account: a name for one set of OAuth Credentials, so one installation can reach several Google accounts (D43).

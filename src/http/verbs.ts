@@ -1,5 +1,13 @@
 import { err, ok, type Result } from '../shared/types.ts';
-import { type HttpAllowlist, type HttpGuardError, type HttpRequestMeta, MCP_HTTP_ENDPOINT } from './nouns.ts';
+import {
+  type HttpAllowlist,
+  type HttpGuardError,
+  type HttpRequestMeta,
+  type HttpSizeError,
+  MAX_REQUEST_BYTES,
+  MCP_HTTP_ENDPOINT,
+  type PublicStartupFacts,
+} from './nouns.ts';
 import { isLoopbackHost, normalizeHost } from './queries.ts';
 
 const isWildcardHost = (hostname: string): boolean => {
@@ -50,20 +58,27 @@ const hostMatchesAllowedEntry = (rawHost: string, hostName: string, entry: strin
 };
 
 /**
- * Validates path (`/mcp` only → 404), `Host` & `Origin` headers (DNS-rebinding → 403), and method (`POST` only → 405)
- * for Streamable HTTP requests (D12, D26, I5).
+ * Validates path (`/mcp` or enabled `/.well-known/*` metadata routes → 404 otherwise), `Host`/`X-Forwarded-Host` &
+ * `Origin` headers (DNS-rebinding → 403), and method (`POST` on `/mcp`, `GET` on metadata → 405) (D12, D26, D47–D49, I5).
  */
 export const validateHttpRequest = (req: HttpRequestMeta, config: HttpAllowlist): Result<void, HttpGuardError> => {
   const pathname = req.path.split('?', 1)[0] ?? req.path;
-  if (pathname !== MCP_HTTP_ENDPOINT) {
+  const isMcpPath = pathname === MCP_HTTP_ENDPOINT;
+  const isMetadataPath = !isMcpPath && (config.allowedMetadataPaths?.includes(pathname) ?? false);
+  if (!isMcpPath && !isMetadataPath) {
     return err({ status: 404, message: 'Not Found' });
   }
 
-  const boundLoopback = isLoopbackHost(config.boundHost);
-  const boundWildcard = isWildcardHost(config.boundHost);
+  const isUnixSocket = config.listener === 'unix';
+  const boundLoopback = isUnixSocket || isLoopbackHost(config.boundHost);
+  const boundWildcard = !isUnixSocket && isWildcardHost(config.boundHost);
   const expectedPort = String(config.boundPort);
 
-  const rawHost = findHeader(req.headers, 'host')?.trim();
+  const rawHost = (
+    isUnixSocket
+      ? (findHeader(req.headers, 'x-forwarded-host') ?? findHeader(req.headers, 'host'))
+      : findHeader(req.headers, 'host')
+  )?.trim();
   if (!rawHost || /[\s@/?#]/.test(rawHost)) {
     return err({ status: 403, message: `Forbidden Host header: "${rawHost ?? ''}"` });
   }
@@ -89,9 +104,9 @@ export const validateHttpRequest = (req: HttpRequestMeta, config: HttpAllowlist)
   const hostPort = parsedHostUrl.port || '80';
 
   if (boundLoopback) {
-    // Loopback binds always accept loopback Hosts; GTASKS_ALLOWED_HOSTS adds names a local reverse proxy
-    // (e.g. `tailscale serve`) forwards with its own Host, without widening the bind address.
-    const loopbackOk = isLoopbackHost(hostName) && hostPort === expectedPort;
+    // Loopback TCP binds match loopback host + bound port; unix sockets have no TCP port so any loopback host is valid.
+    // GTASKS_ALLOWED_HOSTS adds proxy hostnames alongside loopback without widening the bind address (D26, D47).
+    const loopbackOk = isLoopbackHost(hostName) && (isUnixSocket || hostPort === expectedPort);
     const allowlisted = (config.allowedHosts ?? []).some((entry) => hostMatchesAllowedEntry(rawHost, hostName, entry));
     if (!loopbackOk && !allowlisted) {
       return err({ status: 403, message: `Forbidden Host header: "${rawHost}"` });
@@ -137,9 +152,54 @@ export const validateHttpRequest = (req: HttpRequestMeta, config: HttpAllowlist)
     }
   }
 
-  if (req.method.toUpperCase() !== 'POST') {
-    return err({ status: 405, message: 'Method Not Allowed', allow: 'POST' });
+  const expectedMethod = isMetadataPath ? 'GET' : 'POST';
+  if (req.method.toUpperCase() !== expectedMethod) {
+    return err({ status: 405, message: 'Method Not Allowed', allow: expectedMethod });
   }
 
   return ok(undefined);
+};
+
+/**
+ * Resolves whether Streamable HTTP starts gated (with an Access Policy) or open (without one), refusing `--no-auth`
+ * alongside an Access Policy (D46).
+ */
+export const httpAccessStartup = (hasAccessPolicy: boolean, noAuth: boolean): Result<'gated' | 'open', string> => {
+  if (hasAccessPolicy && noAuth) {
+    return err('--no-auth was given but an access policy exists: remove one of them');
+  }
+  return ok(hasAccessPolicy ? 'gated' : 'open');
+};
+
+/**
+ * Validates `Content-Length` against `MAX_REQUEST_BYTES` (1 MiB) before reading the body; with `requireLength`
+ * (`--public`), refuses requests without `Content-Length` with 411 (D50, D51).
+ */
+export const checkRequestSize = (
+  contentLength: string | undefined,
+  requireLength: boolean,
+): Result<true, HttpSizeError> => {
+  if (contentLength === undefined) {
+    return requireLength ? err({ status: 411, message: 'Length Required' }) : ok(true);
+  }
+  const trimmed = contentLength.trim();
+  const bytes = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+  if (!Number.isSafeInteger(bytes)) return err({ status: 413, message: 'Payload Too Large' });
+  return bytes > MAX_REQUEST_BYTES ? err({ status: 413, message: 'Payload Too Large' }) : ok(true);
+};
+
+/**
+ * Validates `--public` startup preconditions (D50): requires `--socket` (so per-client `X-Forwarded-For` from the TLS
+ * proxy is isolated), an Access Policy with at least one OAuth issuer, `https://` for every OAuth URL, and never `--no-auth`.
+ */
+export const allowPublicStartup = (facts: PublicStartupFacts): Result<true, string> => {
+  if (facts.noAuth) return err('--public cannot be combined with --no-auth');
+  if (!facts.hasAccessPolicy) return err('--public needs an access policy (access.json)');
+  if (facts.oauthUrls.length === 0) return err('--public needs at least one OAuth issuer in the access policy');
+  const plain = facts.oauthUrls.find((url) => !url.startsWith('https://'));
+  if (plain !== undefined) return err(`--public needs https OAuth URLs, not ${plain}`);
+  if (!facts.listensOnSocket) {
+    return err('--public requires --socket behind a local TLS reverse proxy');
+  }
+  return ok(true);
 };
