@@ -62,7 +62,7 @@
             <rect x="17" y="5" width="2" height="3" fill="#FFFFFF" />
           </svg>
           <span class="brand-wordmark">GTasks MCP</span>
-          <span class="badge-highlight">v2.1</span>
+          <span class="badge-highlight">v2.2</span>
         </a>
       </div>
 
@@ -476,7 +476,8 @@ docker run --rm -i \
               <span class="spec-key">accounts_list</span>
               <span class="spec-desc"
                 >List signed-in Google accounts. Every other tool accepts an optional <code>account</code> parameter
-                (default <code>default</code>).</span
+                (default <code>default</code>). Under a Streamable HTTP access policy, results are filtered to the
+                caller's granted accounts with <code>defaultAccount</code> marked <code>isDefault</code>.</span
               >
               <span class="spec-tag">read-only</span>
             </div>
@@ -488,13 +489,15 @@ docker run --rm -i \
               <span class="spec-key">Resource URI</span>
               <span class="spec-desc"
                 ><code>gtasks:///lists/{taskListId}/tasks/{taskId}</code> — fetches a single task directly via
-                <code>resources/read</code>.</span
+                <code>resources/read</code> (scoped to the caller's <code>defaultAccount</code> under an access
+                policy).</span
               >
             </div>
             <div class="spec-row">
               <span class="spec-key">resources/list</span>
               <span class="spec-desc"
-                >Enumerates active tasks across all lists (20 per page) with cursor pagination.</span
+                >Enumerates active tasks across all lists (20 per page) with cursor pagination (scoped to
+                <code>defaultAccount</code> under an access policy).</span
               >
             </div>
           </div>
@@ -532,8 +535,9 @@ docker run --rm -i \
             <div class="spec-row">
               <span class="spec-key">gtasks mcp</span>
               <span class="spec-desc"
-                >Start the MCP server (<code>stdio</code> by default, or <code>--http</code>; alias for
-                <code>gtasks-mcp</code>).</span
+                >Start the MCP server (<code>stdio</code> by default, or <code>--http</code> with optional
+                <code>--host</code>/<code>--port</code>, <code>--socket</code>, <code>--no-auth</code>, or
+                <code>--public</code>; alias for <code>gtasks-mcp</code>).</span
               >
             </div>
             <div class="spec-row">
@@ -573,8 +577,13 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
           <h2 class="section-title">Streamable HTTP</h2>
           <p class="section-prose">
             Run <code>gtasks mcp --http</code> (or <code>gtasks-mcp --http</code>) to serve stateless MCP
-            <code>2025-11-25</code> over HTTP at <code>POST /mcp</code>. Loopback binds check <code>Host</code> and
-            <code>Origin</code> headers to prevent DNS-rebinding attacks; non-loopback binds require explicit allowlists.
+            <code>2025-11-25</code> over HTTP at <code>POST /mcp</code> on TCP or an owner-only unix
+            <code>--socket</code>. Loopback and unix-socket listeners validate <code>Host</code>
+            (<code>X-Forwarded-Host</code> on unix sockets) and <code>Origin</code> headers across <code>/mcp</code> and
+            enabled <code>/.well-known/*</code> OAuth metadata routes; non-loopback binds require explicit allowlists.
+            Add an optional <code>access.json</code> policy to gate callers via Tailscale unix-socket identity or OAuth
+            2.1 bearer tokens (<code>jwt</code>, <code>google-tokeninfo</code>, or RFC 7662
+            <code>introspection</code>, plus opt-in <code>offlineAccess</code> RFC 8414 metadata).
           </p>
 
           <div class="spec-list">
@@ -624,6 +633,25 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
               <span class="spec-tag">optional</span>
             </div>
           </div>
+
+          <div class="terminal-block">
+            <div class="terminal-header">
+              <span class="terminal-filename">~/.config/gtasks-mcp/access.json (optional)</span>
+              <button class="copy-btn" type="button" data-copy-block>Copy</button>
+            </div>
+            <div class="terminal-body">
+              <pre><code>{
+  "providers": {
+    "tailscale": true,
+    "oauth": { "issuer": "https://idp.example.com", "resource": "https://box.example.ts.net:8443/mcp" }
+  },
+  "principals": [
+    { "provider": "tailscale", "subject": "alice@github", "accounts": { "default": "read-write", "work": "read-only" } },
+    { "provider": "oauth", "subject": "bob@example.com", "accounts": { "work": "read-write" } }
+  ]
+}</code></pre>
+            </div>
+          </div>
         </section>
 
         <!-- Read-Only & Security -->
@@ -631,9 +659,11 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
           <h2 class="section-title">Read-Only Mode &amp; Security</h2>
           <p class="section-prose">
             Restrict agents or scripts to read-only access by passing <code>--read-only</code>, setting
-            <code>GTASKS_READ_ONLY=true</code>, or signing in with <code>gtasks auth login --read-only</code> (which
-            requests only the <code>tasks.readonly</code> OAuth scope). When started read-only, the MCP server hides all
-            12 mutating tools from <code>tools/list</code> and refuses write calls locally before touching Google's API.
+            <code>GTASKS_READ_ONLY=true</code>, signing in with <code>gtasks auth login --read-only</code> (which
+            requests only the <code>tasks.readonly</code> OAuth scope), or assigning per-account <code>read-only</code>
+            grants in a Streamable HTTP access policy. When started read-only (or when all of a caller's granted
+            accounts are read-only), the MCP server hides all 12 mutating tools from <code>tools/list</code> and refuses
+            write calls locally before touching Google's API.
           </p>
 
           <div class="terminal-block">
@@ -672,8 +702,16 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
             <div class="spec-row">
               <span class="spec-key">Secret redaction</span>
               <span class="spec-desc"
-                >Client secrets, OAuth tokens, and Bearer headers are stripped from errors, CLI output, and MCP
-                responses.</span
+                >Client secrets, OAuth tokens, <code>Bearer</code>/<code>Basic</code> headers, and JWTs are stripped
+                from errors, CLI output, MCP responses, and <code>stderr</code> audit logs.</span
+              >
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">Gated HTTP limits &amp; audit</span>
+              <span class="spec-desc"
+                >With an access policy active, enforces 300 req/min per client address (native IPv6 grouped by
+                <code>/64</code>), 120 req/min per caller, bad-credential lockouts, a streamed <code>1 MiB</code> body
+                cap, and one redacted <code>audit</code> line on <code>stderr</code> per tool or resource call.</span
               >
             </div>
             <div class="spec-row">
@@ -722,6 +760,13 @@ gtasks tasks move &lt;taskId&gt; --destination-list &lt;listId&gt;</code></pre>
               <span class="spec-desc"
                 >Enable read-only mode via env var (accepts <code>true</code>, <code>1</code>, <code>false</code>, or
                 <code>0</code>; other values fail fast).</span
+              >
+            </div>
+            <div class="spec-row">
+              <span class="spec-key">GTASKS_ACCESS_FILE</span>
+              <span class="spec-desc"
+                >Optional path to the Streamable HTTP access policy JSON (defaults to
+                <code>&lt;configDir&gt;/access.json</code>; fails fast if explicitly blank or missing).</span
               >
             </div>
             <div class="spec-row">
